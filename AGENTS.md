@@ -8,15 +8,21 @@
 
 ## Current phase
 
-The owner has approved the visual design, account-frontend release and their merges. Astro static site is live at https://iznakurnozh-archive.vercel.app, with **three invented demo records only**. Account pages for login, registration, cabinet and manual entry are now shipped as **frontend-only**; no login, password handling, persistence or posting exists. Real Facebook ingestion, content authorization, backend, Pagefind and takedown handling are **not implemented**. The owner chose Turso Free and approved creation of one empty libSQL database `iznakurnozh-archive` on 2026-11-23. No schema, application database token, user data or Astro integration exists. See `docs/turso.md`. The parked GitHub-JSON proposal is historical, not the current backend choice. Do not represent the demo as a populated archive or an operational login.
+The approved Astro 6 frontend is public at https://iznakurnozh-archive.vercel.app. Production has **three invented demo records** only; account pages remain nonfunctional and disabled. The owner chose Turso Free and provisioned an empty database. This production description must not be confused with draft backend work.
 
-Preserve the approved visual source `design/mockup-v1/`. UI modifications require an owner request or a reported defect. Respect Russian UI copy and the established theme and terminal behavior. Work in feature branches; create draft PRs with evidence.
+**Draft PR #10** on `feat/backend-schema-foundation` contains an unapplied SQL schema, Astro/Vercel server adapter, disabled-by-default auth/session endpoints, private article drafts, role administration and review/moderation. Four roles are `user`, `moderator`, `admin` and one `superuser` reserved for the verified owner. The owner account has not been bootstrapped. No real Turso writes, SQL app credential, production integration or live Facebook records have been authorized.
+
+**Publishing product requirement:** once an administrator/superuser gives final approval *and rights are verified*, the article must become publicly available without another editorial approval step. Currently `approved` is an internal status only. Real public-read routing, indexing/cache updates, takedown safeguards and publication lifecycle are **not implemented**. Do not describe approval as public publication. See `BACKLOG.md` BL-002 and `docs/backend-plan-parked.md`.
+
+Legacy documentation plan PR #8 is being consolidated into PR #10 to reduce open PRs. Inspect the branch and the actual repo before assuming it is merged. Repository branch deletion and merges to main require a fresh explicit owner OK.
+
+Preserve the approved design source `design/mockup-v1/`. UI modifications require an owner request or a reported defect. Respect Russian UI copy and the established theme and terminal behavior. Work in feature branches; use draft PRs and CI evidence.
 
 ## Owner approval boundary — per action, not permanent
 
 Never do any of the following without a **new explicit owner's “ок” for the specific action**:
 
-- Merge or push directly to `main`.
+- Merge or push directly to `main`; delete repository branches or rewrite history.
 - Deploy to production or promote/assign a production deployment.
 - Write to production storage/data, or delete data.
 - Modify secrets/credentials, configure schedules, enable paid quotas, or add external services.
@@ -34,7 +40,7 @@ A previously approved merge/release does **not** authorize a later one. Branch c
 
 - Stack: Astro 6, TypeScript, scoped component CSS, self-hosted Fontsource fonts, Vercel Hobby, GitHub Actions; no paid/new services without consent.
 - Inspect the latest source, logs and screenshots before changing behavior. Avoid hardcoded demo-specific assumptions in new data-processing features.
-- Run `npm run check`, `npm run lint`, `npm run build`, `npm run test:e2e`, `npm run check:contrast` for code changes. Playwright requires built `dist/`. Report genuine run URLs/results instead of assuming green.
+- Run `npm run check`, `npm run lint`, `npm run build`, `npm run test:e2e`, `npm run check:contrast` for code changes. The Vercel adapter in draft PR #10 does not support `astro preview`: Playwright starts `astro dev`; the production build is checked separately. Report genuine run URLs/results instead of assuming green.
 - Browser test matrix: 7 routes × 3 screen widths × 2 themes, screenshots as Actions artifact. Treat visual approval as owner-provided, not proof of pixel-level diff.
 - Current `site-ci.yml` covers `feat/**` and PRs, not a standalone push to `main`; do not claim main was separately CI-tested without evidence.
 - Update `STATUS.md` at the end of substantial changes: completed, verification links, known gaps, next action, approval boundaries. Keep it under 8 KB and in Russian; keep engineering/agent documentation in English.
