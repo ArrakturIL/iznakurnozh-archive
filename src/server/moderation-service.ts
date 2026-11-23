@@ -77,10 +77,11 @@ export async function reviewArticle(
     // A moderator can always restrict public access, but cannot approve.
     // Approval remains an internal state only. No route publishes to the public archive.
     const previous = await tx.execute({
-      sql: 'SELECT status, version FROM articles WHERE id = ? LIMIT 1',
+      sql: 'SELECT status, version, submitter_id FROM articles WHERE id = ? LIMIT 1',
       args: [articleId],
     });
     const previousStatus = previous.rows[0]?.status;
+    if (previous.rows[0]?.submitter_id === actorId) throw new ReviewDenied();
     if (typeof previousStatus !== 'string' || !transitions[action].includes(previousStatus) ||
         Number(previous.rows[0]?.version) !== expectedVersion) throw new ReviewConflict();
     const next = toStatus[action];
