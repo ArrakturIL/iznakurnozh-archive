@@ -22,7 +22,7 @@ jobs:
           organizations=$(curl --fail --silent --show-error --max-time 30 "${auth[@]}" "${api}/organizations")
           echo "Organization plans (no names or tokens):"
           jq -c '[.[] | {plan_id, overages, type}]' <<< "$organizations"
-          org=$(jq -er 'if length == 1 and .[0].overages == false and (.[0].plan_id == "developer" or .[0].plan_id == "free") then .[0].slug else error("Expected one free org with overages disabled; refusing to provision") end' <<< "$organizations")
+          org=$(jq -er 'if length == 1 and .[0].overages == false and (.[0].plan_id == "starter" or .[0].plan_id == "free") then .[0].slug else error("Expected one free org with overages disabled; refusing to provision") end' <<< "$organizations")
           groups=$(curl --fail --silent --show-error --max-time 30 "${auth[@]}" "${api}/organizations/${org}/groups")
           group=$(jq -r 'if any(.groups[]?; .name == "default") then "default" elif (.groups|length)==1 then .groups[0].name else "" end' <<< "$groups")
           if [[ -z "$group" ]]; then
