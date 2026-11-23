@@ -50,6 +50,16 @@ if (enabled) {
         </div>
       </section>
     )}
+    {account && (account.role === 'moderator' || account.role === 'admin' || account.role === 'superuser') && (
+      <section class="account-panel">
+        <h2 class="account-panel__title">Редакционные инструменты</h2>
+        <div class="account-form__actions">
+          <a class="account-action account-action--secondary" href="/cabinet/moderation">Очередь модерации</a>
+          {(account.role === 'admin' || account.role === 'superuser') &&
+            <a class="account-action account-action--secondary" href="/cabinet/users">Управление пользователями</a>}
+        </div>
+      </section>
+    )}
     <div class="account-card-grid">
       <section class="account-tile" aria-labelledby="cabinet-submissions">
         <h2 id="cabinet-submissions">Мои публикации</h2>
