@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createClient} from '@libsql/client';
 import {reviewArticle,ReviewValidationError,ReviewDenied} from '../../src/server/moderation-service.ts';
-import {getPublishedArticle,listPublishedArticles} from '../../src/server/public-articles.ts';
+import {getPublishedArticle,listPublishedArticles,searchPublishedArticles} from '../../src/server/public-articles.ts';
 import {requestRemoval,listRemovalRequests,resolveRemoval,RemovalConflictError,RemovalDeniedError,RemovalValidationError} from '../../src/server/removal-service.ts';
 
 async function fixture(t){
@@ -44,6 +44,15 @@ test('final approval atomically publishes only when rights confirmed',async t=>{
   assert.equal((await listPublishedArticles(db)).length,1);
 });
 
+test('public catalogue search filters before rendering and ignores SQL wildcard input',async t=>{
+  const db=await fixture(t);
+  await reviewArticle(db,'admin',id,1,'approved','Rights verified',true);
+  assert.equal((await searchPublishedArticles(db,{query:'test story'})).length,1);
+  assert.equal((await searchPublishedArticles(db,{query:'someone else'})).length,0);
+  assert.equal((await searchPublishedArticles(db,{query:'%'})).length,0);
+  assert.equal((await searchPublishedArticles(db,{year:'2026'})).length,1);
+  assert.equal((await searchPublishedArticles(db,{year:'2025'})).length,0);
+});
 test('uncertain rights block publication even if staff confirms',async t=>{
   const db=await fixture(t);
   await db.execute({sql:"UPDATE articles SET rights_status='review' WHERE id=?",args:[id]});
