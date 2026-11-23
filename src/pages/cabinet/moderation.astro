@@ -53,7 +53,7 @@ const allowed = !!account && can(account.role,'article:review');
                     <>
                       <option value="changes_requested">Запросить исправления</option>
                       <option value="rejected">Отклонить</option>
-                      {canModerate(account.role,'approved') && <option value="approved">Одобрить (не публиковать)</option>}
+                      {canModerate(account?.role ?? 'user','approved') && <option value="approved">Одобрить (не публиковать)</option>}
                     </>
                   )}
                 </select>
