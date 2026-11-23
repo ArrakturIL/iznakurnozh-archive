@@ -61,7 +61,7 @@ const years = [...new Set(sample.map((post) => post.year))].sort();
     <div class="kicker">Картотека по годам</div>
     <h2 class="section__title" id="years-h" style="margin-bottom:16px">Годы</h2>
     <div class="year-tabs">
-      {years.map(year => <a class="year-tabs__tab" href={`/archive?year=${year}`}>{year} <span class="year-tabs__count">{sample.filter(p => p.year === year).length} дела</span></a>)}
+      {years.map(year => <a class="year-tabs__tab" href={`/archive?year=${year}`}>{year} <span class="year-tabs__count">{sample.filter(p => p.year === year).length} {sample.filter(p => p.year === year).length === 1 ? 'дело' : 'дела'}</span></a>)}
     </div>
   </section>
   <section class="about" id="about">
