@@ -54,6 +54,14 @@ A previously approved merge/release does **not** authorize a later one. Branch c
 - Publish no real posts without appropriate rights/consent and a functional removal path. Prioritize posts, not commenters. Do not store commenter identifiers by default.
 - Communications on behalf of the owner: use the **specific approved message and recipient(s)**. Verify the role of any contact channel; do not confuse research-only access programmes with general platform support. Sending is an external side effect.
 
+## Vercel Hobby deployment budget: mandatory workflow (2026-11-23)
+
+**Hard free-tier limit: 100 deployments per rolling 86,400 seconds (24 hours), account/team scoped.** This covers deployments created by Git pushes and manual redeploys; do not assume a midnight reset or that an individual PR has its own budget. Official limits: https://vercel.com/docs/limits. The failed preview deployment on 2026-11-23 returned HTTP 402 `api-deployments-free-per-day` and `Retry-After: 86400`. Exact unlocking time was not supplied; retry **no earlier than 2026-11-24 evening (Asia/Jerusalem)**, confirming that the quota is actually available. Some community reports document delayed/inaccurate reset signals. Never upgrade or pay to bypass this without a new owner approval.
+
+**Do not create one deployment per commit.** Prefer focused batches of code/doc changes, then local/CI tests; create or redeploy a Preview **only at a deliberate milestone** after checks pass. Minimize even docs-only pushes to linked branches because Git integration can automatically deploy every push. Check the team deployment count/quota before triggering a build and avoid repetitive retries. If possible, aggregate related file changes into a single Git commit/push. Do not silently alter Vercel build/deploy settings to suppress deployments: such a change requires separate review.
+
+Next session: after quota is confirmed available, trigger one branch-only Preview on `feat/backend-schema-foundation`; verify `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` and `ABUSE_HASH_KEY` are branch-scoped and test connection to isolated `iznakurnozh-preview-test`. Flags remain disabled by default, do not enable public registration until mail flows exist. No production deployment, `main` merge or production Turso modification without fresh approval. See `docs/preview-infrastructure.md` and `STATUS.md`.
+
 ## Engineering and QA
 
 - Stack: Astro 6, TypeScript, scoped component CSS, self-hosted Fontsource fonts, Vercel Hobby, GitHub Actions; no paid/new services without consent.
