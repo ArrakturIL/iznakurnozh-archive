@@ -49,10 +49,10 @@ The CI workflow currently triggers on `feat/**` pushes and pull requests. It doe
 
 ## Scope and safeguards
 
-The owner approved the existing public visual site and the subsequent account/frontend release. The owner is **evaluating database providers**. Importing WACZ, processing real posts, author-consent handling, Pagefind indexing and any working backend remain future work. See [the parked backend plan](docs/backend-plan-parked.md) and [skill/rule index](docs/skills-index.md).
+The owner approved the existing public visual site and the subsequent account/frontend release. The owner has selected **Turso Free** and approved creation of the initial empty libSQL database. Backend/API integration is not yet implemented. See [Turso runbook](docs/turso.md). Importing WACZ, processing real posts, author-consent handling, Pagefind indexing and any working backend remain future work. See [the parked backend plan](docs/backend-plan-parked.md) and [skill/rule index](docs/skills-index.md).
 
 Automated browsing or scraping of Facebook is **out of scope and prohibited** without Meta authorization. An eventual capture process must comply with the project's original architecture and the owner's approval.
 
 The site runs on the existing free GitHub + Vercel Hobby stack. Changes to `main`, production deploys, production data, secrets, schedules, paid quotas, service additions and deletions require **fresh, action-specific owner approval**. Past release approval is not blanket permission. Work in a feature branch and PR by default.
 
-See [STATUS.md](STATUS.md) for verified release links, known gaps and the state of the Meta outreach.
+See [STATUS.md](STATUS.md) for the current deployment and data state, and [docs/turso.md](docs/turso.md) for database infrastructure and security boundaries.
