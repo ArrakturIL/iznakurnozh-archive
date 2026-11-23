@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test';
 
+// Seven pages × three widths × two themes, including screenshot capture.
+test.setTimeout(180_000);
+
 const pages = [
   { path: '/', name: 'home', heading: /Тексты группы «Изнакурнож»/ },
   { path: '/archive', name: 'archive', heading: 'Архив' },
