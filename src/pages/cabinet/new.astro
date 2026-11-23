@@ -13,14 +13,14 @@ const enabled = authEnabled();
 let account = null;
 let article = null;
 let unavailable = false;
+const requestedId = Astro.url.searchParams.get('id');
 if (enabled) {
   try {
     account = await getCurrentAccount(database(), sessionCookieValue(Astro.request));
-    const id = Astro.url.searchParams.get('id');
-    if (account && id) article = await getOwnArticle(database(), account.id, id);
+    if (account && requestedId) article = await getOwnArticle(database(), account.id, requestedId);
   } catch { unavailable = true; }
 }
-const editable = !!account && !unavailable && (!article || ['draft','changes_requested'].includes(article.status));
+const editable = !!account && !unavailable && (!requestedId || !!article && ['draft','changes_requested'].includes(article.status));
 
 ---
 <BaseLayout title="Новая статья — Изнакурнож" description="Форма ручного добавления статьи в архив «Изнакурнож».">
@@ -35,7 +35,7 @@ const editable = !!account && !unavailable && (!article || ['draft','changes_req
       <section class="account-panel" aria-labelledby="new-article-heading">
         <div class="account-panel__top"><span>Опись входящих материалов</span><span>Черновой бланк</span></div>
         <h2 id="new-article-heading" class="account-panel__title">Карточка публикации</h2>
-        <p class="account-note account-note--important" role="status">{!enabled ? 'Данные не отправляются и не сохраняются. Форма предназначена для проверки интерфейса. Не вставляйте пока сюда реальные материалы, которые нельзя потерять.' : unavailable ? 'Редактор временно недоступен.' : !account ? 'Чтобы сохранить статью, войди в аккаунт.' : article && !editable ? 'Эта статья уже отправлена на проверку и сейчас недоступна для редактирования.' : 'Сохрани черновик, затем отправь его на проверку. Публикация без модерации невозможна.'}</p>
+        <p class="account-note account-note--important" role="status">{!enabled ? 'Данные не отправляются и не сохраняются. Форма предназначена для проверки интерфейса. Не вставляйте пока сюда реальные материалы, которые нельзя потерять.' : unavailable ? 'Редактор временно недоступен.' : !account ? 'Чтобы сохранить статью, войди в аккаунт.' : requestedId && !article ? 'Черновик не найден или недоступен.' : article && !editable ? 'Эта статья уже отправлена на проверку и сейчас недоступна для редактирования.' : 'Сохрани черновик, затем отправь его на проверку. Публикация без модерации невозможна.'}</p>
         <form class="account-fields" data-article-editor data-article-id={article?.id ?? ''} data-article-version={article?.version ?? ''} onsubmit="return false">
           <div class="account-field">
             <label class="account-field__label" for="article-title">Заголовок</label>
