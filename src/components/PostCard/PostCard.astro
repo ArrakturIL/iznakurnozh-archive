@@ -1,0 +1,30 @@
+---
+import type { DemoPost } from '../../lib/demo-posts';
+import { demoPath } from '../../lib/demo-posts';
+interface Props {
+  post: DemoPost;
+  featured?: boolean;
+  headingLevel?: 2 | 3;
+  index?: number;
+}
+const { post, featured = false, headingLevel = 2, index = 0 } = Astro.props;
+---
+<a
+  class:list={['post-card', { 'post-card--feature': featured }]}
+  href={demoPath(post.inv)}
+  style={`--i:${index}`}
+>
+  <div class="post-card__head">
+    <span>Инв. № {post.inv}</span>
+    <span>{featured ? `Отдел ${post.dept}` : post.year}</span>
+  </div>
+  {headingLevel === 3
+    ? <h3 class="post-card__title">{post.title}</h3>
+    : <h2 class="post-card__title">{post.title}</h2>}
+  <p class="post-card__excerpt">{post.excerpt}</p>
+  <div class="post-card__meta">
+    <span>{post.author}</span><span aria-hidden="true">·</span>
+    <span>{post.date}</span>
+    {featured && <><span aria-hidden="true">·</span><span>{post.read}</span><span class="stamp stamp--small">Пример</span></>}
+  </div>
+</a>

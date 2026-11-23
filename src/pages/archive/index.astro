@@ -1,0 +1,120 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/PostCard/PostCard.astro';
+import { demoNewestFirst } from '../../lib/demo-posts';
+import '../../styles/archive.css';
+const posts = demoNewestFirst;
+const years = [...new Set(posts.map(p => p.year))].sort().reverse();
+const authors = [...new Set(posts.map(p => p.author))].sort((a, b) => a.localeCompare(b, 'ru'));
+---
+<BaseLayout title="Изнакурнож — архив">
+  <div class="crumbs"><a href="/">Главная</a> / Архив</div>
+  <div class="kicker" style="margin-top:18px">Генеральный каталог · все фонды</div>
+  <h1 class="page-title">Архив</h1>
+  <form class="filter-bar" aria-label="Фильтры" method="get" action="/archive" data-filter-form>
+    <div class="field" style="flex: 1 1 100%">
+      <span class="field__label">Год</span>
+      <div class="year-tabs" style="border-bottom-color:var(--kraft)">
+        <button class="year-tabs__tab year-tabs__tab--active" type="button" data-year="all" aria-pressed="true">Все <span class="year-tabs__count">{posts.length} дела</span></button>
+        {years.map(year => (
+          <button class="year-tabs__tab" type="button" data-year={year} aria-pressed="false">{year} <span class="year-tabs__count">{posts.filter(p => p.year === year).length} {posts.filter(p => p.year === year).length === 1 ? 'дело' : 'дела'}</span></button>
+        ))}
+      </div>
+    </div>
+    <div class="field">
+      <label class="field__label" for="author">Автор</label>
+      <select class="field__control" id="author" name="author"><option value="">Все авторы</option>{authors.map(author => <option value={author}>{author}</option>)}</select>
+    </div>
+    <div class="field">
+      <label class="field__label" for="sort">Порядок</label>
+      <select class="field__control" id="sort" name="sort"><option value="new">Сначала новые</option><option value="old">Сначала старые</option></select>
+    </div>
+    <label class="check"><input type="checkbox" name="illustrated" value="1" /> С иллюстрациями</label>
+    <div class="field"><label class="field__label" for="search">Поиск</label><input class="field__control" id="search" name="q" type="search" placeholder="слово или автор" /></div>
+    <button type="submit" class="pager__btn">Найти</button>
+  </form>
+  <div class="result-line" aria-live="polite"><span data-found>Найдено дел: {posts.length}</span><span>Лист 1 из 1</span></div>
+  <div class="grid" data-post-grid>
+    {posts.map((post, i) => (
+      <div
+        data-card
+        data-year={post.year}
+        data-author={post.author}
+        data-illustrated={String(post.illustrated)}
+        data-search={`${post.title} ${post.author} ${post.excerpt} ${post.year}`.toLocaleLowerCase('ru')}
+        data-date={post.date.split('.').reverse().join('')}
+      ><PostCard post={post} index={i} /></div>
+    ))}
+  </div>
+  <nav class="pager" aria-label="Листы каталога">
+    <button class="pager__btn" type="button" disabled aria-label="Предыдущий лист">←</button>
+    <span class="pager__btn pager__btn--current" aria-current="page">1</span>
+    <button class="pager__btn" type="button" disabled aria-label="Следующий лист">→</button>
+  </nav>
+  <section class="empty" aria-label="Пустая выдача" data-empty hidden>
+    <div class="empty__lamps" aria-hidden="true"><span class="empty__lamp"></span><span class="empty__lamp"></span><span class="empty__lamp"></span></div>
+    <div><div class="kicker">Состояние «пусто»</div><h2 class="empty__title">В картотеке пусто</h2><p>По этому запросу дел не нашлось. Попробуйте другой год или автора — или загляните в «Случайное дело» на главной.</p></div>
+  </section>
+  <p class="kicker">Сейчас в каталоге только демонстрационные записи.</p>
+  <script>
+    function initFilters() {
+      const form = document.querySelector<HTMLFormElement>('[data-filter-form]');
+      if (!form) return;
+      const all = Array.from(document.querySelectorAll<HTMLElement>('[data-card]'));
+      const buttons = Array.from(form.querySelectorAll<HTMLButtonElement>('[data-year]'));
+      const author = form.querySelector<HTMLSelectElement>('#author');
+      const sort = form.querySelector<HTMLSelectElement>('#sort');
+      const illustrated = form.querySelector<HTMLInputElement>('[name=illustrated]');
+      const query = form.querySelector<HTMLInputElement>('[name=q]');
+      const grid = document.querySelector<HTMLElement>('[data-post-grid]');
+      const found = document.querySelector<HTMLElement>('[data-found]');
+      const empty = document.querySelector<HTMLElement>('[data-empty]');
+      let year = 'all';
+      const params = new URLSearchParams(location.search);
+      const allowedYears = buttons.map(b => b.dataset.year);
+      if (allowedYears.includes(params.get('year') || '')) year = params.get('year') || 'all';
+      if (author) author.value = params.get('author') || '';
+      if (sort) sort.value = params.get('sort') === 'old' ? 'old' : 'new';
+      if (illustrated) illustrated.checked = params.get('illustrated') === '1';
+      if (query) query.value = params.get('q') || '';
+      const apply = () => {
+        const term = query?.value.trim().toLocaleLowerCase('ru') || '';
+        let count = 0;
+        all.forEach(card => {
+          const matched = (year === 'all' || card.dataset.year === year)
+            && (!author?.value || card.dataset.author === author.value)
+            && (!illustrated?.checked || card.dataset.illustrated === 'true')
+            && (!term || (card.dataset.search || '').includes(term));
+          card.hidden = !matched;
+          if (matched) count++;
+        });
+        if (grid) all.sort((a,b) => (a.dataset.date || '').localeCompare(b.dataset.date || '') * (sort?.value === 'old' ? 1 : -1))
+          .forEach(card => grid.appendChild(card));
+        buttons.forEach(button => {
+          const active = button.dataset.year === year;
+          button.classList.toggle('year-tabs__tab--active', active);
+          button.setAttribute('aria-pressed', String(active));
+        });
+        if (found) found.textContent = `Найдено дел: ${count}`;
+        if (empty) empty.hidden = count !== 0;
+        const url = new URL(location.href);
+        for (const key of ['year','author','sort','illustrated','q']) url.searchParams.delete(key);
+        if (year !== 'all') url.searchParams.set('year', year);
+        if (author?.value) url.searchParams.set('author', author.value);
+        if (sort?.value === 'old') url.searchParams.set('sort', 'old');
+        if (illustrated?.checked) url.searchParams.set('illustrated', '1');
+        if (term) url.searchParams.set('q', query?.value.trim() || '');
+        history.replaceState(history.state, '', url);
+      };
+      buttons.forEach(button => button.onclick = () => { year = button.dataset.year || 'all'; apply(); });
+      author?.addEventListener('change', apply);
+      sort?.addEventListener('change', apply);
+      illustrated?.addEventListener('change', apply);
+      query?.addEventListener('input', apply);
+      form.onsubmit = (event) => { event.preventDefault(); apply(); };
+      apply();
+    }
+    document.addEventListener('astro:page-load', initFilters);
+    initFilters();
+  </script>
+</BaseLayout>
