@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { demoPosts } from '../../lib/demo-posts';
+import '../../styles/authors.css';
+const authors = [...new Set(demoPosts.map(post => post.author))].map(name => ({
+  name,
+  posts: demoPosts.filter(post => post.author === name),
+  lastName: name.split(' ').slice(-1)[0],
+})).sort((a,b) => a.lastName.localeCompare(b.lastName,'ru'));
+const initials = (name: string) => name.split(' ').map(part => part[0]).join('');
+const url = (name: string) => '/authors/' + encodeURIComponent(name.toLocaleLowerCase('ru').replace(/\s+/g,'-'));
+const letters = [...new Set(authors.map(a => a.lastName[0]))].sort((a,b) => a.localeCompare(b,'ru'));
+---
+<BaseLayout title="Авторы — Изнакурнож">
+  <div class="crumbs"><a href="/">Главная</a> / Авторы</div>
+  <div class="kicker" style="margin-top:18px">Личный состав фондов</div>
+  <h1 class="page-title">Авторы</h1>
+  <p class="page-lead">Все, чьи тексты сданы на хранение. Карточка ведёт в личное дело автора — там все его публикации по порядку.</p>
+  <div class="letters" role="group" aria-label="Первая буква фамилии" data-letters>
+    <button class="letters__btn letters__btn--active" type="button" data-letter="all" aria-pressed="true">Все</button>
+    {letters.map(letter=><button class="letters__btn" type="button" data-letter={letter} aria-pressed="false">{letter}</button>)}
+  </div>
+  <div class="grid">
+    {authors.map((author,index)=><a class="author-card" href={url(author.name)} style={`--i:${index}`} data-author-card data-initial={author.lastName[0]}>
+      <span class="author-card__mono" aria-hidden="true">{initials(author.name)}</span>
+      <span><span class="author-card__name" style="display:block">{author.name}</span>
+      <span class="author-card__meta" style="display:block">{author.posts.length} дело · {author.posts.map(p=>p.year).join(', ')}<br/>Отдел {author.posts[0]?.dept.toLocaleLowerCase('ru')}</span></span>
+    </a>)}
+  </div>
+  <div style="margin-top:24px"><span class="stamp stamp--small">Пример</span></div>
+  <script>
+    function initLetterFilter() {
+      const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-letter]'));
+      const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-author-card]'));
+      buttons.forEach(button => {
+        button.onclick = () => {
+          const selected = button.dataset.letter || 'all';
+          buttons.forEach(b => {const on=b===button;b.classList.toggle('letters__btn--active',on);b.setAttribute('aria-pressed',String(on));});
+          cards.forEach(card => {card.hidden= selected!=='all' && card.dataset.initial!==selected;});
+        };
+      });
+    }
+    document.addEventListener('astro:page-load',initLetterFilter);
+    initLetterFilter();
+  </script>
+</BaseLayout>
