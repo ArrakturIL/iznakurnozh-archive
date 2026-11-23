@@ -1,0 +1,111 @@
+/** Review queue with server-side permissions, optimistic versions and atomic audit. */
+import { randomUUID } from 'node:crypto';
+import type { Client } from '@libsql/client';
+import type { PublicAccount } from './account-service.ts';
+import { can, isRole, type Permission, type Role } from './roles.ts';
+
+export type ReviewAction = 'take' | 'changes_requested' | 'rejected' | 'approved' | 'hidden';
+export class ReviewDenied extends Error {
+  constructor() { super('Недостаточно прав для модерации.'); this.name = 'ReviewDenied'; }
+}
+export class ReviewConflict extends Error {
+  constructor() { super('Статья изменилась или переход состояния запрещён.'); this.name = 'ReviewConflict'; }
+}
+export class ReviewValidationError extends Error {
+  constructor() { super('Проверь решение и его обоснование.'); this.name = 'ReviewValidationError'; }
+}
+
+export function moderationPermission(action: ReviewAction): Permission {
+  return action === 'approved' ? 'article:publish' :
+    action === 'hidden' ? 'article:hide' : 'article:review';
+}
+
+export function canModerate(role: Role, action: ReviewAction): boolean {
+  return can(role, moderationPermission(action));
+}
+
+export async function listReviewQueue(
+  db: Pick<Client, 'execute'>, actor: PublicAccount,
+): Promise<{ id: string; title: string; attributedAuthor: string; status: string; version: number; rightsStatus: string; submittedAt: string | null }[]> {
+  if (!can(actor.role, 'article:review')) throw new ReviewDenied();
+  const result = await db.execute({
+    sql: `SELECT id, title, attributed_author_name, status, version, rights_status, submitted_at
+          FROM articles WHERE status IN ('submitted','under_review','approved')
+          ORDER BY submitted_at ASC, id ASC LIMIT 100`,
+  });
+  return result.rows.map(row => ({
+    id: String(row.id), title: String(row.title), attributedAuthor: String(row.attributed_author_name),
+    status: String(row.status), version: Number(row.version),
+    rightsStatus: String(row.rights_status),
+    submittedAt: row.submitted_at === null ? null : String(row.submitted_at),
+  }));
+}
+
+const transitions: Record<ReviewAction, readonly string[]> = {
+  take: ['submitted'],
+  changes_requested: ['under_review'],
+  rejected: ['under_review'],
+  approved: ['under_review'],
+  hidden: ['published'],
+};
+const toStatus: Record<ReviewAction, string> = {
+  take: 'under_review',
+  changes_requested: 'changes_requested',
+  rejected: 'rejected',
+  approved: 'approved',
+  hidden: 'hidden',
+};
+
+export async function reviewArticle(
+  db: Pick<Client, 'transaction'>, actorId: string, articleId: string,
+  expectedVersion: number, action: ReviewAction, reason: string,
+): Promise<{ status: string; version: number }> {
+  if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1 ||
+      !Object.hasOwn(transitions, action) || typeof reason !== 'string' ||
+      reason.length > 2000 || (action !== 'take' && reason.trim().length < 5)) {
+    throw new ReviewValidationError();
+  }
+  const tx = await db.transaction('write');
+  try {
+    const actor = await tx.execute({
+      sql: "SELECT role FROM users WHERE id = ? AND status = 'active' LIMIT 1",
+      args: [actorId],
+    });
+    const role = actor.rows[0]?.role;
+    if (!isRole(role) || !canModerate(role, action)) throw new ReviewDenied();
+
+    // A moderator can always restrict public access, but cannot approve.
+    // Approval remains an internal state only. No route publishes to the public archive.
+    const previous = await tx.execute({
+      sql: 'SELECT status, version FROM articles WHERE id = ? LIMIT 1',
+      args: [articleId],
+    });
+    const previousStatus = previous.rows[0]?.status;
+    if (typeof previousStatus !== 'string' || !transitions[action].includes(previousStatus) ||
+        Number(previous.rows[0]?.version) !== expectedVersion) throw new ReviewConflict();
+    const next = toStatus[action];
+    const update = await tx.execute({
+      sql: `UPDATE articles SET status = ?, version = version + 1,
+        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+        WHERE id = ? AND version = ? AND status = ?`,
+      args: [next, articleId, expectedVersion, previousStatus],
+    });
+    if (update.rowsAffected !== 1) throw new ReviewConflict();
+
+    if (action !== 'take') {
+      await tx.execute({
+        sql: 'INSERT INTO reviews(id,article_id,moderator_id,decision,reason) VALUES (?,?,?,?,?)',
+        args: [randomUUID(), articleId, actorId, action, reason.trim()],
+      });
+    }
+    await tx.execute({
+      sql: 'INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES (?,?,?,?,?,?)',
+      args: [randomUUID(), actorId, 'article.' + action, 'article', articleId, reason.trim()],
+    });
+    await tx.commit();
+    return { status: next, version: expectedVersion + 1 };
+  } catch (error) {
+    await tx.rollback().catch(() => {});
+    throw error;
+  }
+}
