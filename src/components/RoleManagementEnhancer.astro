@@ -30,6 +30,38 @@
       });
     });
   }
+  function bindStatusForms() {
+    document.querySelectorAll<HTMLFormElement>('[data-user-status-form]').forEach(form=>{
+      if(form.dataset.bound)return;
+      form.dataset.bound='true';
+      const button=form.querySelector<HTMLButtonElement>('button[type=submit]');
+      const message=form.querySelector<HTMLElement>('[data-user-status-message]');
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();
+        if(!button || !message || button.disabled)return;
+        const id=form.dataset.userId;
+        const expectedStatus=form.dataset.currentStatus;
+        if(!id || (expectedStatus!=='active' && expectedStatus!=='suspended'))return;
+        const nextStatus=expectedStatus==='active'?'suspended':'active';
+        if(nextStatus==='suspended' && !window.confirm('Приостановить доступ пользователя и отозвать его сессии?'))return;
+        button.disabled=true;
+        message.textContent='Сохранение состояния…';
+        try{
+          const response=await fetch('/api/admin/users/'+encodeURIComponent(id)+'/status',{
+            method:'PATCH',credentials:'same-origin',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({expectedStatus,nextStatus}),
+          });
+          const result:{error?:string}=await response.json();
+          if(!response.ok){message.textContent=result.error??'Изменение отклонено.';return;}
+          window.location.reload();
+        }catch{message.textContent='Соединение недоступно.';}
+        finally{button.disabled=false;}
+      });
+    });
+  }
+  document.addEventListener('astro:page-load', bindStatusForms);
+  bindStatusForms();
   document.addEventListener('astro:page-load', bindRoleForms);
   bindRoleForms();
 </script>
