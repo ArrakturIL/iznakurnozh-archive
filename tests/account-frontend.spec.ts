@@ -93,6 +93,6 @@ test('Aldan cursor tracks username, hides during selection, and masks passwords'
     });
     await expect.poll(async () => passwordCaret.evaluate(el => parseFloat(getComputedStyle(el).left)))
       .toBeLessThan(passwordEnd - 15);
-    await expect(page.locator('[data-auth-caret]')).not.toContainText('private-password');
+    expect((await page.locator('[data-auth-caret]').allTextContents()).every(text => !text.includes('private-password'))).toBe(true);
   }
 });
