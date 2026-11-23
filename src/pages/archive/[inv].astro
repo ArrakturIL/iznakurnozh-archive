@@ -4,18 +4,22 @@ import { demoPosts, demoPath } from '../../lib/demo-posts';
 import type { DemoPost } from '../../lib/demo-posts';
 import '../../styles/post.css';
 
-export function getStaticPaths() {
-  return demoPosts.map((post, index) => ({
-    params: { inv: post.inv },
-    props: { post, index },
-  }));
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','no-store');
+import { publicArchiveEnabled } from '../../server/public-articles';
+const live=publicArchiveEnabled();
+const inv=Astro.params.inv??'';
+const index=demoPosts.findIndex(item=>item.inv===inv);
+const post=demoPosts[index];
+if(live || !post){
+  Astro.response.status=404;
+  Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
 }
-interface Props { post: DemoPost; index: number; }
-const { post, index } = Astro.props;
-const previous = index > 0 ? demoPosts[index - 1] : undefined;
-const next = index < demoPosts.length - 1 ? demoPosts[index + 1] : undefined;
+const previous=!live && index>0?demoPosts[index-1]:undefined;
+const next=!live && index>=0 && index<demoPosts.length-1?demoPosts[index+1]:undefined;
 ---
-<BaseLayout title={`${post.title} — Изнакурнож`}>
+<BaseLayout title={post && !live ? `${post.title} — Изнакурнож` : 'Материал недоступен — Изнакурнож'}>
+  {!live && post ? (<>
   <div class="crumbs"><a href="/">Главная</a> / <a href="/archive">Архив</a> / Дело № {post.inv}</div>
   <article class="case">
     <div class="case__tab">Дело № {post.inv}</div>
@@ -54,4 +58,5 @@ const next = index < demoPosts.length - 1 ? demoPosts[index + 1] : undefined;
     {previous ? <a class="prevnext__link" href={demoPath(previous.inv)}><div class="prevnext__dir">← Предыдущее дело · {previous.year}</div><div class="prevnext__title">{previous.title}</div></a> : <span></span>}
     {next ? <a class="prevnext__link" href={demoPath(next.inv)} style="text-align:right"><div class="prevnext__dir">Следующее дело · {next.year} →</div><div class="prevnext__title">{next.title}</div></a> : <span></span>}
   </nav>
+  </>) : <h1 class="post__title">Материал недоступен</h1>}
 </BaseLayout>
