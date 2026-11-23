@@ -31,3 +31,26 @@ test('article API never exposes drafts or permits writes while accounts are disa
   await expect(page.getByRole('button', { name: 'Сохранить черновик' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Отправить на проверку' })).toBeDisabled();
 });
+
+test('staff APIs and admin pages remain inaccessible while accounts are disabled', async ({ request, page }) => {
+  for (const url of ['/api/admin/users', '/api/moderation']) {
+    const response = await request.get(url);
+    expect(response.status()).toBe(503);
+    expect(response.headers()['cache-control']).toBe('no-store');
+  }
+  const role = await request.patch('/api/admin/users/00000000-0000-0000-0000-000000000000/role', {
+    headers: { Origin: 'http://127.0.0.1:4321' },
+    data: {expectedRole:'user',nextRole:'admin'},
+  });
+  expect(role.status()).toBe(503);
+  const decision = await request.post('/api/moderation/00000000-0000-0000-0000-000000000000/decision', {
+    headers: { Origin: 'http://127.0.0.1:4321' },
+    data: {action:'approved',version:1,reason:'Test decision'},
+  });
+  expect(decision.status()).toBe(503);
+  for (const url of ['/cabinet/moderation','/cabinet/users']) {
+    await page.goto(url);
+    await expect(page.getByRole('heading',{name:'Доступ ограничен'})).toBeVisible();
+    await expect(page.locator('[data-review-form], [data-role-form]')).toHaveCount(0);
+  }
+});
