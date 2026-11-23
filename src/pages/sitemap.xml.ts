@@ -1,14 +1,14 @@
 import type { APIRoute } from 'astro';
 import {database} from '../server/db';
-import {listPublishedArticles,publicArchiveEnabled} from '../server/public-articles';
+import {publicArchiveEnabled} from '../server/public-articles';
+import {publishedArticlePaths} from '../server/public-sitemap';
 export const prerender=false;
 export const GET:APIRoute=async({request})=>{
   const origin=new URL(request.url).origin;
   const urls=['/','/archive','/about'];
   if(publicArchiveEnabled()){
     try {
-      const articles=await listPublishedArticles(database(),100);
-      for(const article of articles) urls.push('/archive/p/'+encodeURIComponent(article.id));
+      urls.push(...await publishedArticlePaths(database()));
     } catch {
       return new Response('Catalogue temporarily unavailable',{status:503,headers:{'Cache-Control':'no-store'}});
     }
