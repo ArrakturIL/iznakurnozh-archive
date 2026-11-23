@@ -70,7 +70,7 @@ test('moderation: staff queue only; moderator cannot approve; admin may approve 
   await assert.rejects(()=>reviewArticle(db,'m','post',2,'approved','I approve'),ReviewDenied);
   assert.deepEqual(await reviewArticle(db,'a','post',2,'approved','Rights checked'),{status:'approved',version:3});
   assert.equal((await db.execute('SELECT count(*) AS n FROM reviews')).rows[0].n,1);
-  assert.equal((await db.execute('SELECT status,published_at FROM articles WHERE id="post"')).rows[0].published_at,null);
+  assert.equal((await db.execute("SELECT status,published_at FROM articles WHERE id='post'")).rows[0].published_at,null);
   assert.equal(await audits(db),2);
 });
 test('moderators may request changes, but never publish or skip required review',async t=>{
