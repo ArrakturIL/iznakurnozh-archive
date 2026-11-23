@@ -1,0 +1,74 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/account.css';
+import ModerationEnhancer from '../../components/ModerationEnhancer.astro';
+import { authEnabled, database } from '../../server/db';
+import { getCurrentAccount } from '../../server/account-service';
+import { listReviewQueue, canModerate } from '../../server/moderation-service';
+import { sessionCookieValue } from '../../server/http';
+import { can } from '../../server/roles';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+let account = null;
+let articles = [] as Awaited<ReturnType<typeof listReviewQueue>>;
+let unavailable = false;
+if (authEnabled()) {
+  try {
+    account = await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    if (account && can(account.role,'article:review'))
+      articles = await listReviewQueue(database(),account);
+  } catch { unavailable = true; }
+}
+const allowed = !!account && can(account.role,'article:review');
+---
+<BaseLayout title="Модерация — Изнакурнож" description="Очередь проверки поступивших материалов.">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/">Главная</a> / <a href="/cabinet">Кабинет</a> / Модерация</div>
+    <header class="account-head">
+      <div class="account-kicker">Редакционный отдел</div>
+      <h1 class="account-title">Очередь модерации</h1>
+      <p class="account-intro">Проверка поступивших материалов. Решения записываются в журнал; публикация в открытом архиве здесь не выполняется.</p>
+    </header>
+    {!allowed || unavailable ? (
+      <section class="account-panel">
+        <h2 class="account-panel__title">Доступ ограничен</h2>
+        <p class="account-note" role="status">{unavailable ? 'Сервис временно недоступен.' : 'Раздел доступен только модераторам и администраторам после входа.'}</p>
+        <a class="account-inline-link" href="/cabinet">Вернуться в кабинет</a>
+      </section>
+    ) : articles.length ? (
+      <div class="account-card-grid">
+        {articles.map(item => (
+          <section class="account-panel" aria-label={item.title}>
+            <div class="account-panel__top"><span>Материал на рассмотрении</span><span>Версия {item.version}</span></div>
+            <h2 class="account-panel__title">{item.title}</h2>
+            <p class="account-note">Автор: {item.attributedAuthor}. Статус: {item.status}. Заявление о правах: {item.rightsStatus}.</p>
+            <form class="account-fields" data-review-form data-article-id={item.id} data-version={item.version}>
+              <div class="account-field">
+                <label class="account-field__label" for={'decision-' + item.id}>Решение</label>
+                <select class="account-field__input" name="action" id={'decision-' + item.id} required>
+                  <option value="" selected>Выберите действие</option>
+                  {item.status === 'submitted' && <option value="take">Взять на проверку</option>}
+                  {item.status === 'under_review' && (
+                    <>
+                      <option value="changes_requested">Запросить исправления</option>
+                      <option value="rejected">Отклонить</option>
+                      {canModerate(account.role,'approved') && <option value="approved">Одобрить (не публиковать)</option>}
+                    </>
+                  )}
+                </select>
+              </div>
+              <div class="account-field">
+                <label class="account-field__label" for={'reason-' + item.id}>Обоснование решения</label>
+                <textarea class="account-field__input" name="reason" id={'reason-' + item.id} rows="3" maxlength="2000"></textarea>
+              </div>
+              <button class="account-action" type="submit">Применить решение</button>
+              <p class="account-field__hint" data-review-status role="status" aria-live="polite"></p>
+            </form>
+          </section>
+        ))}
+      </div>
+    ) : <section class="account-panel"><h2 class="account-panel__title">Очередь пуста</h2><p>Материалов, ожидающих решения, сейчас нет.</p></section>}
+  </div>
+  <ModerationEnhancer />
+</BaseLayout>
