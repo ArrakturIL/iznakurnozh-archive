@@ -1,27 +1,42 @@
 # Изнакурнож архив
 
-A free, non-commercial, reading-first archive **site** for public writing from the Facebook group [«Изнакурнож»](https://www.facebook.com/groups/iznakurnozh).
+Бесплатный некоммерческий сайт-архив публичных авторских публикаций из FB-группы «Изнакурнож». Исходные публикации важнее комментариев. Facebook автоматически **не скрейпим**.
 
-**Public demo:** https://iznakurnozh-archive.vercel.app  
-**Current project status:** [STATUS.md](STATUS.md)  
-**Agent/contributor rules:** [AGENTS.md](AGENTS.md)
+- **Публичная демоверсия:** https://iznakurnozh-archive.vercel.app
+- **Текущее состояние:** [STATUS.md](STATUS.md)
+- **Правила разработки и согласований:** [AGENTS.md](AGENTS.md)
+- **Реестр будущих задач:** [BACKLOG.md](BACKLOG.md)
 
-## What is live
+## Что доступно публично
 
-The approved visual site, built with Astro 6, TypeScript and CSS. It includes a homepage, archive catalogue, article pages, author directory and dossiers, project information and 404 page, responsive layout, light/dark themes, and working demo search and filters. The account frontend also includes sign-in, registration, a personal cabinet and manual article entry.
+Одобренный адаптивный фронтенд Astro 6 с каталогом, страницами статей/авторов, поиском по демонстрационным материалам, темами и страницами аккаунтов.
 
-**All three posts and authors are fictional demonstration data.** The site does not currently publish real Facebook material or collect it automatically. **Sign-in, registration and article submission are frontend-only:** their submit buttons are disabled and no credentials, email addresses or articles are saved. Do not mistake the visual demo for a functioning ingestion or authentication pipeline.
+**Все три публикации вымышлены.** Публичные формы регистрации, входа и подачи статьи отключены: существующий сайт не принимает реальные логины, пароли, письма и статьи. Это не работающий архив Facebook.
 
-## Running locally
+## Что подготовлено в PR #10 (не production)
 
-Requires Node.js 22.12+.
+В черновой ветке `feat/backend-schema-foundation` реализованы:
+
+- Astro SSR для Vercel, server-only libSQL/Turso-клиент и неприменённая схема базы;
+- серверная регистрация, аутентификация, сессии и кабинет (по умолчанию `AUTH_ENABLED=false`);
+- создание и редактирование **только своих** черновиков, версия записи и отправка на проверку;
+- отдельные роли `user`, `moderator`, `admin`, `superuser` и защищённые интерфейсы управления ролями/модерации с аудитом;
+- тесты прав, локальной SQLite, безопасности API, TypeScript, сборки и UI.
+
+[PR #10](https://github.com/ArrakturIL/iznakurnozh-archive/pull/10) — проектная реализация, **не запущена на действующей Turso и не слита в `main`**.
+
+Окончательное одобрение администратором или владельцем должно выпускать проверенную по правам статью **автоматически, без второй ручной модерации**. Этот публичный механизм пока **не реализован**: состояние `approved` внутреннее. План: [docs/backend-plan-parked.md](docs/backend-plan-parked.md); права: [docs/roles.md](docs/roles.md).
+
+## Локальная разработка
+
+Node.js 22.12+:
 
 ```bash
 npm install --no-audit --no-fund
 npm run dev
 ```
 
-Build and quality checks:
+Проверки:
 
 ```bash
 npm run check
@@ -30,29 +45,26 @@ npm run build
 npx playwright install --with-deps chromium
 npm run test:e2e
 npm run check:contrast
+node --experimental-strip-types --test tests/backend/*.test.mjs
+python3 -m unittest discover -s tests/backend -p 'test_*.py' -v
 ```
 
-Playwright starts an Astro **preview of the built `dist/`**. Run `npm run build` before `npm run test:e2e`. The visual suite saves route screenshots to `test-results/visual/` (7 routes × 3 widths × 2 themes). GitHub Actions also uploads screenshots as run artifacts.
+Браузерные проверки ветки PR #10 используют `astro dev`, потому что Vercel adapter не поддерживает `astro preview`. Production build отдельно проверяется `npm run build`. CI на PR и push `feat/**`, но не независимо на отдельном push в `main`.
 
-The CI workflow currently triggers on `feat/**` pushes and pull requests. It does **not** independently run on pushes to `main`; see [STATUS.md](STATUS.md).
+## Структура
 
-## Repository map
+- `src/pages/` — сайт, аккаунты, редактор, закрытые API и интерфейсы редакции;
+- `src/server/` — аутентификация, роли, работа с Turso, черновики и решения модерации;
+- `db/migrations/` — **только предлагаемая** схема, её нельзя применять без отдельного разрешения;
+- `tests/` — SQLite, Playwright, безопасность, визуальные и контрастные проверки;
+- `src/lib/demo-posts.ts` — три вымышленные записи;
+- `design/mockup-v1/` — неизменяемый одобренный исходный макет;
+- `docs/turso.md` — уже созданная бесплатная Turso, ещё не подключённая к приложению.
 
-- `src/pages/` — static site routes, including `archive/[inv].astro` and `authors/[slug].astro`.
-- `src/components/`, `src/styles/`, `src/tokens/` — approved UI implementation.
-- `src/pages/login.astro`, `register.astro`, `cabinet/` — guest-safe account and manual entry interfaces; no functioning backend yet.
-- `src/lib/demo-posts.ts` — three fictional sample records, **not Facebook data**.
-- `src/lib/site.config.ts` — reserved contact settings; removal-request handling is **not yet operational**.
-- `design/mockup-v1/` — original design export, retained unchanged.
-- `tests/` — browser, accessibility, behavior and visual smoke tests.
-- `.github/workflows/site-ci.yml` — site CI.
+## Выпуск и ограничения
 
-## Scope and safeguards
+Нужны защищённые приложение и миграции, контроль злоупотреблений и восстановления аккаунтов, подтверждение владельца `superuser`, права на материалы, система изъятий, публичное чтение и индексация. Медиа в [BL-001](BACKLOG.md) отложено.
 
-The owner approved the existing public visual site and the subsequent account/frontend release. The owner has selected **Turso Free** and approved creation of the initial empty libSQL database. Backend/API integration is not yet implemented. See [Turso runbook](docs/turso.md). Importing WACZ, processing real posts, author-consent handling, Pagefind indexing and any working backend remain future work. See [the parked backend plan](docs/backend-plan-parked.md) and [skill/rule index](docs/skills-index.md).
+Только одобренные бесплатные GitHub, Vercel и Turso. Без автоматизированного Facebook-браузинга; для разрешённых материалов предусмотрены ручные WACZ-записи через ArchiveWeb.page с отдельно проверяемым офлайн-импортом.
 
-Automated browsing or scraping of Facebook is **out of scope and prohibited** without Meta authorization. An eventual capture process must comply with the project's original architecture and the owner's approval.
-
-The site runs on the existing free GitHub + Vercel Hobby stack. Changes to `main`, production deploys, production data, secrets, schedules, paid quotas, service additions and deletions require **fresh, action-specific owner approval**. Past release approval is not blanket permission. Work in a feature branch and PR by default.
-
-See [STATUS.md](STATUS.md) for the current deployment and data state, and [docs/turso.md](docs/turso.md) for database infrastructure and security boundaries.
+**Любое слияние в `main`, удаление веток, production deployment, запись в Turso или изменение секретов требуют свежего предметного «ок» владельца.** Изменения PR не дают такого разрешения.
