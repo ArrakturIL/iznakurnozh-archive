@@ -1,6 +1,6 @@
 # Изнакурнож архив — статус
 
-**Проверено:** 2026-11-23, GitHub `main` и `feat/backend-schema-foundation`, CI, сообщения владельца о EU.org. Подробная история в Git. Статус чернового PR не равен состоянию production.
+**Проверено:** 2026-11-23, GitHub `main` и `feat/backend-schema-foundation`, CI, сообщения владельца о EU.org. История в Git; draft не production.
 
 ## Production: без изменений
 
@@ -11,14 +11,14 @@
 
 ## Основная разработка: draft PR #10
 
-[PR #10](https://github.com/ArrakturIL/iznakurnozh-archive/pull/10), ветка `feat/backend-schema-foundation`. **Не слит в `main`**: серверные файлы отсутствуют в `main`. Новый PR #11 поверх этой работы пока не создан.
+[PR #10](https://github.com/ArrakturIL/iznakurnozh-archive/pull/10), ветка `feat/backend-schema-foundation`. **Не слит в `main`**: серверные файлы отсутствуют в `main`. PR #11 не создан.
 
 - Неприменённая схема SQLite/Turso; Astro SSR; отключённый по умолчанию вход (`AUTH_ENABLED=false`), пароли и сессии с техническими cookie, черновики, редактор и отправка статьи.
 - Роли: `user`/`moderator`/`admin`/`superuser`. Владелец не создан. Модерация, блокировки и аудит.
 - **Автопубликация**: окончательное согласие `admin/superuser` с проверкой прав атомарно публикует статью и записывает аудит. Публичные маршруты читают проверенные опубликованные статьи, но остальные демо-маршруты и индексация требуют доработки. `PUBLIC_ARCHIVE_ENABLED=false` по умолчанию.
 - **Изъятие текста**: `/removal` и `/api/removal`, очередь `/cabinet/removals`, скрытие по решению сотрудника, не по анонимной жалобе. `TAKEDOWN_ENABLED=false` по умолчанию. Личные данные заявителя не отображаются публично.
 - Админка: `/cabinet/admin` (сводка статей, жалоб, пользователей), `/cabinet/users`, `/cabinet/moderation`, `/cabinet/audit`, `/cabinet/removals`.
-- **Новый этап: ограничения API** на `POST /api/auth/register` (5/час/IP), `POST /api/auth/login` (20/15 минут/IP) и `POST /api/removal` (3/час/IP). Атомарные SQLite-счётчики, HMAC-ключи вместо открытых IP, HTTP 429/`Retry-After`, отказ при отсутствии надёжного IP, `ABUSE_HASH_KEY` или базы. Таблица `rate_limit_buckets` добавлена **только в проект миграции**. Подробности: [docs/abuse-protection.md](docs/abuse-protection.md). **Очистка реализована**: после части запросов порциями до 100 только просроченных строк, без расписания. Офлайн-нагрузка на 400 параллельных проверок лимитов реализована и добавлена в CI. **Тестовая Turso создана**: `iznakurnozh-preview-test`, миграция `0001_initial` применена только к ней; production по read-only проверке пустая (0 таблиц). [Подробности](docs/preview-infrastructure.md). Адрес БД внесён в Vercel Preview только для ветки PR #10. Database token и `ABUSE_HASH_KEY` ещё не заданы; облачные API не проверены.
+- **Новый этап: ограничения API** на `POST /api/auth/register` (5/час/IP), `POST /api/auth/login` (20/15 минут/IP) и `POST /api/removal` (3/час/IP). Атомарные SQLite-счётчики, HMAC-ключи вместо открытых IP, HTTP 429/`Retry-After`, отказ при отсутствии надёжного IP, `ABUSE_HASH_KEY` или базы. Таблица `rate_limit_buckets` добавлена **только в проект миграции**. Подробности: [docs/abuse-protection.md](docs/abuse-protection.md). **Очистка реализована**: после части запросов порциями до 100 только просроченных строк, без расписания. Офлайн-нагрузка на 400 параллельных проверок лимитов реализована и добавлена в CI. **Тестовая Turso создана**: `iznakurnozh-preview-test`, миграция `0001_initial` применена только к ней; production по read-only проверке пустая (0 таблиц). [Подробности](docs/preview-infrastructure.md). Адрес БД внесён в Vercel Preview только для ветки PR #10. Секреты добавлены владельцем в branch-scoped Preview. Redeploy заблокирован Vercel Free: 402 (100 деплоев/сутки). После сброса лимита повторить; HTTP ещё не проверен.
 - **Публичная выдача и скрытие:** главная и список авторов теперь берут только опубликованные/проверенные записи из базы в live-режиме; старые демонстрационные страницы статей и авторов становятся SSR и возвращают 404/noindex при live-режиме. Каталог, детальные страницы, поиск и sitemap используют единый фильтр видимости. Для динамических ответов установлен no-store. Добавлены проверки на скрытие, удаление и отзыв проверки прав. [Документ](docs/public-visibility.md). **Остаются** пагинация за пределами первых 100 записей, полноценные live-карточки авторов и проверка на изолированном серверном окружении.
 - **Проверки обоих этапов:** [Site CI #45255811678](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/45255811678) **SUCCESS**: SQLite, очистка лимитов, 400 параллельных запросов, исключение скрытых/удалённых из выдачи/sitemap, TypeScript, lint, сборка, Playwright и контраст. Живая Turso и production не тестировались.
 
