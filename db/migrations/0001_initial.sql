@@ -54,6 +54,7 @@ CREATE TABLE articles (
   submitter_id TEXT NOT NULL REFERENCES users(id),
   author_id TEXT REFERENCES authors(id),
   title TEXT NOT NULL,
+  attributed_author_name TEXT NOT NULL,
   body TEXT NOT NULL,
   source_url TEXT,
   source_published_at TEXT,
@@ -66,6 +67,7 @@ CREATE TABLE articles (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
   CHECK (length(trim(title)) BETWEEN 1 AND 250),
+  CHECK (length(trim(attributed_author_name)) BETWEEN 1 AND 150),
   CHECK (length(trim(body)) >= 1)
 );
 CREATE INDEX idx_articles_owner_status ON articles(submitter_id,status,updated_at);
