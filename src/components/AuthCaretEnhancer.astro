@@ -1,0 +1,65 @@
+---
+// Browser-only enhancement. Native password fields remain intact and masked.
+---
+<script>
+  /**
+   * Align an Aldan-style block with the insertion point in auth fields.
+   * Password contents are never copied into DOM or canvas: only mask glyphs
+   * are measured. With JS unavailable the native caret remains operational.
+   */
+  function setupAuthCarets() {
+    document.querySelectorAll<HTMLElement>('[data-auth-caret-field]').forEach((wrapper) => {
+      if (wrapper.dataset.authCaretReady === 'true') return;
+      const input = wrapper.querySelector<HTMLInputElement>('input[data-auth-caret-input]');
+      const caret = wrapper.querySelector<HTMLElement>('[data-auth-caret]');
+      if (!input || !caret) return;
+      const ctx = document.createElement('canvas').getContext('2d');
+      if (!ctx) return;
+
+      wrapper.dataset.authCaretReady = 'true';
+      const measure = () => {
+        const focused = document.activeElement === input;
+        const start = input.selectionStart;
+        const end = input.selectionEnd;
+        if (!focused || start === null || end === null || start !== end) {
+          caret.hidden = true;
+          return;
+        }
+        caret.hidden = false;
+
+        const style = getComputedStyle(input);
+        ctx.font = style.font;
+        const text = input.type === 'password'
+          ? '•'.repeat(start)
+          : input.value.substring(0, start);
+        const spacing = parseFloat(style.letterSpacing);
+        const width = ctx.measureText(text).width
+          + (Number.isFinite(spacing) ? text.length * spacing : 0);
+        const wrapRect = wrapper.getBoundingClientRect();
+        const inputRect = input.getBoundingClientRect();
+        const left = inputRect.left - wrapRect.left + (parseFloat(style.paddingLeft) || 0);
+        const max = inputRect.right - wrapRect.left - (parseFloat(style.paddingRight) || 0) - 10;
+        const min = inputRect.left - wrapRect.left + (parseFloat(style.paddingLeft) || 0);
+        caret.style.left = `${Math.max(min, Math.min(max, left + width - input.scrollLeft))}px`;
+      };
+
+      for (const event of ['focus', 'blur', 'input', 'click', 'keyup', 'select', 'scroll', 'compositionend']) {
+        input.addEventListener(event, measure);
+      }
+      const controller = new AbortController();
+      document.addEventListener('selectionchange', () => {
+        if (document.activeElement === input) measure();
+      }, { signal: controller.signal });
+      document.addEventListener('astro:before-swap', () => controller.abort(), { once: true, signal: controller.signal });
+      if (typeof ResizeObserver !== 'undefined') {
+        const observer = new ResizeObserver(measure);
+        observer.observe(input);
+        document.addEventListener('astro:before-swap', () => observer.disconnect(), { once: true });
+      }
+      input.classList.add('auth-caret-enhanced');
+      measure();
+    });
+  }
+  document.addEventListener('astro:page-load', setupAuthCarets);
+  setupAuthCarets();
+</script>

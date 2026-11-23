@@ -1,0 +1,54 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/account.css';
+import AuthCaretEnhancer from '../components/AuthCaretEnhancer.astro';
+---
+<BaseLayout title="Регистрация — Изнакурнож" description="Регистрация автора в архиве «Изнакурнож».">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/">Главная</a> / Регистрация</div>
+    <header class="account-head">
+      <div class="account-kicker">Личный состав · форма 02</div>
+      <h1 class="account-title">Регистрация</h1>
+      <p class="account-intro">Создание учётной записи для будущей отправки статей в архив. Читать материалы можно и без регистрации.</p>
+    </header>
+    <div class="account-layout">
+      <section class="account-panel account-panel--terminal" aria-labelledby="register-heading" data-auth-terminal>
+        <div class="terminal__bar"><span class="terminal__lamp terminal__lamp--g" aria-hidden="true"></span><span class="terminal__lamp" aria-hidden="true"></span><span class="terminal__lamp terminal__lamp--r" aria-hidden="true"></span><span>ЭВМ «АЛДАН» · РЕГИСТРАЦИЯ ПРОПУСКА</span></div>
+        <div class="account-panel__top"><span>Личное дело</span><span>Новый автор</span></div>
+        <h2 id="register-heading" class="account-panel__title">Заполнить анкету</h2>
+        <p class="account-note account-note--important" role="status">Регистрация станет доступна после выбора базы данных и системы авторизации. Сейчас данные не отправляются и не сохраняются.</p>
+        <form class="account-fields" onsubmit="return false" autocomplete="on">
+          <div class="account-field">
+            <label class="account-field__label" for="register-username">Логин</label>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
+            <p class="account-field__hint">Логин будет вашим отображаемым именем в архиве. Не указывайте здесь электронную почту.</p>
+          </div>
+          <div class="account-field">
+            <label class="account-field__label" for="register-email">Электронная почта</label>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-email" name="email" type="email" autocomplete="email" inputmode="email" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
+            <p class="account-field__hint">Только для связи и восстановления доступа. Не показывается другим пользователям.</p>
+          </div>
+          <div class="account-field">
+            <label class="account-field__label" for="register-password">Пароль</label>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password" name="password" type="password" autocomplete="new-password" minlength="12" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
+            <p class="account-field__hint">Будущие правила паролей и подтверждение почты будут определены при подключении авторизации.</p>
+          </div>
+          <div class="account-field">
+            <label class="account-field__label" for="register-password-confirm">Повторите пароль</label>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="12" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
+          </div>
+          <div class="account-form__actions">
+            <button class="account-action" type="submit" disabled>Оформить пропуск</button>
+            <a class="account-inline-link" href="/login">Пропуск уже есть? Ко входу</a>
+          </div>
+        </form>
+      </section>
+      <aside class="account-side" aria-label="Для чего нужен аккаунт">
+        <h2>Кто здесь регистрируется?</h2>
+        <p>Авторы и участники проекта, которые хотят подготовить текст к публикации, отслеживать его рассмотрение и управлять собственными материалами.</p>
+        <p>Статусы доступа и полномочия модераторов будут определены в серверной части. Регистрация сама по себе не даёт права публиковать чужие тексты.</p>
+      </aside>
+    </div>
+  </div>
+  <AuthCaretEnhancer />
+</BaseLayout>

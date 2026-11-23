@@ -1,0 +1,43 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/account.css';
+import AuthCaretEnhancer from '../components/AuthCaretEnhancer.astro';
+---
+<BaseLayout title="Вход — Изнакурнож" description="Вход в личный кабинет архива «Изнакурнож».">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/">Главная</a> / Вход</div>
+    <header class="account-head">
+      <div class="account-kicker">Пропускное бюро · форма 01</div>
+      <h1 class="account-title">Вход в архив</h1>
+      <p class="account-intro">Личный кабинет для авторов и тех, кто готовит публикации к хранению.</p>
+    </header>
+    <div class="account-layout">
+      <section class="account-panel account-panel--narrow account-panel--terminal" aria-labelledby="sign-in-heading" data-auth-terminal>
+        <div class="terminal__bar"><span class="terminal__lamp terminal__lamp--g" aria-hidden="true"></span><span class="terminal__lamp" aria-hidden="true"></span><span class="terminal__lamp terminal__lamp--r" aria-hidden="true"></span><span>ЭВМ «АЛДАН» · ПРОВЕРКА ПРОПУСКА</span></div>
+        <div class="account-panel__top"><span>Удостоверение личности</span><span>Авторизация</span></div>
+        <h2 id="sign-in-heading" class="account-panel__title">Проверка пропуска</h2>
+        <p class="account-note account-note--important" role="status">Авторизация ещё не подключена. Поля не отправляются на сервер; пароли не сохраняются. Для входа потребуется логин, а почта используется только для связи.</p>
+        <form class="account-fields" onsubmit="return false" autocomplete="on">
+          <div class="account-field">
+            <label class="account-field__label" for="login-username">Логин</label>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="login-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
+          </div>
+          <div class="account-field">
+            <label class="account-field__label" for="login-password">Пароль</label>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="login-password" name="password" type="password" autocomplete="current-password" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
+          </div>
+          <div class="account-form__actions">
+            <button class="account-action" type="submit" disabled>Войти в архив</button>
+            <a class="account-inline-link" href="/register">Нет пропуска? Оформить пропуск</a>
+          </div>
+        </form>
+      </section>
+      <aside class="account-side" aria-label="О доступе">
+        <h2>Доступ к фондам</h2>
+        <p>Публичные статьи можно читать без входа. Аккаунт потребуется для отправки и отслеживания собственных материалов, когда подключим серверную часть.</p>
+        <a class="account-inline-link" href="/archive">Перейти в каталог</a>
+      </aside>
+    </div>
+  </div>
+  <AuthCaretEnhancer />
+</BaseLayout>

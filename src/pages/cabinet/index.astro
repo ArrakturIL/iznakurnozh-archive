@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/account.css';
+---
+<BaseLayout title="Личный кабинет — Изнакурнож" description="Личный кабинет автора архива «Изнакурнож».">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/">Главная</a> / Личный кабинет</div>
+    <header class="account-head">
+      <div class="account-kicker">Отдел личных дел · форма 03</div>
+      <h1 class="account-title">Личный кабинет</h1>
+      <p class="account-intro">Здесь будут твои материалы, черновики и сообщения о проверке публикаций.</p>
+    </header>
+    <section class="account-panel" aria-labelledby="cabinet-state">
+      <div class="account-panel__top"><span>Учётная запись</span><span>Режим ознакомления</span></div>
+      <h2 class="account-panel__title" id="cabinet-state">Вы не вошли в аккаунт</h2>
+      <p class="account-note account-note--important" role="status">Система аккаунтов пока не подключена. Эта страница показывает будущий личный кабинет без вымышленных данных о пользователе.</p>
+      <div class="account-form__actions">
+        <a class="account-action" href="/login">Войти</a>
+        <a class="account-action account-action--secondary" href="/register">Регистрация</a>
+      </div>
+    </section>
+    <div class="account-card-grid">
+      <section class="account-tile" aria-labelledby="cabinet-submissions">
+        <h2 id="cabinet-submissions">Мои публикации</h2>
+        <p>После подключения аккаунта здесь будет список отправленных статей и их статусы.</p>
+        <a class="account-inline-link" href="/cabinet/new">Подготовить статью</a>
+      </section>
+      <section class="account-tile" aria-labelledby="cabinet-drafts">
+        <h2 id="cabinet-drafts">Черновики</h2>
+        <p>Черновики появятся после подключения безопасного хранения к учётной записи.</p>
+        <a class="account-inline-link" href="/cabinet/new">Открыть редактор</a>
+      </section>
+      <section class="account-tile" aria-labelledby="cabinet-profile">
+        <h2 id="cabinet-profile">Профиль автора</h2>
+        <p>Здесь можно будет изменить отображаемое имя и проверить свои материалы.</p>
+        <a class="account-inline-link" href="/authors">Посмотреть авторов</a>
+      </section>
+    </div>
+  </div>
+</BaseLayout>

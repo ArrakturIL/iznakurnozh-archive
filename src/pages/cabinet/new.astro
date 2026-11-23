@@ -1,0 +1,69 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/account.css';
+---
+<BaseLayout title="Новая статья — Изнакурнож" description="Форма ручного добавления статьи в архив «Изнакурнож».">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/">Главная</a> / <a href="/cabinet">Личный кабинет</a> / Новая статья</div>
+    <header class="account-head">
+      <div class="account-kicker">Приёмное окно · форма 04</div>
+      <h1 class="account-title">Новая статья</h1>
+      <p class="account-intro">Подготовьте публикацию вручную: текст, сведения об авторе, дата и ссылка на оригинал. Добавление в публичный архив будет происходить только после проверки.</p>
+    </header>
+    <div class="account-layout">
+      <section class="account-panel" aria-labelledby="new-article-heading">
+        <div class="account-panel__top"><span>Опись входящих материалов</span><span>Черновой бланк</span></div>
+        <h2 id="new-article-heading" class="account-panel__title">Карточка публикации</h2>
+        <p class="account-note account-note--important" role="status">Данные не отправляются и не сохраняются. Форма предназначена для проверки интерфейса. Не вставляйте пока сюда реальные материалы, которые нельзя потерять.</p>
+        <form class="account-fields" onsubmit="return false">
+          <div class="account-field">
+            <label class="account-field__label" for="article-title">Заголовок</label>
+            <input class="account-field__input" id="article-title" name="title" type="text" maxlength="250" required />
+          </div>
+          <div class="account-field">
+            <label class="account-field__label" for="article-author">Автор</label>
+            <input class="account-field__input" id="article-author" name="author" type="text" maxlength="150" autocomplete="name" required />
+          </div>
+          <div class="account-field">
+            <label class="account-field__label" for="article-published">Дата первоначальной публикации</label>
+            <input class="account-field__input" id="article-published" name="published_at" type="date" />
+          </div>
+          <div class="account-field">
+            <label class="account-field__label" for="article-source">Ссылка на оригинальный пост</label>
+            <input class="account-field__input" id="article-source" name="source_url" type="url" placeholder="https://www.facebook.com/groups/..." />
+            <p class="account-field__hint">Для материалов, опубликованных в Facebook. Если исходной ссылки нет, поле можно оставить пустым.</p>
+          </div>
+          <div class="account-field">
+            <label class="account-field__label" for="article-text">Текст статьи</label>
+            <textarea class="account-field__input" id="article-text" name="body" rows="14" required></textarea>
+            <p class="account-field__hint">Сохраняйте абзацы. Форматирование и добавление изображений будут подключены вместе с серверной частью.</p>
+          </div>
+          <div class="account-field">
+            <label class="account-field__label" for="article-rights">Основание для публикации</label>
+            <select class="account-field__input" id="article-rights" name="rights_status" required>
+              <option value="" selected>Выберите вариант</option>
+              <option value="own">Я автор текста</option>
+              <option value="permission">Есть разрешение автора / правообладателя</option>
+              <option value="review">Нужно уточнить права</option>
+            </select>
+            <p class="account-field__hint">Выбор не заменяет проверку разрешений перед публикацией.</p>
+          </div>
+          <div class="account-form__actions">
+            <button class="account-action" type="submit" disabled>Отправить на проверку</button>
+            <a class="account-action account-action--secondary" href="/cabinet">Назад в кабинет</a>
+          </div>
+        </form>
+      </section>
+      <aside class="account-side" aria-label="Как будут приниматься статьи">
+        <h2>Порядок поступления</h2>
+        <ul>
+          <li>Автор заполняет карточку и отправляет материал.</li>
+          <li>Система сохраняет черновик в выбранной базе данных.</li>
+          <li>Модератор проверяет содержание, источник и права.</li>
+          <li>Одобренная статья появляется в публичном архиве.</li>
+        </ul>
+        <p>Это запланированный процесс, а не уже работающий сервис.</p>
+      </aside>
+    </div>
+  </div>
+</BaseLayout>
