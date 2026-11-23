@@ -78,3 +78,6 @@ a{color:inherit}a:hover{color:inherit}
 @media (max-width:640px){.container{padding:0 16px}.hero{padding:40px 0 32px;gap:24px}.hero__title{font-size:32px}.post-card--feature{padding:22px 22px 40px}.post-card--feature .post-card__title{font-size:24px}.brand__name{font-size:22px}}
 @media (max-width:640px){.brand__sub{display:none}.brand__hut{width:40px;height:40px}.nav{gap:6px}.nav__item{padding:6px 10px;font-size:12px}.lamp{font-size:12px;padding:6px 10px}.funds__num{font-size:28px}.section{padding-top:48px}}
 @media (prefers-reduced-motion:reduce){.post-card,.post-card--entering,.post-card--leaving,.stamp{animation:none}.post-card--leaving{opacity:0}.post-card:hover,.year-tabs__tab:hover,.year-tabs__tab--active{transform:none}.brand:hover .brand__hut{transform:none}.terminal:focus-within:has(.terminal__input:placeholder-shown) .terminal__cursor{animation:none;opacity:1}}
+
+/* Dark kraft tab counts must meet WCAG AA in the approved night palette. */
+:root[data-theme='dark'] .year-tabs__count { color: var(--ink); }
