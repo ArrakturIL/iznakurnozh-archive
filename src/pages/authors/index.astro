@@ -2,6 +2,15 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { demoPosts } from '../../lib/demo-posts';
 import '../../styles/authors.css';
+import { database } from '../../server/db';
+import { listPublishedArticles,publicArchiveEnabled } from '../../server/public-articles';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','no-store');
+const live=publicArchiveEnabled();
+let articles=[] as Awaited<ReturnType<typeof listPublishedArticles>>;
+let unavailable=false;
+if(live){try{articles=await listPublishedArticles(database(),100);}
+catch{unavailable=true;Astro.response.status=503;}}
 const authors = [...new Set(demoPosts.map(post => post.author))].map(name => ({
   name,
   posts: demoPosts.filter(post => post.author === name),
@@ -16,6 +25,22 @@ const letters = [...new Set(authors.map(a => a.lastName[0]))].sort((a,b) => a.lo
   <div class="kicker" style="margin-top:18px">Личный состав фондов</div>
   <h1 class="page-title">Авторы</h1>
   <p class="page-lead">Все, чьи тексты сданы на хранение. Карточка ведёт в личное дело автора — там все его публикации по порядку.</p>
+  {live ? (
+    unavailable ? <p role="status">Список авторов временно недоступен.</p> : (
+      <>
+        {articles.length===100 && <p class="page-lead">Показаны авторы первых 100 опубликованных материалов.</p>}
+        <div class="grid">
+          {[...new Set(articles.map(article=>article.author))].sort((a,b)=>a.localeCompare(b,'ru')).map(author=>(
+            <a class="author-card" href={`/archive?q=${encodeURIComponent(author)}`}>
+              <span class="author-card__mono" aria-hidden="true">{author.split(' ').map(part=>part[0]).join('')}</span>
+              <span class="author-card__name">{author}</span>
+            </a>
+          ))}
+        </div>
+        {!articles.length && <p>Опубликованных авторских материалов пока нет.</p>}
+      </>
+    )
+  ) : (<>
   <div class="letters" role="group" aria-label="Первая буква фамилии" data-letters>
     <button class="letters__btn letters__btn--active" type="button" data-letter="all" aria-pressed="true">Все</button>
     {letters.map(letter=><button class="letters__btn" type="button" data-letter={letter} aria-pressed="false">{letter}</button>)}
@@ -28,6 +53,7 @@ const letters = [...new Set(authors.map(a => a.lastName[0]))].sort((a,b) => a.lo
     </a>)}
   </div>
   <div style="margin-top:24px"><span class="stamp stamp--small">Пример</span></div>
+  </>)}
   <script>
     function initLetterFilter() {
       const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-letter]'));
