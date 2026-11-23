@@ -1,14 +1,21 @@
 /** Server-only authentication primitives. No browser imports or persistent storage. */
 import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto';
-import { promisify } from 'node:util';
 
-const scrypt = promisify(scryptCallback);
 const HASH_VERSION = 'scrypt-v1';
 const HASH_BYTES = 64;
 const SESSION_BYTES = 32;
 const SESSION_COOKIE_NAME = '__Host-izna_session';
 const PASSWORD_MIN_LENGTH = 12;
 const PASSWORD_MAX_LENGTH = 256;
+
+function deriveKey(password: string, salt: Buffer): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    scryptCallback(password, salt, HASH_BYTES, { N: 16384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 }, (error, key) => {
+      if (error) reject(error);
+      else resolve(key);
+    });
+  });
+}
 
 export interface RegistrationInput {
   username: string;
@@ -70,7 +77,7 @@ export function validateRegistration(input: RegistrationInput): ValidatedRegistr
 export async function hashPassword(password: string): Promise<string> {
   validatePassword(password);
   const salt = randomBytes(16);
-  const key = (await scrypt(password, salt, HASH_BYTES, { N: 16384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 })) as Buffer;
+  const key = await deriveKey(password, salt);
   return `${HASH_VERSION}$${salt.toString('base64url')}$${key.toString('base64url')}`;
 }
 
@@ -81,7 +88,7 @@ export async function verifyPassword(password: string, encoded: string): Promise
   const salt = Buffer.from(parts[1], 'base64url');
   const expected = Buffer.from(parts[2], 'base64url');
   if (salt.length !== 16 || expected.length !== HASH_BYTES || parts[1] !== salt.toString('base64url') || parts[2] !== expected.toString('base64url')) return false;
-  const actual = (await scrypt(password, salt, HASH_BYTES, { N: 16384, r: 8, p: 1, maxmem: 32 * 1024 * 1024 })) as Buffer;
+  const actual = await deriveKey(password, salt);
   return timingSafeEqual(expected, actual);
 }
 
