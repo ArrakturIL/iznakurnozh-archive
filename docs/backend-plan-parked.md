@@ -1,6 +1,6 @@
 # Backend plan — parked proposal (2026-11-23)
 
-**Status: PARKED / NOT APPROVED.** This document preserves the previous architecture proposal to edit later. The owner is evaluating database providers and has **not** chosen GitHub-as-database. Do not implement or provision storage on the basis of this plan.
+**Status: HISTORICAL PROPOSAL, SUPERSEDED FOR STORAGE.** The owner chose Turso Free on 2026-11-23 and approved creation of the empty `iznakurnozh-archive` libSQL database. This document remains for architecture comparison. See [Turso infrastructure](turso.md); do not implement the GitHub-as-database proposal.
 
 ## Goal
 
@@ -21,7 +21,7 @@ GitHub is a Git repository, **not** a transactional database. Frequent edits, la
 
 ## Workstreams to reassess after database decision
 
-1. Database/provider and authentication. Compare official free-tier quotas, data residency, backups, migration/export, transaction support, security rules, API access, vendor lock-in, multi-project impact and overage risk. No new service without owner approval.
+1. Database and authentication: Turso Free is selected and empty database provisioned; still design SQL schema, migrations, backups, transaction support, secure auth/session handling, export, application credentials and overage protection. No further infrastructure change without approval.
 2. Domain entities and relationships: accounts, roles, profiles, authors, submissions/drafts, articles, images/attachments, review decisions, source/provenance, consent, removal requests, revisions and audit entries.
 3. Authorization: guest / registered submitter / moderator / administrator; authentication methods and email verification; rate limits and abuse protection. Final policy decided by owner.
 4. Public site integration: render/paginate articles, full-text search and filtering, author dossiers, counters, random post and content state handling.
