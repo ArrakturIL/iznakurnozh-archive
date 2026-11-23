@@ -9,7 +9,7 @@ test('sign-in and registration are accessible without pretending auth exists', a
   await expect(page.locator('[data-auth-terminal] .terminal__bar')).toContainText('АЛДАН');
   await expect(page.locator('.account-crumbs')).toHaveText('Главная / Вход');
   await expect(page.getByLabel('Пароль')).toHaveAttribute('type', 'password');
-  await expect(page.getByRole('button', { name: 'Проверить пропуск' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Войти в архив' })).toBeDisabled();
   await expect(page.getByRole('link', { name: 'Оформить пропуск' })).toBeVisible();
   await page.getByRole('link', { name: 'Оформить пропуск' }).click();
   await expect(page).toHaveURL(/\/register\/?$/);
@@ -22,7 +22,7 @@ test('sign-in and registration are accessible without pretending auth exists', a
   await expect(page.getByLabel('Имя для отображения')).toHaveCount(0);
   await expect(page.getByText('Логин будет вашим отображаемым именем')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Оформить пропуск' })).toBeDisabled();
-  await expect(page.getByRole('link', { name: 'Проверить пропуск' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ко входу' })).toBeVisible();
 });
 
 test('cabinet links to submission editor and communicates guest state', async ({ page }) => {
