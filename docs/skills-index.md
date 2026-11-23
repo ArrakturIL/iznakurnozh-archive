@@ -19,7 +19,8 @@ This file is a **router**, not a replacement for reading the applicable instruct
 | Implementation, fixing, review | `02_DEV.md`, `03_QA.md` |
 | Documentation/spec/ADR | `05_DOCS.md`, `06_REPO.md` |
 | Git/PR/CI/deployment | `06_REPO.md`, `01_PROCESS.md` |
-| Current backend proposal | [parked backend plan](backend-plan-parked.md), **not approved** |
+| Current Turso database | [Turso runbook](turso.md) and live Turso tool state |
+| Superseded GitHub-JSON proposal | [parked backend plan](backend-plan-parked.md), **not approved** |
 
 ## Source-of-truth loop
 
