@@ -1,0 +1,40 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/account.css';
+---
+<BaseLayout title="Вход — Изнакурнож" description="Вход в личный кабинет архива «Изнакурнож».">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/">Главная</a> / Вход</div>
+    <header class="account-head">
+      <div class="account-kicker">Пропускное бюро · форма 01</div>
+      <h1 class="account-title">Вход в архив</h1>
+      <p class="account-intro">Личный кабинет для авторов и тех, кто готовит публикации к хранению.</p>
+    </header>
+    <div class="account-layout">
+      <section class="account-panel account-panel--narrow" aria-labelledby="sign-in-heading">
+        <div class="account-panel__top"><span>Удостоверение личности</span><span>Авторизация</span></div>
+        <h2 id="sign-in-heading" class="account-panel__title">Предъявите пропуск</h2>
+        <p class="account-note account-note--important" role="status">Авторизация ещё не подключена. Заполненные поля никуда не передаются; пароли не сохраняются.</p>
+        <form class="account-fields" onsubmit="return false" autocomplete="on">
+          <div class="account-field">
+            <label class="account-field__label" for="login-email">Электронная почта</label>
+            <input class="account-field__input" id="login-email" name="email" type="email" autocomplete="email" inputmode="email" required />
+          </div>
+          <div class="account-field">
+            <label class="account-field__label" for="login-password">Пароль</label>
+            <input class="account-field__input" id="login-password" name="password" type="password" autocomplete="current-password" required />
+          </div>
+          <div class="account-form__actions">
+            <button class="account-action" type="submit" disabled>Войти</button>
+            <a class="account-inline-link" href="/register">Зарегистрироваться</a>
+          </div>
+        </form>
+      </section>
+      <aside class="account-side" aria-label="О доступе">
+        <h2>Доступ к фондам</h2>
+        <p>Публичные статьи можно читать без входа. Аккаунт потребуется для отправки и отслеживания собственных материалов, когда подключим серверную часть.</p>
+        <a class="account-inline-link" href="/archive">Перейти в каталог</a>
+      </aside>
+    </div>
+  </div>
+</BaseLayout>
