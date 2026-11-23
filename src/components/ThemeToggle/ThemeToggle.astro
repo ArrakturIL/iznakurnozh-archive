@@ -1,0 +1,7 @@
+---
+import { strings } from '../../lib/strings.ru';
+import './ThemeToggle.css';
+---
+<button class="lamp" type="button" data-theme-toggle aria-pressed="false" data-day-label={strings.themeDay} data-night-label={strings.themeNight}>
+  <span class="lamp__bulb" aria-hidden="true"></span><span class="lamp__label">{strings.themeDay}</span>
+</button>

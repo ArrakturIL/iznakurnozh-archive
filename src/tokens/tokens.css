@@ -1,5 +1,5 @@
 :root,
-:root[data-theme="light"] {
+:root[data-theme='light'] {
   color-scheme: light;
   --bg: #F3ECDD;
   --surface: #FBF7EE;
@@ -10,12 +10,12 @@
   --stamp: #5B3F8C;
   --accent: #B23A2E;
   --signal: #2F6B4F;
-  --terminal-bg: #121614;
-  --terminal-text: #E2B04A;
-  --terminal-muted: #8C7A4E;
+  --term-bg: #121614;
+  --term-ink: #E2B04A;
+  --term-dim: #8C7A4E;
   --color-focus: #2F5D8A;
 }
-:root[data-theme="dark"] {
+:root[data-theme='dark'] {
   color-scheme: dark;
   --bg: #121614;
   --surface: #1B201D;
@@ -26,32 +26,27 @@
   --stamp: #A58BD6;
   --accent: #E0705F;
   --signal: #E2B04A;
-  --terminal-bg: #0B0E0C;
-  --terminal-text: #E2B04A;
-  --terminal-muted: #8C7A4E;
+  --term-bg: #0B0E0C;
+  --term-ink: #E2B04A;
+  --term-dim: #8C7A4E;
   --color-focus: #8DB8E3;
 }
 :root {
-  --container-max: 1120px;
-  --prose-max: 68ch;
-  --radius-card: 6px;
-  --radius-stamp: 4px;
-  --motion-100: 100ms;
-  --motion-150: 150ms;
-  --motion-200: 200ms;
-  --motion-300: 300ms;
-  --motion-stamp: 400ms;
-  --motion-count: 600ms;
+  --f-body: 'PT Serif', Georgia, serif;
+  --f-mono: 'PT Mono', ui-monospace, monospace;
+  --f-sign: 'Oswald', 'Arial Narrow', sans-serif;
+  --f-mark: 'Ruslan Display', 'Oswald', serif;
+  --m100: 100ms;
+  --m150: 150ms;
+  --m200: 200ms;
+  --m300: 300ms;
+  --m-stamp: 400ms;
+  --m-count: 600ms;
   --ease-out: cubic-bezier(.16, 1, .3, 1);
   --ease-in: cubic-bezier(.7, 0, .84, 0);
 }
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --motion-100: 0ms;
-    --motion-150: 0ms;
-    --motion-200: 0ms;
-    --motion-300: 0ms;
-    --motion-stamp: 0ms;
-    --motion-count: 0ms;
+    --m100: 0ms; --m150: 0ms; --m200: 0ms; --m300: 0ms; --m-stamp: 0ms; --m-count: 0ms;
   }
 }

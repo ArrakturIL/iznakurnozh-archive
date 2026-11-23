@@ -1,0 +1,81 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import SiteHeader from '../components/SiteHeader/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter/SiteFooter.astro';
+import '../tokens/tokens.css';
+import '../tokens/reset.css';
+import '../tokens/typography.css';
+interface Props { title: string; description?: string; }
+const { title, description = 'Архив текстов группы «Изнакурнож»' } = Astro.props;
+---
+<!doctype html>
+<html lang="ru" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content={description} />
+    <title>{title}</title>
+    <script is:inline>
+      (function () {
+        var theme;
+        try { theme = localStorage.getItem('iznakurnozh-theme'); } catch (_) {}
+        if (theme !== 'dark' && theme !== 'light') {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+      })();
+    </script>
+    <ClientRouter />
+  </head>
+  <body class="site">
+    <SiteHeader />
+    <main id="content" class="container"><slot /></main>
+    <SiteFooter />
+    <script>
+      function readTheme(): 'light' | 'dark' {
+        return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+      }
+      function syncToggle() {
+        const current = readTheme();
+        document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((button) => {
+          button.setAttribute('aria-pressed', String(current === 'dark'));
+          const label = button.querySelector('.lamp__label');
+          if (label) label.textContent = current === 'dark' ? button.dataset.nightLabel || '' : button.dataset.dayLabel || '';
+        });
+      }
+      function applyTheme(theme: 'light' | 'dark') {
+        document.documentElement.setAttribute('data-theme', theme);
+        try { localStorage.setItem('iznakurnozh-theme', theme); } catch (_) {}
+        syncToggle();
+      }
+      document.addEventListener('click', (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const toggle = target.closest<HTMLButtonElement>('[data-theme-toggle]');
+        if (!toggle) return;
+        const next = readTheme() === 'dark' ? 'light' : 'dark';
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !document.startViewTransition) {
+          applyTheme(next);
+        } else {
+          document.startViewTransition(() => applyTheme(next));
+        }
+      });
+      document.addEventListener('astro:page-load', syncToggle);
+      document.addEventListener('astro:after-swap', () => {
+        let saved: string | null = null;
+        try { saved = localStorage.getItem('iznakurnozh-theme'); } catch (_) {}
+        if (saved === 'dark' || saved === 'light') applyTheme(saved);
+        else syncToggle();
+      });
+      syncToggle();
+    </script>
+  </body>
+</html>
+<style is:global>
+  .site { background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .container { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
+  @media (max-width: 640px) { .container { padding: 0 16px; } }
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.001ms !important; }
+  }
+</style>

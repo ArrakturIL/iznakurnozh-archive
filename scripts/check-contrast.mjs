@@ -1,0 +1,29 @@
+// WCAG AA audit of text/background pairs in the approved Tokens artboard.
+const palette = {
+  light: { bg: '#F3ECDD', surface: '#FBF7EE', ink: '#1F1D1A', muted: '#6A6358', stamp: '#5B3F8C', accent: '#B23A2E' },
+  dark: { bg: '#121614', surface: '#1B201D', ink: '#E8E2D2', muted: '#A39C8D', stamp: '#A58BD6', accent: '#E0705F' },
+  terminal: { bg: '#121614', ink: '#E2B04A', muted: '#8C7A4E' },
+};
+const luminance = (hex) => [1, 3, 5]
+  .map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+  .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+  .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+function ratio(a, b) {
+  const x = luminance(a), y = luminance(b);
+  return (Math.max(x, y) + .05) / (Math.min(x, y) + .05);
+}
+let failures = 0;
+for (const [mode, colors] of Object.entries(palette)) {
+  const foregrounds = mode === 'terminal' ? ['ink', 'muted'] : ['ink', 'muted', 'stamp', 'accent'];
+  const backgrounds = mode === 'terminal' ? ['bg'] : ['bg', 'surface'];
+  for (const fg of foregrounds) for (const bg of backgrounds) {
+    const contrast = ratio(colors[fg], colors[bg]);
+    const good = contrast >= 4.5;
+    console.log(`${good ? 'PASS' : 'FAIL'} ${mode}: ${fg}/${bg}: ${contrast.toFixed(2)}:1`);
+    if (!good) failures++;
+  }
+}
+if (failures) {
+  console.error(`${failures} pair(s) fail WCAG AA; the source palette is kept unchanged pending owner decision.`);
+  process.exitCode = 1;
+}

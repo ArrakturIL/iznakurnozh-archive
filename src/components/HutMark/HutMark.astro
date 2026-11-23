@@ -1,0 +1,13 @@
+---
+interface Props { size?: 'small' | 'large'; decorative?: boolean; }
+const { size = 'small', decorative = true } = Astro.props;
+---
+{size === 'small' ? (
+  <svg class="brand__hut" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden={decorative ? 'true' : undefined} role={decorative ? undefined : 'img'} aria-label={decorative ? undefined : 'Избушка на курьих ножках'}>
+    <path d="M10 26 L32 9 L54 26" /><path d="M15 23 V44 H49 V23" /><rect x="22" y="29" width="9" height="8" /><path d="M26.5 29 V37 M22 33 H31" /><path d="M38 44 V32 H45 V44" /><path d="M24 44 L22 52 M22 52 L17 56 M22 52 L22 57 M22 52 L26 56" /><path d="M40 44 L42 52 M42 52 L38 56 M42 52 L42 57 M42 52 L47 56" />
+  </svg>
+) : (
+  <svg class="hero__hut" viewBox="0 0 320 300" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden={decorative ? 'true' : undefined} role={decorative ? undefined : 'img'} aria-label={decorative ? undefined : 'Избушка на курьих ножках'}>
+    <path d="M40 118 L160 34 L280 118" /><path d="M58 104 L160 52 L262 104" /><path d="M70 108 V210 H250 V108" /><path d="M70 132 H250 M70 156 H250 M70 180 H250" stroke-width="1.5" opacity=".45" /><rect x="96" y="128" width="46" height="40" fill="var(--surface)" /><path d="M119 128 V168 M96 148 H142" /><path d="M176 210 V140 H214 V210" fill="var(--surface)" /><circle cx="206" cy="178" r="2.5" fill="currentColor" /><path d="M150 26 V12 H170 V40" stroke-width="2.5" /><path d="M112 210 C108 228 104 236 100 246" /><path d="M100 246 L78 268 M100 246 L98 276 M100 246 L120 270" /><path d="M208 210 C212 228 216 236 220 246" /><path d="M220 246 L198 270 M220 246 L222 276 M220 246 L244 268" /><path d="M20 282 H300" stroke-width="1.5" opacity=".5" /><path d="M96 70 L84 60 M226 70 L238 60" stroke-width="2" opacity=".6" />
+  </svg>
+)}

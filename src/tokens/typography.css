@@ -1,0 +1,11 @@
+@import '@fontsource/ruslan-display/cyrillic-400.css';
+@import '@fontsource/oswald/cyrillic-400.css';
+@import '@fontsource/oswald/cyrillic-500.css';
+@import '@fontsource/oswald/cyrillic-600.css';
+@import '@fontsource/pt-serif/cyrillic-400.css';
+@import '@fontsource/pt-serif/cyrillic-400-italic.css';
+@import '@fontsource/pt-serif/cyrillic-700.css';
+@import '@fontsource/pt-mono/cyrillic-400.css';
+
+html { font-family: var(--f-body); }
+body { font-family: var(--f-body); line-height: 1.6; }
