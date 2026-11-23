@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Role } from './roles.ts';
 import type { Client } from '@libsql/client';
 import {
   hashPassword, verifyPassword, validateRegistration,
@@ -19,7 +20,7 @@ function expiresAt(now: Date): string {
 export interface PublicAccount {
   id: string;
   username: string;
-  role: 'submitter' | 'moderator' | 'admin';
+  role: Role;
 }
 
 export interface AccountSession {
@@ -50,7 +51,7 @@ export async function registerAccount(
     if (isUniqueViolation(error)) throw new DuplicateAccountError();
     throw error;
   }
-  return { account: { id: userId, username, role: 'submitter' }, token };
+  return { account: { id: userId, username, role: 'user' }, token };
 }
 
 function isUniqueViolation(error: unknown): boolean {
