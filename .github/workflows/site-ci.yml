@@ -18,6 +18,8 @@ jobs:
         run: node --experimental-strip-types --test tests/backend/auth.test.mjs
       - name: Test account flows against local SQLite
         run: node --experimental-strip-types --test tests/backend/accounts.test.mjs
+      - name: Test role permissions and owner isolation
+        run: node --experimental-strip-types --test tests/backend/roles.test.mjs
       - name: Test draft lifecycle against local SQLite
         run: node --experimental-strip-types --test tests/backend/articles.test.mjs
       - name: Validate offline Turso schema
