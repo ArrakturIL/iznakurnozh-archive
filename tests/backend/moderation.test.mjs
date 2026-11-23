@@ -83,6 +83,13 @@ test('moderators may request changes, but never publish or skip required review'
   assert.equal((await db.execute('SELECT count(*) AS n FROM reviews')).rows[0].n,1);
   assert.equal(await audits(db),2);
 });
+test('even privileged users may not moderate their own submissions',async t=>{
+  const db=await fixture(t);
+  await db.execute("UPDATE articles SET submitter_id='a' WHERE id='post'");
+  await assert.rejects(()=>reviewArticle(db,'a','post',1,'take',''),ReviewDenied);
+  assert.equal((await status(db)).status,'submitted');
+  assert.equal(await audits(db),0);
+});
 test('moderator can hide an already published post, but no public publishing action exists',async t=>{
   const db=await fixture(t);
   await db.execute("UPDATE articles SET status='published',version=3 WHERE id='post'");
