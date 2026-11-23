@@ -16,6 +16,8 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Test authentication primitives
         run: node --experimental-strip-types --test tests/backend/auth.test.mjs
+      - name: Test account flows against local SQLite
+        run: node --experimental-strip-types --test tests/backend/accounts.test.mjs
       - name: Validate offline Turso schema
         run: python3 -m unittest discover -s tests/backend -p 'test_*.py' -v
       - run: npm run check
