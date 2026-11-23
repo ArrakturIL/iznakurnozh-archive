@@ -12,7 +12,7 @@
   --signal: #2F6B4F;
   --term-bg: #121614;
   --term-ink: #E2B04A;
-  --term-dim: #8C7A4E;
+  --term-dim: #907E51;
   --color-focus: #2F5D8A;
 }
 :root[data-theme='dark'] {
@@ -28,7 +28,7 @@
   --signal: #E2B04A;
   --term-bg: #0B0E0C;
   --term-ink: #E2B04A;
-  --term-dim: #8C7A4E;
+  --term-dim: #907E51;
   --color-focus: #8DB8E3;
 }
 :root {
