@@ -28,7 +28,7 @@ const allowed = !!account && can(account.role,'article:review');
     <header class="account-head">
       <div class="account-kicker">Редакционный отдел</div>
       <h1 class="account-title">Очередь модерации</h1>
-      <p class="account-intro">Проверка поступивших материалов. Решения записываются в журнал; публикация в открытом архиве здесь не выполняется.</p>
+      <p class="account-intro">Проверка поступивших материалов. Окончательное одобрение с подтверждением прав сразу публикует статью.</p>
     </header>
     {!allowed || unavailable ? (
       <section class="account-panel">
@@ -53,7 +53,7 @@ const allowed = !!account && can(account.role,'article:review');
                     <>
                       <option value="changes_requested">Запросить исправления</option>
                       <option value="rejected">Отклонить</option>
-                      {canModerate(account?.role ?? 'user','approved') && <option value="approved">Одобрить (не публиковать)</option>}
+                      {canModerate(account?.role ?? 'user','approved') && <option value="approved">Одобрить и опубликовать</option>}
                     </>
                   )}
                 </select>
@@ -62,6 +62,7 @@ const allowed = !!account && can(account.role,'article:review');
                 <label class="account-field__label" for={'reason-' + item.id}>Обоснование решения</label>
                 <textarea class="account-field__input" name="reason" id={'reason-' + item.id} rows="3" maxlength="2000"></textarea>
               </div>
+              {canModerate(account?.role ?? 'user','approved') && <label class="account-field__label"><input type="checkbox" name="rightsConfirmed" value="yes" /> Проверены права на размещение материала (обязательно для публикации)</label>}
               <button class="account-action" type="submit">Применить решение</button>
               <p class="account-field__hint" data-review-status role="status" aria-live="polite"></p>
             </form>
