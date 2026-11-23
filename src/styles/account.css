@@ -1,0 +1,41 @@
+/* Account and editorial surfaces share the approved archive palette and typography. */
+.account-shell{padding:32px 0 48px}
+.account-crumbs{font-family:var(--f-mono);font-size:13px;color:var(--muted);margin-bottom:26px}
+.account-crumbs a{color:var(--muted)}
+.account-head{max-width:720px;margin-bottom:30px}
+.account-kicker{font:13px var(--f-mono);letter-spacing:.06em;color:var(--accent);text-transform:uppercase}
+.account-title{font-family:var(--f-sign);font-size:clamp(32px,5vw,46px);font-weight:500;letter-spacing:.06em;text-transform:uppercase;line-height:1.2;margin:8px 0 12px}
+.account-intro{font:17px/1.65 var(--f-body);color:var(--muted);max-width:66ch;margin:0}
+.account-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(240px,.85fr);gap:28px;align-items:start}
+.account-panel{background:var(--surface);border:1px solid var(--line);border-top:6px solid var(--kraft);border-radius:6px;padding:28px 30px;min-width:0}
+.account-panel--narrow{max-width:580px}
+.account-panel__top{font:12px var(--f-mono);color:var(--muted);display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:24px}
+.account-panel__title{font:500 23px/1.3 var(--f-sign);text-transform:uppercase;letter-spacing:.07em;margin:0 0 18px}
+.account-fields{display:grid;gap:18px}
+.account-field{display:flex;flex-direction:column;gap:8px;min-width:0}
+.account-field__label{font:13px var(--f-mono);color:var(--muted)}
+.account-field__input{box-sizing:border-box;min-width:0;width:100%;min-height:46px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body);padding:10px 12px}
+.account-field__input:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.account-field textarea{min-height:260px;resize:vertical;line-height:1.65}
+.account-field__hint{font:12px/1.5 var(--f-mono);color:var(--muted);margin:0}
+.account-form__actions{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:24px}
+.account-action{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;padding:10px 18px;font:500 15px/1.3 var(--f-sign);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;border:1px solid var(--ink);border-radius:3px;background:var(--ink);color:var(--bg);cursor:pointer}
+.account-action:hover:not(:disabled){filter:brightness(1.12)}
+.account-action:disabled{opacity:.53;cursor:not-allowed}
+.account-action--secondary{background:transparent;color:var(--ink)}
+.account-action:focus-visible,.account-inline-link:focus-visible{outline:2px solid var(--color-focus);outline-offset:3px}
+.account-inline-link{font:14px var(--f-mono);color:var(--accent);text-underline-offset:3px}
+.account-note{font:13px/1.7 var(--f-mono);color:var(--muted);background:color-mix(in srgb,var(--kraft) 16%,var(--surface));border-left:3px solid var(--kraft);padding:12px 14px;margin:0 0 22px}
+.account-note--important{border-color:var(--accent)}
+.account-side{border:1px dashed var(--kraft);padding:24px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
+.account-side h2{font:500 21px var(--f-sign);text-transform:uppercase;letter-spacing:.07em;margin:0 0 12px}
+.account-side p,.account-side li{font:15px/1.7 var(--f-body);color:var(--muted)}
+.account-side ul{padding-left:20px;margin:12px 0 0}
+.account-card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:18px;margin-top:22px}
+.account-tile{border:1px solid var(--line);background:var(--surface);padding:24px 22px;min-height:150px;display:flex;flex-direction:column;gap:14px}
+.account-tile h2{font:500 21px/1.3 var(--f-sign);letter-spacing:.06em;text-transform:uppercase;margin:0}
+.account-tile p{font:15px/1.6 var(--f-body);color:var(--muted);margin:0}
+.account-tile a{margin-top:auto;align-self:start}
+.account-rule{border:0;border-top:1px solid var(--line);margin:24px 0}
+@media (max-width:780px){.account-layout{grid-template-columns:minmax(0,1fr)}.account-side{order:2}}
+@media (max-width:640px){.account-shell{padding-top:24px}.account-panel{padding:22px 18px}.account-intro{font-size:16px}.account-form__actions{align-items:stretch}.account-form__actions .account-action{width:100%}}
