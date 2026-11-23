@@ -44,13 +44,22 @@ class SchemaTests(unittest.TestCase):
     def test_default_role_and_restricted_values(self):
         self.assertEqual(
             self.db.execute("SELECT role FROM users WHERE id='u1'").fetchone()[0],
-            'submitter'
+            'user'
         )
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute(
                 "INSERT INTO users(id,login,email,password_hash,role) "
                 "VALUES ('u2','Other','other@example.org','hash','root')"
             )
+
+    def test_single_superuser_in_database(self):
+        self.db.execute("UPDATE users SET role='superuser' WHERE id='u1'")
+        self.db.execute(
+            "INSERT INTO users(id,login,email,password_hash) "
+            "VALUES ('u2','Another','another@example.org','hash')"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("UPDATE users SET role='superuser' WHERE id='u2'")
 
     def test_session_foreign_key_and_token_uniqueness(self):
         with self.assertRaises(sqlite3.IntegrityError):
