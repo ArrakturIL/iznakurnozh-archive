@@ -1,4 +1,18 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "compilerOptions": { "strict": true, "verbatimModuleSyntax": true }
+  "compilerOptions": {
+    "strict": true,
+    "verbatimModuleSyntax": true
+  },
+  "include": [
+    ".astro/types.d.ts",
+    "src/**/*",
+    "tests/**/*",
+    "playwright.config.ts"
+  ],
+  "exclude": [
+    "design",
+    "node_modules",
+    "dist"
+  ]
 }
