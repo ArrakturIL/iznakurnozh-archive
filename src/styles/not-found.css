@@ -34,10 +34,10 @@ a{color:inherit}a:hover{color:inherit}
 .terminal__row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .terminal__prompt{font-size:16px;white-space:nowrap}
 .terminal__field{flex:1 1 220px;display:flex;align-items:center;min-width:0}
-.terminal__input{flex:1;min-width:0;background:transparent;border:0;border-bottom:1px solid var(--term-dim);color:var(--term-ink);font-family:var(--f-mono);font-size:16px;padding:10px 0;outline:none}
+.terminal__input{flex:1;min-width:0;caret-color:var(--term-ink);background:transparent;border:0;border-bottom:1px solid var(--term-dim);color:var(--term-ink);font-family:var(--f-mono);font-size:16px;padding:10px 0;outline:none}
 .terminal__input::placeholder{color:var(--term-dim)}
-.terminal__cursor{width:10px;height:20px;background:var(--term-ink);margin-left:-10px;opacity:0}
-.terminal:focus-within:has(.terminal__input:placeholder-shown) .terminal__cursor{animation:blink 1s steps(1) infinite}
+
+
 @keyframes blink{50%{opacity:1}}
 .terminal__btn{font-family:var(--f-sign);text-transform:uppercase;letter-spacing:.12em;font-size:15px;background:var(--term-ink);color:#121614;border:0;padding:0 20px;min-height:44px;cursor:pointer;border-radius:3px}
 .terminal__btn:hover{background:#F0C468}
@@ -77,7 +77,7 @@ a{color:inherit}a:hover{color:inherit}
 .site-footer{margin-top:72px;border-top:1px solid var(--line);padding:28px 0 40px;font-family:var(--f-mono);font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 @media (max-width:640px){.container{padding:0 16px}.hero{padding:40px 0 32px;gap:24px}.hero__title{font-size:32px}.post-card--feature{padding:22px 22px 40px}.post-card--feature .post-card__title{font-size:24px}.brand__name{font-size:22px}}
 @media (max-width:640px){.brand__sub{display:none}.brand__hut{width:40px;height:40px}.nav{gap:6px}.nav__item{padding:6px 10px;font-size:12px}.lamp{font-size:12px;padding:6px 10px}.funds__num{font-size:28px}.section{padding-top:48px}}
-@media (prefers-reduced-motion:reduce){.post-card,.post-card--entering,.post-card--leaving,.stamp{animation:none}.post-card--leaving{opacity:0}.post-card:hover,.year-tabs__tab:hover,.year-tabs__tab--active{transform:none}.brand:hover .brand__hut{transform:none}.terminal:focus-within:has(.terminal__input:placeholder-shown) .terminal__cursor{animation:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.post-card,.post-card--entering,.post-card--leaving,.stamp{animation:none}.post-card--leaving{opacity:0}.post-card:hover,.year-tabs__tab:hover,.year-tabs__tab--active{transform:none}.brand:hover .brand__hut{transform:none}}
 
 .lost{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:48px;align-items:center;padding:80px 0 40px}
 .lost__code{position:relative;font-family:var(--f-mark);font-size:180px;line-height:1;color:var(--ink);opacity:.92}
