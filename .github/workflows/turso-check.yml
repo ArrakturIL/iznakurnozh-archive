@@ -34,6 +34,6 @@ jobs:
             --header "Authorization: Bearer ${TURSO_API_TOKEN}" \
             --header "Accept: application/json" \
             https://api.turso.tech/v1/organizations \
-            | jq -e '(.organizations | type) == "array"' > /dev/null
+            | jq -e 'type == "array"' > /dev/null
 
           echo "Turso API connection: OK"
