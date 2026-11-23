@@ -30,6 +30,10 @@ jobs:
         run: node --experimental-strip-types --test tests/backend/staff-dashboard.test.mjs
       - name: Test distributed public-write rate limits
         run: node --experimental-strip-types --test tests/backend/rate-limit.test.mjs
+      - name: Offline rate-limit burst load test
+        run: node --experimental-strip-types --test tests/backend/rate-load.test.mjs
+      - name: Test public visibility, sitemap and takedown exclusions
+        run: node --experimental-strip-types --test tests/backend/public-visibility.test.mjs
       - name: Validate offline Turso schema
         run: python3 -m unittest discover -s tests/backend -p 'test_*.py' -v
       - run: npm run check
