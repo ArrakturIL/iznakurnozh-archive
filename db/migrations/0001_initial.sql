@@ -138,5 +138,13 @@ CREATE TABLE audit_events (
 );
 CREATE INDEX idx_audit_target ON audit_events(target_type,target_id,created_at);
 
+-- Atomic fixed-window abuse counters. No raw IP or login is stored.
+CREATE TABLE rate_limit_buckets (
+  bucket_key TEXT PRIMARY KEY,
+  hits INTEGER NOT NULL CHECK (hits >= 1),
+  expires_at INTEGER NOT NULL
+);
+CREATE INDEX idx_rate_limit_expiry ON rate_limit_buckets(expires_at);
+
 INSERT INTO schema_migrations(version) VALUES ('0001_initial');
 COMMIT;
