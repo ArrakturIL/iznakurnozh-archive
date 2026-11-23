@@ -1,0 +1,57 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { demoPosts, demoPath } from '../../lib/demo-posts';
+import type { DemoPost } from '../../lib/demo-posts';
+import '../../styles/post.css';
+
+export function getStaticPaths() {
+  return demoPosts.map((post, index) => ({
+    params: { inv: post.inv },
+    props: { post, index },
+  }));
+}
+interface Props { post: DemoPost; index: number; }
+const { post, index } = Astro.props;
+const previous = index > 0 ? demoPosts[index - 1] : undefined;
+const next = index < demoPosts.length - 1 ? demoPosts[index + 1] : undefined;
+---
+<BaseLayout title={`${post.title} — Изнакурнож`}>
+  <div class="crumbs"><a href="/">Главная</a> / <a href="/archive">Архив</a> / Дело № {post.inv}</div>
+  <article class="case">
+    <div class="case__tab">Дело № {post.inv}</div>
+    <div class="case__folder">
+      <div class="case__sheet">
+        <span class="stamp case__stamp">{post.year}</span>
+        <dl class="form">
+          <div class="form__cell"><dt class="form__label">Инв. №</dt><dd class="form__value">{post.inv}</dd></div>
+          <div class="form__cell"><dt class="form__label">Автор</dt><dd class="form__value">{post.author}</dd></div>
+          <div class="form__cell"><dt class="form__label">Опубликовано</dt><dd class="form__value">{post.date}</dd></div>
+          <div class="form__cell"><dt class="form__label">Отдел</dt><dd class="form__value">{post.dept}</dd></div>
+          <div class="form__cell"><dt class="form__label">Источник</dt><dd class="form__value">Демонстрационный образец, без ссылки на Facebook</dd></div>
+          <div class="form__cell"><dt class="form__label">Поступило в архив</dt><dd class="form__value">Пример оформления</dd></div>
+        </dl>
+        <h1 class="post__title">{post.title}</h1>
+        {post.inv === '0002' ? (
+          <div class="prose">
+            <p>У деда на антресолях нашёлся старый транзисторный приёмник. Корпус в трещинах, ручка настройки держится на честном слове, батарейный отсек давно зарос чем-то зелёным. Работать он, разумеется, не хотел, но мы решили, что это не его дело, а наше.</p>
+            <p>Первый вечер ушёл на то, чтобы просто его открыть. Винты были советские, упрямые, и каждый требовал отдельных уговоров. Внутри обнаружилась аккуратная плата, пожелтевшая бумажка с чьей-то схемой и засохший паук, которого мы торжественно похоронили в спичечном коробке.</p>
+            <p>На второй вечер мы нашли виновника: вздувшийся конденсатор у самого входа питания. Замену пришлось искать по трём ящикам с деталями, которые дед собирал всю жизнь «на всякий случай». Случай, как выяснилось, наступил.</p>
+            <figure class="figure"><div class="figure__ph">[ фото из поста: приёмник со снятой крышкой ]</div><figcaption class="figure__cap">Место для иллюстрации из оригинальной публикации</figcaption></figure>
+            <p>Третий вечер был самым нервным. Мы припаяли новую деталь, вставили батарейки и долго смотрели друг на друга, не решаясь повернуть ручку. Когда решились, приёмник сначала зашипел, потом закашлял, а потом вдруг отчётливо сказал голосом диктора что-то про погоду на завтра.</p>
+            <p>Ловит он теперь только одну волну. Мы пробовали разобраться почему, но дед сказал, что не надо: значит, ему так нравится. С тех пор приёмник стоит на кухне и каждое утро сообщает нам погоду. Иногда даже правильную.</p>
+          </div>
+        ) : (
+          <div class="prose">
+            <p>{post.excerpt}</p>
+            <p class="kicker">Демонстрационная запись. Полного текста в утверждённом макете нет.</p>
+          </div>
+        )}
+        <div class="case__sign"><span>Дело сдано на хранение · отдел хранения текстов</span><span class="stamp stamp--small">Пример</span></div>
+      </div>
+    </div>
+  </article>
+  <nav class="prevnext" aria-label="Соседние дела">
+    {previous ? <a class="prevnext__link" href={demoPath(previous.inv)}><div class="prevnext__dir">← Предыдущее дело · {previous.year}</div><div class="prevnext__title">{previous.title}</div></a> : <span></span>}
+    {next ? <a class="prevnext__link" href={demoPath(next.inv)} style="text-align:right"><div class="prevnext__dir">Следующее дело · {next.year} →</div><div class="prevnext__title">{next.title}</div></a> : <span></span>}
+  </nav>
+</BaseLayout>
