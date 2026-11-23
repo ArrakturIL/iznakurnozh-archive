@@ -54,6 +54,7 @@ if (enabled) {
       <section class="account-panel">
         <h2 class="account-panel__title">Редакционные инструменты</h2>
         <div class="account-form__actions">
+          <a class="account-action account-action--secondary" href="/cabinet/admin">Панель администрации</a>
           <a class="account-action account-action--secondary" href="/cabinet/moderation">Очередь модерации</a>
           {(account.role === 'admin' || account.role === 'superuser') &&
             <a class="account-action account-action--secondary" href="/cabinet/users">Управление пользователями</a>}
