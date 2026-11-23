@@ -35,3 +35,12 @@
 - PR B: главная, каталог, публикации и реальные маршруты на демонстрационных данных.
 - PR C: авторы, о проекте, 404, поиск.
 - Merge в `main`, production deploy, новые сервисы, секреты — только после отдельного «ок» владельца.
+
+### Vercel Preview (2026-11-23)
+
+- Команда Nemo (Hobby), проект `iznakurnozh-archive` (`prj_PzHQsegyf1HMnC5fq2ctGFiRFVX7`).
+- Preview **READY**: https://iznakurnozh-archive-km64ge12y-nemo-3e05.vercel.app
+- Deployment: `dpl_Hv7459iyEu6zqZAv74hd2w3QccSh`, commit `e3c0a310d913ca399e28185574585b9379646a58`, ветка `feat/site-pr-a-foundation`.
+- Развёрнут из 18 исходных файлов ветки напрямую через Vercel API; **GitHub-интеграция Vercel не видит приватный репозиторий** (`repo_not_found`). Автоматические Preview по push/PR пока не настроены. Нужно настроить доступ приложения Vercel к GitHub репозиторию.
+- Первая попытка была неверно определена API как production и немедленно отменена (`dpl_5a2pxtQZXfwJmx4mJHxHP1NzQtSx`, CANCELED). Рабочий deployment подтверждён с `target=preview`.
+- Полная главная и остальные страницы не реализованы; этот адрес показывает только базовую оболочку PR A.
