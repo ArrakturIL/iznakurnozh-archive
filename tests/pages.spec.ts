@@ -13,9 +13,9 @@ test('approved homepage contains terminal and links to working archive', async (
 test('catalogue filters operate and case links resolve', async ({ page }) => {
   await page.goto('/archive');
   await expect(page.locator('[data-card]:visible')).toHaveCount(3);
-  await page.locator('[data-year="2019"]').click();
+  await page.locator('button[data-year="2019"]').click();
   await expect(page.locator('[data-card]:visible')).toHaveCount(1);
-  await page.locator('[data-year="all"]').click();
+  await page.locator('button[data-year="all"]').click();
   await page.locator('#author').selectOption('Лев Дорохов');
   await expect(page.locator('[data-card]:visible')).toHaveCount(1);
   await page.locator('[data-card]:visible a').click();
