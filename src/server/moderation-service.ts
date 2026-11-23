@@ -30,7 +30,7 @@ export async function listReviewQueue(
   if (!can(actor.role, 'article:review')) throw new ReviewDenied();
   const result = await db.execute({
     sql: `SELECT id, title, attributed_author_name, status, version, rights_status, submitted_at
-          FROM articles WHERE status IN ('submitted','under_review','approved')
+          FROM articles WHERE status IN ('submitted','under_review')
           ORDER BY submitted_at ASC, id ASC LIMIT 100`,
   });
   return result.rows.map(row => ({
