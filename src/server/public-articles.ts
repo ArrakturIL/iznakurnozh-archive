@@ -46,6 +46,32 @@ export async function getPublishedArticle(
   return res.rows[0] ? project(res.rows[0]) : null;
 }
 
+/** Server-side catalogue search, scoped to verified public records before pagination. */
+export async function searchPublishedArticles(
+  db: Pick<Client,'execute'>,
+  options: { query?: string; year?: string; order?: 'new' | 'old' },
+): Promise<PublishedArticle[]> {
+  const query = options.query?.trim().slice(0,100) ?? '';
+  const year = options.year && /^\\d{4}$/.test(options.year) ? options.year : '';
+  const args: string[] = [];
+  let where = publicPredicate;
+  if (query) {
+    const term = '%' + query.toLocaleLowerCase('ru').replace(/[\\\\%_]/g,'\\\\export function publicArchiveEnabled(): boolean {') + '%';
+    where += " AND (lower(title) LIKE ? ESCAPE '\\\\' OR lower(body) LIKE ? ESCAPE '\\\\' OR lower(attributed_author_name) LIKE ? ESCAPE '\\\\')";
+    args.push(term,term,term);
+  }
+  if (year) {
+    where += ' AND substr(coalesce(source_published_at,published_at),1,4)=?';
+    args.push(year);
+  }
+  const order = options.order === 'old' ? 'ASC' : 'DESC';
+  const res = await db.execute({
+    sql: `SELECT ${columns} FROM articles WHERE ${where} ORDER BY published_at ${order}, id ${order} LIMIT 100`,
+    args,
+  });
+  return res.rows.map(project);
+}
+
 export function publicArchiveEnabled(): boolean {
   return process.env.PUBLIC_ARCHIVE_ENABLED === 'true';
 }
