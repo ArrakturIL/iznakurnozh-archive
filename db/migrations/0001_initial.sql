@@ -12,8 +12,8 @@ CREATE TABLE users (
   login TEXT NOT NULL COLLATE NOCASE UNIQUE,
   email TEXT NOT NULL COLLATE NOCASE UNIQUE,
   password_hash TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'submitter'
-    CHECK (role IN ('submitter','moderator','admin')),
+  role TEXT NOT NULL DEFAULT 'user'
+    CHECK (role IN ('user','moderator','admin','superuser')),
   status TEXT NOT NULL DEFAULT 'active'
     CHECK (status IN ('active','suspended','disabled')),
   email_verified_at TEXT,
@@ -23,6 +23,9 @@ CREATE TABLE users (
   CHECK (length(trim(email)) BETWEEN 3 AND 254),
   CHECK (length(password_hash)>0)
 );
+
+-- Only one owner superuser. Assignment is a privileged, separately approved bootstrap.
+CREATE UNIQUE INDEX idx_users_single_superuser ON users(role) WHERE role = 'superuser';
 
 CREATE TABLE sessions (
   id TEXT PRIMARY KEY,
