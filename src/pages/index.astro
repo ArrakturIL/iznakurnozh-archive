@@ -1,10 +1,85 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { strings } from '../lib/strings.ru';
+import HutMark from '../components/HutMark/HutMark.astro';
+import PostCard from '../components/PostCard/PostCard.astro';
+import { demoNewestFirst, demoPosts } from '../lib/demo-posts';
+import '../styles/home.css';
+
+const sample = demoPosts;
+const years = [...new Set(sample.map((post) => post.year))].sort();
 ---
-<BaseLayout title="Изнакурнож — архив">
-  <section aria-labelledby="archive-heading" style="padding:72px 0; min-height:52vh">
-    <h1 id="archive-heading">{strings.brand}</h1>
-    <p>{strings.preparing}</p>
+<BaseLayout title="Изнакурнож — главная">
+  <section class="hero">
+    <div>
+      <div class="kicker">Форма № 1-А · Запрос в фонды</div>
+      <h1 class="hero__title">Тексты группы «Изнакурнож» — <em>на вечном хранении</em></h1>
+      <p class="hero__lead">Статьи и посты участников в одном месте, чтобы ничего не потерялось. Ищите по автору, слову или году.</p>
+      <form class="terminal" action="/archive" method="get" role="search">
+        <div class="terminal__bar"><span class="terminal__lamp terminal__lamp--g" aria-hidden="true"></span><span class="terminal__lamp" aria-hidden="true"></span><span class="terminal__lamp terminal__lamp--r" aria-hidden="true"></span><span>ЭВМ «Алдан» · поиск по фондам</span></div>
+        <div class="terminal__row">
+          <label class="terminal__prompt" for="q">АЛДАН ▸</label>
+          <span class="terminal__field"><input class="terminal__input" name="q" id="q" type="search" placeholder="автор, слово или год" /><span class="terminal__cursor" aria-hidden="true"></span></span>
+          <button class="terminal__btn" type="submit">Искать</button>
+        </div>
+      </form>
+    </div>
+    <div class="hero__art">
+      <HutMark size="large" decorative={false} />
+      <span class="stamp hero__stamp">Хранить вечно</span>
+    </div>
   </section>
+  <section class="funds" aria-label="Состав демонстрационных фондов">
+    <span class="funds__label">В фондах</span>
+    <span class="funds__item"><span class="funds__num">{sample.length}</span>документа</span>
+    <span class="funds__item"><span class="funds__num">{new Set(sample.map(p => p.author)).size}</span>автора</span>
+    <span class="funds__item"><span class="funds__num">{years.length}</span>года</span>
+    <span class="stamp stamp--small" style="margin-left:auto">Пример</span>
+  </section>
+  <section class="section" aria-labelledby="random-h">
+    <div class="section__head">
+      <div><div class="kicker">Выдача по случайному шифру</div><h2 class="section__title" id="random-h">Случайное дело</h2></div>
+      <button class="shuffle" type="button" data-shuffle>Другое дело ↻</button>
+    </div>
+    <div data-feature-container aria-live="polite">
+      {sample.map((post, i) => (
+        <div data-feature={i} hidden={i !== 0}>
+          <PostCard post={post} featured headingLevel={3} />
+        </div>
+      ))}
+    </div>
+  </section>
+  <section class="section" aria-labelledby="recent-h">
+    <div class="section__head">
+      <div><div class="kicker">Журнал поступлений</div><h2 class="section__title" id="recent-h">Недавно поступило</h2></div>
+      <a class="about__link" href="/archive">Весь архив →</a>
+    </div>
+    <div class="grid">
+      {demoNewestFirst.map((post, index) => <PostCard post={post} headingLevel={3} index={index} />)}
+    </div>
+  </section>
+  <section class="section" aria-labelledby="years-h">
+    <div class="kicker">Картотека по годам</div>
+    <h2 class="section__title" id="years-h" style="margin-bottom:16px">Годы</h2>
+    <div class="year-tabs">
+      {years.map(year => <a class="year-tabs__tab" href={`/archive?year=${year}`}>{year} <span class="year-tabs__count">{sample.filter(p => p.year === year).length} дела</span></a>)}
+    </div>
+  </section>
+  <section class="about" id="about">
+    <div><div class="kicker">Справка</div><h2 class="section__title" style="margin-bottom:14px">О проекте</h2><p>Независимый архив общедоступных публикаций группы «Изнакурнож». Здесь хранятся авторские статьи и посты, чтобы их можно было найти и через десять лет.</p></div>
+    <div><p>Архив готовится: материалы появятся после согласования с администрацией группы. Любой автор сможет попросить убрать свой текст из архива — без объяснения причин.</p><a class="about__link" href="/about">Как убрать свой текст →</a></div>
+  </section>
+  <script>
+    function initShuffle() {
+      const button = document.querySelector<HTMLButtonElement>('[data-shuffle]');
+      const features = Array.from(document.querySelectorAll<HTMLElement>('[data-feature]'));
+      if (!button || features.length < 2) return;
+      button.onclick = () => {
+        const current = features.findIndex(element => !element.hidden);
+        const next = (current + 1 + Math.floor(Math.random() * (features.length - 1))) % features.length;
+        features.forEach((element, index) => { element.hidden = index !== next; });
+      };
+    }
+    document.addEventListener('astro:page-load', initShuffle);
+    initShuffle();
+  </script>
 </BaseLayout>
