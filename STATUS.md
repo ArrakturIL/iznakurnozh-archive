@@ -15,3 +15,11 @@
 - Связь Vercel GitHub App с приватным репозиторием отсутствует (`repo_not_found`); файлы Preview переданы напрямую через API. Автодеплой Git-веток не настроен.
 - Реальные записи Facebook не использованы, только тестовые.
 - Осталось: визуально сверить новые страницы и адаптивность с эталонными макетами, получить владельческое подтверждение слияния и отдельное разрешение для production.
+
+## Исправление по аннотации браузера: поле поиска «Алдан» (2026-11-23)
+
+- Удалён псевдокурсор `.terminal__cursor` на главной и странице 404, а также его CSS-анимация. Используется native browser caret с `caret-color: var(--term-ink)`, который действительно следует за текстом и не перекрывает встроенный крестик очистки `type=search`.
+- Playwright добавлен сценарий заполнения и нажатия по нативной кнопке очистки.
+- CI: https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/45094407032 — **успешно: 11/11 browser tests**, Astro build, typecheck, lint, WCAG contrast.
+- Новый Preview **READY**: https://iznakurnozh-archive-kqz3lr5ss-nemo-3e05.vercel.app; deployment `dpl_65h4thi4pSQCwo69mmV5FkTWnc6F`; commit `1206937de43c336515b1bb5d50c2b1c71ab10e25`; target=preview.
+- Vercel GitHub App ещё не имеет доступа к приватному репозиторию; владелец должен разрешить именно `ArrakturIL/iznakurnozh-archive` в https://github.com/settings/installations → Vercel → Configure → Repository access, затем подключить существующий Vercel-проект в Settings → Git. До этого автоматические Preview не работают. GitHub main и production не затрагивались.
