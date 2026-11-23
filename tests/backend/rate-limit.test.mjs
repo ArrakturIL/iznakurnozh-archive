@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createClient} from '@libsql/client';
 import {
- consumeRateLimit,guardPublicWrite,hashedRateSubject,validClientAddress,
+ consumeRateLimit,cleanupExpiredRateLimits,guardPublicWrite,hashedRateSubject,validClientAddress,
  RateLimitConfigurationError,RATE_POLICIES,throttledResponse,
 } from '../../src/server/rate-limit.ts';
 
@@ -70,4 +70,23 @@ test('never store raw IP; reject missing/untrusted addresses and missing key',as
  const rows=await db.execute('SELECT bucket_key FROM rate_limit_buckets');
  assert.equal(JSON.stringify(rows.rows).includes('203.0.113.1'),false);
  await assert.rejects(()=>guardPublicWrite(db,'auth-register',undefined,secret),RateLimitConfigurationError);
+});
+
+test('bounded expiry cleanup leaves active buckets intact and deletes only expired rows',async t=>{
+ const db=await fixture(t);
+ const time=new Date('2026-11-23T12:01:00Z');
+ for(let i=0;i<205;i++){
+   await consumeRateLimit(db,'auth-login',hashedRateSubject(secret,'192.0.2.'+i),time);
+ }
+ const later=new Date('2026-11-23T12:31:00Z');
+ const active=hashedRateSubject(secret,'198.51.100.42');
+ await consumeRateLimit(db,'auth-login',active,later);
+ assert.equal(await cleanupExpiredRateLimits(db,later,100),100);
+ assert.equal((await db.execute('SELECT COUNT(*) AS n FROM rate_limit_buckets')).rows[0].n,106);
+ assert.equal(await cleanupExpiredRateLimits(db,later,100),100);
+ assert.equal(await cleanupExpiredRateLimits(db,later,100),5);
+ assert.equal(await cleanupExpiredRateLimits(db,later,100),0);
+ assert.equal((await db.execute('SELECT COUNT(*) AS n FROM rate_limit_buckets')).rows[0].n,1);
+ assert.equal((await consumeRateLimit(db,'auth-login',active,later)).remaining,18);
+ await assert.rejects(()=>cleanupExpiredRateLimits(db,later,501),RateLimitConfigurationError);
 });
