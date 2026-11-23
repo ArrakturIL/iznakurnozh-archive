@@ -20,6 +20,10 @@ Legacy documentation plan PR #8 is being consolidated into PR #10 to reduce open
 
 Preserve the approved design source `design/mockup-v1/`. UI modifications require an owner request or a reported defect. Respect Russian UI copy and the established theme and terminal behavior. Work in feature branches; use draft PRs and CI evidence.
 
+## Public API abuse throttling (draft PR #10)
+
+The owner resumed backend work and asked for endpoint rate limiting as the first security task. A durable SQLite/Turso HMAC-hashed-IP limiter is implemented for registration (5/hour), login (20/15 min) and takedown intake (3/hour). It uses Astro adapter-provided `clientAddress`, never trusts arbitrary forwarded headers, and fails closed when the trusted client IP, `ABUSE_HASH_KEY` or database is missing. It returns HTTP 429 with Retry-After when exceeded. See `docs/abuse-protection.md`, its CI coverage, and the **unapplied** `rate_limit_buckets` table in `0001_initial.sql`. No production writes, secrets, migrations or releases are authorized. New PR #11 is **not** needed until PR #10 is actually merged; verify `main` artifacts before asserting that a PR was merged.
+
 ## Domain and transactional email handoff (2026-11-23)
 
 The owner manually created a DNS zone on **deSEC** for `iznakurnozh.eu.org` using `ns1.desec.io` and `ns2.desec.org`, then submitted the EU.org application. EU.org's nameserver validation reported valid SOA and NS responses and stored request ID **`20261123204433-arf-7192`**. **The domain is NOT yet approved or delegated**, so do not add it as an active site/email domain or infer availability. The original Vercel project and URL remain unchanged. Next action is to await the owner's EU.org approval notification and independently verify delegation before any DNS, Vercel or Resend configuration. See `docs/domain-eu-org.md`.
