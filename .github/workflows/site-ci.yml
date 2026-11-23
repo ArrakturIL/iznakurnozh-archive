@@ -26,4 +26,11 @@ jobs:
           name: pr-a-shell-screenshots
           path: test-results/screenshots/
           if-no-files-found: ignore
+      - name: Upload route visual matrix
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: approved-design-visual-matrix
+          path: test-results/visual/
+          if-no-files-found: ignore
       - run: npm run check:contrast
