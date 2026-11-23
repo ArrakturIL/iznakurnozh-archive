@@ -21,7 +21,9 @@
     "@fontsource/ruslan-display": "^5.2.0",
     "@fontsource/oswald": "^5.2.0",
     "@fontsource/pt-serif": "^5.2.0",
-    "@fontsource/pt-mono": "^5.2.0"
+    "@fontsource/pt-mono": "^5.2.0",
+    "@astrojs/vercel": "^11.0.0",
+    "@libsql/client": "^0.18.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.5",
