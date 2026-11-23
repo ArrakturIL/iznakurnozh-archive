@@ -16,3 +16,18 @@ test('authentication routes are present but fail closed without approval and con
   expect(signIn.status()).toBe(503);
   expect(signIn.headers()['set-cookie']).toBeUndefined();
 });
+
+test('article API never exposes drafts or permits writes while accounts are disabled', async ({ request, page }) => {
+  const listing = await request.get('/api/articles');
+  expect(listing.status()).toBe(503);
+  expect(listing.headers()['cache-control']).toBe('no-store');
+  const create = await request.post('/api/articles', {
+    headers: { Origin: 'http://127.0.0.1:4321' },
+    data: { title: 'Demo', author: 'Author', body: 'Text', rightsStatus: 'own' },
+  });
+  expect(create.status()).toBe(503);
+  expect(create.headers()['set-cookie']).toBeUndefined();
+  await page.goto('/cabinet/new');
+  await expect(page.getByRole('button', { name: 'Сохранить черновик' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Отправить на проверку' })).toBeDisabled();
+});
