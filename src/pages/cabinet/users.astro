@@ -56,6 +56,14 @@ const assignable: Role[] = ['user','moderator','admin'];
               <button class="account-action" type="submit" disabled={user.status !== 'active' || user.id === account?.id || !assignable.some(role => role !== user.role && canAssignRole(account?.role ?? 'user',role))}>Изменить роль</button>
               <p class="account-field__hint" data-role-status role="status" aria-live="polite"></p>
             </form>
+            {(user.status === 'active' || user.status === 'suspended') && (
+              <form class="account-fields" data-user-status-form data-user-id={user.id} data-current-status={user.status}>
+                <button class="account-action account-action--secondary" type="submit" disabled={user.id === account?.id}>
+                  {user.status === 'active' ? 'Приостановить доступ' : 'Восстановить доступ'}
+                </button>
+                <p class="account-field__hint" data-user-status-message role="status" aria-live="polite"></p>
+              </form>
+            )}
           </section>
         ))}
       </div>
