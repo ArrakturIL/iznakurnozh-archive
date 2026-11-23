@@ -16,7 +16,7 @@ export const POST: APIRoute = async ({ request, params }) => {
       typeof body.version !== 'number' || typeof body.reason !== 'string')
     return jsonResult(400, { error: 'Неверные параметры решения.' });
   try {
-    const result = await reviewArticle(database(), account.id, params.id, body.version, body.action as ReviewAction, body.reason);
+    const result = await reviewArticle(database(), account.id, params.id, body.version, body.action as ReviewAction, body.reason, body.rightsConfirmed === true);
     return jsonResult(200, { article: result });
   } catch (error) {
     if (error instanceof ReviewDenied) return jsonResult(403, { error: error.message });
