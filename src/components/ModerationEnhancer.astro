@@ -1,0 +1,42 @@
+---
+// Client enhancement for staff-only moderation actions.
+---
+<script>
+  function bindModeration() {
+    document.querySelectorAll<HTMLFormElement>('[data-review-form]').forEach(form => {
+      if (form.dataset.bound === 'true') return;
+      form.dataset.bound = 'true';
+      const status = form.querySelector<HTMLElement>('[data-review-status]');
+      const submit = form.querySelector<HTMLButtonElement>('button[type=submit]');
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!status || !submit || submit.disabled) return;
+        const articleId = form.dataset.articleId;
+        const version = Number(form.dataset.version);
+        const action = form.querySelector<HTMLSelectElement>('select[name=action]')?.value;
+        const reason = form.querySelector<HTMLTextAreaElement>('textarea[name=reason]')?.value ?? '';
+        if (!articleId || !action) return;
+        submit.disabled = true;
+        status.textContent = 'Сохранение решения…';
+        try {
+          const response = await fetch('/api/moderation/' + encodeURIComponent(articleId) + '/decision', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({version,action,reason}),
+          });
+          const result: { error?: string } = await response.json();
+          if (!response.ok) {
+            status.textContent = result.error ?? 'Решение отклонено.';
+            return;
+          }
+          window.location.reload();
+        } catch {
+          status.textContent = 'Соединение недоступно.';
+        } finally { submit.disabled = false; }
+      });
+    });
+  }
+  document.addEventListener('astro:page-load', bindModeration);
+  bindModeration();
+</script>
