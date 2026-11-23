@@ -76,5 +76,7 @@ export async function searchPublishedArticles(
 }
 
 export function publicArchiveEnabled(): boolean {
-  return process.env.PUBLIC_ARCHIVE_ENABLED === 'true';
+  return process.env.PUBLIC_ARCHIVE_ENABLED === 'true' &&
+    process.env.TAKEDOWN_ENABLED === 'true' &&
+    process.env.AUTH_ENABLED === 'true';
 }
