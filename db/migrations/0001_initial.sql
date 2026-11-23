@@ -62,6 +62,8 @@ CREATE TABLE articles (
   source_url TEXT,
   source_published_at TEXT,
   rights_status TEXT NOT NULL CHECK (rights_status IN ('own','permission','review')),
+  rights_verified_at TEXT,
+  rights_verified_by TEXT REFERENCES users(id),
   status TEXT NOT NULL DEFAULT 'draft'
     CHECK (status IN ('draft','submitted','under_review','changes_requested','rejected','approved','published','hidden','removed')),
   version INTEGER NOT NULL DEFAULT 1 CHECK (version >= 1),
