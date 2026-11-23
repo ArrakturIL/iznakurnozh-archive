@@ -1,0 +1,36 @@
+---
+<script>
+  function bindRoleForms() {
+    document.querySelectorAll<HTMLFormElement>('[data-role-form]').forEach(form => {
+      if (form.dataset.bound) return;
+      form.dataset.bound = 'true';
+      const status = form.querySelector<HTMLElement>('[data-role-status]');
+      const button = form.querySelector<HTMLButtonElement>('button[type=submit]');
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!status || !button || button.disabled) return;
+        const id = form.dataset.userId;
+        const expectedRole = form.dataset.currentRole;
+        const nextRole = form.querySelector<HTMLSelectElement>('select[name=role]')?.value;
+        if (!id || !expectedRole || !nextRole) return;
+        status.textContent = 'Изменение роли…';
+        button.disabled = true;
+        try {
+          const response = await fetch('/api/admin/users/' + encodeURIComponent(id) + '/role', {
+            method:'PATCH',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({expectedRole,nextRole}),
+          });
+          const result: {error?:string}=await response.json();
+          if (!response.ok) {
+            status.textContent=result.error??'Изменение отклонено.';
+            return;
+          }
+          window.location.reload();
+        } catch { status.textContent='Соединение недоступно.'; }
+        finally { button.disabled=false; }
+      });
+    });
+  }
+  document.addEventListener('astro:page-load', bindRoleForms);
+  bindRoleForms();
+</script>
