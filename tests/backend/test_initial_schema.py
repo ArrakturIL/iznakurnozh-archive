@@ -70,8 +70,8 @@ class SchemaTests(unittest.TestCase):
 
     def test_draft_is_private_by_default(self):
         self.db.execute(
-            "INSERT INTO articles(id,submitter_id,title,body,rights_status) "
-            "VALUES ('a1','u1','Title','Body','review')"
+            "INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status) "
+            "VALUES ('a1','u1','Title','Test author','Body','review')"
         )
         self.assertEqual(
             self.db.execute("SELECT status,version FROM articles WHERE id='a1'").fetchone(),
@@ -79,21 +79,21 @@ class SchemaTests(unittest.TestCase):
         )
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute(
-                "INSERT INTO articles(id,submitter_id,title,body,rights_status,status) "
-                "VALUES ('a2','u1','Title','Body','review','public')"
+                "INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,status) "
+                "VALUES ('a2','u1','Title','Test author','Body','review','public')"
             )
 
     def test_article_owner_must_exist(self):
         with self.assertRaises(sqlite3.IntegrityError):
             self.db.execute(
-                "INSERT INTO articles(id,submitter_id,title,body,rights_status) "
-                "VALUES ('a1','missing','Title','Body','review')"
+                "INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status) "
+                "VALUES ('a1','missing','Title','Test author','Body','review')"
             )
 
     def test_removal_status_and_review_actor_foreign_key(self):
         self.db.execute(
-            "INSERT INTO articles(id,submitter_id,title,body,rights_status) "
-            "VALUES ('a1','u1','Title','Body','own')"
+            "INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status) "
+            "VALUES ('a1','u1','Title','Test author','Body','own')"
         )
         self.db.execute(
             "INSERT INTO removal_requests(id,article_id,reason) "
