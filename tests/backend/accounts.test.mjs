@@ -19,11 +19,11 @@ test('registration, unique identity, login and session expiry/revocation work on
       password: 'correct horse battery staple', passwordConfirm: 'correct horse battery staple',
     });
     assert.equal(registered.account.username, 'тестовый_автор');
-    assert.equal(registered.account.role, 'submitter');
+    assert.equal(registered.account.role, 'user');
     const userRows = await db.execute('SELECT login,email,password_hash,role FROM users');
     assert.equal(userRows.rows.length, 1);
     assert.equal(userRows.rows[0].email, 'personal@example.org');
-    assert.equal(userRows.rows[0].role, 'submitter');
+    assert.equal(userRows.rows[0].role, 'user');
     assert.ok(!String(userRows.rows[0].password_hash).includes('correct horse'));
     const sessionRows = await db.execute('SELECT token_hash,expires_at FROM sessions');
     assert.notEqual(sessionRows.rows[0].token_hash, registered.token);
