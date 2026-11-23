@@ -21,8 +21,11 @@
         const focused = document.activeElement === input;
         const start = input.selectionStart;
         const end = input.selectionEnd;
-        caret.hidden = !focused || start === null || end === null || start !== end;
-        if (caret.hidden) return;
+        if (!focused || start === null || end === null || start !== end) {
+          caret.hidden = true;
+          return;
+        }
+        caret.hidden = false;
 
         const style = getComputedStyle(input);
         ctx.font = style.font;
