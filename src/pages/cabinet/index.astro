@@ -6,6 +6,7 @@ import { authEnabled, database } from '../../server/db';
 import { getCurrentAccount } from '../../server/account-service';
 import { listOwnArticles } from '../../server/article-service';
 import { sessionCookieValue } from '../../server/http';
+import { ROLE_LABELS } from '../../server/roles';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -32,7 +33,7 @@ if (enabled) {
       <section class="account-panel" aria-labelledby="cabinet-state">
         <div class="account-panel__top"><span>Учётная запись</span><span>Пропуск действителен</span></div>
         <h2 class="account-panel__title" id="cabinet-state">Привет, {account.username}</h2>
-        <p class="account-note" role="status">Вы вошли в личный кабинет. Роль: {account.role === 'admin' ? 'администратор' : account.role === 'moderator' ? 'модератор' : 'автор'}.</p>
+        <p class="account-note" role="status">Вы вошли в личный кабинет. Роль: {ROLE_LABELS[account.role]}.</p>
         <form data-auth-api="/api/auth/logout">
           <button class="account-action account-action--secondary" type="submit">Выйти</button>
         </form>
