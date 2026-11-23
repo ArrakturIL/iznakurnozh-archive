@@ -4,16 +4,19 @@ import '../../styles/account.css';
 import AuthFormEnhancer from '../../components/AuthFormEnhancer.astro';
 import { authEnabled, database } from '../../server/db';
 import { getCurrentAccount } from '../../server/account-service';
+import { listOwnArticles } from '../../server/article-service';
 import { sessionCookieValue } from '../../server/http';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const enabled = authEnabled();
 let account = null;
+let ownArticles = [] as Awaited<ReturnType<typeof listOwnArticles>>;
 let serviceUnavailable = false;
 if (enabled) {
   try {
     account = await getCurrentAccount(database(), sessionCookieValue(Astro.request));
+    if (account) ownArticles = await listOwnArticles(database(), account.id);
   } catch { serviceUnavailable = true; }
 }
 ---
@@ -49,12 +52,21 @@ if (enabled) {
     <div class="account-card-grid">
       <section class="account-tile" aria-labelledby="cabinet-submissions">
         <h2 id="cabinet-submissions">Мои публикации</h2>
-        <p>После подключения аккаунта здесь будет список отправленных статей и их статусы.</p>
+        {account ? (
+          ownArticles.length ? (
+            <ul>
+              {ownArticles.map((entry) => <li>
+                {entry.title} · {entry.status === 'draft' ? 'Черновик' : entry.status === 'submitted' ? 'На рассмотрении' : entry.status === 'changes_requested' ? 'Нужны изменения' : entry.status === 'approved' ? 'Одобрена' : entry.status === 'published' ? 'Опубликована' : 'Статус: ' + entry.status}
+                {['draft','changes_requested'].includes(entry.status) && <a class="account-inline-link" href={`/cabinet/new?id=${encodeURIComponent(entry.id)}`}>Редактировать</a>}
+              </li>)}
+            </ul>
+          ) : <p>Пока нет отправленных статей и черновиков.</p>
+        ) : <p>После подключения аккаунта здесь будет список отправленных статей и их статусы.</p>}
         <a class="account-inline-link" href="/cabinet/new">Подготовить статью</a>
       </section>
       <section class="account-tile" aria-labelledby="cabinet-drafts">
         <h2 id="cabinet-drafts">Черновики</h2>
-        <p>Черновики появятся после подключения безопасного хранения к учётной записи.</p>
+        <p>{account ? `Черновиков: ${ownArticles.filter((item) => ['draft','changes_requested'].includes(item.status)).length}` : 'Черновики появятся после подключения безопасного хранения к учётной записи.'}</p>
         <a class="account-inline-link" href="/cabinet/new">Открыть редактор</a>
       </section>
       <section class="account-tile" aria-labelledby="cabinet-profile">
