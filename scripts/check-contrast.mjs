@@ -2,7 +2,7 @@
 const palette = {
   light: { bg: '#F3ECDD', surface: '#FBF7EE', ink: '#1F1D1A', muted: '#6A6358', stamp: '#5B3F8C', accent: '#B23A2E' },
   dark: { bg: '#121614', surface: '#1B201D', ink: '#E8E2D2', muted: '#A39C8D', stamp: '#A58BD6', accent: '#E0705F' },
-  terminal: { bg: '#121614', ink: '#E2B04A', muted: '#8C7A4E' },
+  terminal: { bg: '#121614', ink: '#E2B04A', muted: '#907E51' },
 };
 const luminance = (hex) => [1, 3, 5]
   .map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
