@@ -58,7 +58,7 @@ const toStatus: Record<ReviewAction, string> = {
 
 export async function reviewArticle(
   db: Pick<Client, 'transaction'>, actorId: string, articleId: string,
-  expectedVersion: number, action: ReviewAction, reason: string,
+  expectedVersion: number, action: ReviewAction, reason: string, rightsConfirmed = false,
 ): Promise<{ status: string; version: number }> {
   if (!Number.isSafeInteger(expectedVersion) || expectedVersion < 1 ||
       !Object.hasOwn(transitions, action) || typeof reason !== 'string' ||
@@ -74,22 +74,28 @@ export async function reviewArticle(
     const role = actor.rows[0]?.role;
     if (!isRole(role) || !canModerate(role, action)) throw new ReviewDenied();
 
-    // A moderator can always restrict public access, but cannot approve.
-    // Approval remains an internal state only. No route publishes to the public archive.
+    // Only final approval, with verified rights, publishes atomically.
     const previous = await tx.execute({
-      sql: 'SELECT status, version, submitter_id FROM articles WHERE id = ? LIMIT 1',
+      sql: 'SELECT status, version, submitter_id, rights_status FROM articles WHERE id = ? LIMIT 1',
       args: [articleId],
     });
     const previousStatus = previous.rows[0]?.status;
     if (previous.rows[0]?.submitter_id === actorId) throw new ReviewDenied();
     if (typeof previousStatus !== 'string' || !transitions[action].includes(previousStatus) ||
         Number(previous.rows[0]?.version) !== expectedVersion) throw new ReviewConflict();
-    const next = toStatus[action];
+    if (action === 'approved' && (!rightsConfirmed ||
+      !['own','permission'].includes(String(previous.rows[0]?.rights_status)))) {
+      throw new ReviewValidationError();
+    }
+    const next = action === 'approved' ? 'published' : toStatus[action];
     const update = await tx.execute({
       sql: `UPDATE articles SET status = ?, version = version + 1,
+        published_at = CASE WHEN ? = 'approved' THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE published_at END,
+        rights_verified_at = CASE WHEN ? = 'approved' THEN strftime('%Y-%m-%dT%H:%M:%fZ','now') ELSE rights_verified_at END,
+        rights_verified_by = CASE WHEN ? = 'approved' THEN ? ELSE rights_verified_by END,
         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
         WHERE id = ? AND version = ? AND status = ?`,
-      args: [next, articleId, expectedVersion, previousStatus],
+      args: [next, action, action, action, actorId, articleId, expectedVersion, previousStatus],
     });
     if (update.rowsAffected !== 1) throw new ReviewConflict();
 
