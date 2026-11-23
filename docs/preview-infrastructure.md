@@ -11,12 +11,12 @@
 - Срок жизни: хранится до отдельного разрешения владельца на удаление; автоматически ничего не удалять
 - Лимит: Free, дополнительные платные услуги не подключались
 
-## Для соединения с Vercel Preview (не готово)
+## Для соединения с Vercel Preview (частично подготовлено)
 
 Изолированному Preview нужен **database access token конкретно тестовой базы**, отличающийся от `TURSO_API_TOKEN` (платформенный токен GitHub Actions). Доступные подключённые Turso-операции не предоставляют команды выпуска database access token, поэтому **не следует объявлять Preview подключённым**. Токены нельзя помещать в чат, PR, GitHub commit/issue/лог.
 
-При выпуске токена через панель Turso его нужно сохранить сразу в **Vercel Project → Settings → Environment Variables** с **target Preview и Git branch `feat/backend-schema-foundation`**:
-- `TURSO_DATABASE_URL` = `libsql://iznakurnozh-preview-test-arrakturil.aws-eu-west-1.turso.io` (не секрет)
+**Уже настроено:** несекретная переменная `TURSO_DATABASE_URL` создана в проекте Vercel с **target Preview** и привязкой к Git-ветке `feat/backend-schema-foundation`. Для работоспособной связи всё ещё нужен database token. При его выпуске через Turso нужно сохранить его напрямую в **Vercel Project → Settings → Environment Variables**, с **тем же Preview branch scope**:
+- `TURSO_DATABASE_URL` = `libsql://iznakurnozh-preview-test-arrakturil.aws-eu-west-1.turso.io` (**уже установлен в Vercel Preview**)
 - `TURSO_AUTH_TOKEN` = секретный **database token** тестовой базы (не платформенный)
 - `ABUSE_HASH_KEY` = независимые 32 криптографически случайных байта в hex (64 символа), только серверный Preview, не публиковать
 - `AUTH_ENABLED`, `TAKEDOWN_ENABLED`, `PUBLIC_ARCHIVE_ENABLED` изначально `false`, не включать регистрацию или публичные обращения автоматически
@@ -44,6 +44,8 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 ✅ Производственная база по-прежнему пуста (0 таблиц).
 
-⏳ Database access token, переменные Preview, живой HTTP-тест и проверка облачной нагрузки ещё не проведены.
+✅ Несекретный адрес отдельной тестовой БД записан в переменную `TURSO_DATABASE_URL`, только Preview ветки PR #10.
+
+⏳ Database access token и `ABUSE_HASH_KEY`, остальные Preview-переменные, живой HTTP-тест и проверка облачной нагрузки ещё не проведены.
 
 Связано: [STATUS.md](../STATUS.md), [docs/abuse-protection.md](abuse-protection.md), [docs/public-visibility.md](public-visibility.md).
