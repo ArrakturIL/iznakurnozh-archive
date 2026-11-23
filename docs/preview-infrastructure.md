@@ -46,6 +46,8 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 
 ✅ Несекретный адрес отдельной тестовой БД записан в переменную `TURSO_DATABASE_URL`, только Preview ветки PR #10.
 
-⏳ Database access token и `ABUSE_HASH_KEY`, остальные Preview-переменные, живой HTTP-тест и проверка облачной нагрузки ещё не проведены.
+✅ Владелец самостоятельно добавил `TURSO_AUTH_TOKEN` и `ABUSE_HASH_KEY` в Vercel Preview для ветки `feat/backend-schema-foundation`. Наличие и branch-scope всех трёх переменных, включая `TURSO_DATABASE_URL`, подтверждены чтением метаданных Vercel без расшифровки значений. Токен не проверялся реальным соединением.
+
+⏳ Попытка создать новый GitHub-based Preview deploy 23.11.2026 завершилась ошибкой **HTTP 402**: бесплатный лимит Vercel `api-deployments-free-per-day` (более 100 деплоев) исчерпан, `Retry-After: 86400`. **Новый деплой не создан, HTTP-проверка не выполнялась**, production не затрагивался. Не покупать квоты и не обходить лимит; повторить после сброса счётчика.
 
 Связано: [STATUS.md](../STATUS.md), [docs/abuse-protection.md](abuse-protection.md), [docs/public-visibility.md](public-visibility.md).
