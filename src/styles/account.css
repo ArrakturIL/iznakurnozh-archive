@@ -39,3 +39,44 @@
 .account-rule{border:0;border-top:1px solid var(--line);margin:24px 0}
 @media (max-width:780px){.account-layout{grid-template-columns:minmax(0,1fr)}.account-side{order:2}}
 @media (max-width:640px){.account-shell{padding-top:24px}.account-panel{padding:22px 18px}.account-intro{font-size:16px}.account-form__actions{align-items:stretch}.account-form__actions .account-action{width:100%}}
+
+/* Authentication follows the ЭВМ «Алдан» terminal on the homepage. */
+.account-panel--terminal{
+  --auth-ink:var(--term-ink);
+  --auth-dim:var(--term-dim);
+  background:var(--term-bg);
+  color:var(--auth-ink);
+  border:1px solid #2e3530;
+  border-top:4px solid var(--auth-ink);
+  box-shadow:inset 0 0 0 1px #202923;
+}
+.account-panel--terminal .terminal__bar{
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px;
+  color:var(--auth-dim);font:11px/1.5 var(--f-mono);
+  text-transform:uppercase;letter-spacing:.11em;
+  border-bottom:1px solid #384036;padding-bottom:14px;margin-bottom:20px;
+}
+.account-panel--terminal .terminal__lamp{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:#e2b04a}
+.account-panel--terminal .terminal__lamp--g{background:#5fb27f}
+.account-panel--terminal .terminal__lamp--r{background:#e0705f}
+.account-panel--terminal .account-panel__top{color:var(--auth-dim);border-bottom-color:#384036}
+.account-panel--terminal .account-panel__title{color:var(--auth-ink)}
+.account-panel--terminal .account-field__label{color:var(--auth-ink);font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.06em}
+.account-panel--terminal .account-field__input{
+  background:#0b0e0c;color:var(--auth-ink);border:1px solid #56604d;
+  border-bottom:2px solid var(--auth-dim);border-radius:2px;font-family:var(--f-mono);
+  caret-color:var(--auth-ink);
+}
+.account-panel--terminal .account-field__input::placeholder{color:var(--auth-dim)}
+.account-panel--terminal .account-field__input:focus-visible{outline:2px solid var(--auth-ink);outline-offset:2px;border-bottom-color:var(--auth-ink)}
+.account-panel--terminal .account-field__hint{color:#c4b18b}
+.account-panel--terminal .account-note{
+  background:#24251e;color:#e7c5a6;border-left-color:#e0705f;
+}
+.account-panel--terminal .account-action{
+  background:var(--auth-ink);color:#121614;border-color:var(--auth-ink)
+}
+.account-panel--terminal .account-action:disabled{opacity:.58}
+.account-panel--terminal .account-inline-link{color:#f0c468}
+.account-panel--terminal .account-inline-link:focus-visible,
+.account-panel--terminal .account-action:focus-visible{outline-color:var(--auth-ink)}
