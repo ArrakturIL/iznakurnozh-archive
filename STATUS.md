@@ -1,13 +1,13 @@
 # Изнакурнож архив — актуальный статус
 
-**Дата сверки: 2026-11-23.** Это канонический документ проекта; конкретные факты проверяются по GitHub PR/CI, Vercel и коду. История этапов доступна в Git, а не дублируется здесь.
+**Дата сверки: 2026-11-23, после первого создания Turso DB.** Это канонический документ проекта; конкретные факты проверяются по GitHub PR/CI, Vercel и коду. История этапов доступна в Git, а не дублируется здесь.
 
 ## Релиз
 
 - **Публичный адрес:** https://iznakurnozh-archive.vercel.app
 - **GitHub:** приватный `ArrakturIL/iznakurnozh-archive`; `main` после согласованных слияний PR [#1](https://github.com/ArrakturIL/iznakurnozh-archive/pull/1), [#2](https://github.com/ArrakturIL/iznakurnozh-archive/pull/2), [#3](https://github.com/ArrakturIL/iznakurnozh-archive/pull/3), [#4](https://github.com/ArrakturIL/iznakurnozh-archive/pull/4) и [#5](https://github.com/ArrakturIL/iznakurnozh-archive/pull/5). Последний подтверждённый merge-коммит фронтенда `083be270eb0a706118337aba71bf2b35330e2be2`.
 - **Vercel:** Hobby, проект `prj_PzHQsegyf1HMnC5fq2ctGFiRFVX7`, GitHub подключён. Production после PR #5: `dpl_BCrumAmAqGpwqgPLCskLhSqXGBFX` (**READY**); постоянный alias тогда указывал на него. При последующих документационных слияниях Vercel автоматически создаёт **новый** production deployment, поэтому актуальную цель alias и SHA проверять через Vercel, а не считать прежний ID неизменным.
-- **Бюджет:** только подключённые бесплатные GitHub и Vercel Hobby. Сторонняя база данных не выбрана, новые сервисы/платные квоты не утверждены.
+- **Бюджет:** GitHub, Vercel Hobby и Turso Free (`starter`, перерасход выключен). Новых платных квот не включали.
 
 ## Реализовано
 
@@ -31,8 +31,8 @@
 
 ## Следующая фаза и отложенные решения
 
-- **База данных ещё не выбрана**. Ранее предложенное GitHub-хранилище JSON **не принято**; исторический план сохранён в [docs/backend-plan-parked.md](docs/backend-plan-parked.md). Владелец исследует другие варианты, включая их лимиты. Не создавать DB, секреты, логины, сборщики без новой задачи.
-- Предстоит: настоящая регистрация/авторизация, роли и защита данных, хранение черновиков, импорт предоставленных файлов, модерация, индексирование поиска Pagefind, публикация, обработка изъятий и резервирование. Реальный процесс получения публикаций Facebook пока не решён.
+- **Turso выбран для бэкенда и создана одна пустая база** `iznakurnozh-archive` в группе `default`, регион `aws-eu-west-1`, движок libSQL; хост `iznakurnozh-archive-arrakturil.aws-eu-west-1.turso.io`. Free `starter`, `overages=false`. Подтверждено [GitHub Actions #45218443465](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/45218443465) и чтением Turso MCP. **Таблиц, пользовательских записей, приложенческого токена и связи с Astro/Vercel ещё нет.** Сохранён исходный план [docs/backend-plan-parked.md](docs/backend-plan-parked.md), но решение GitHub-as-DB заменено Turso. Подробности: [docs/turso.md](docs/turso.md). Следующий шаг: спроектировать и утвердить схему/авторизацию/миграции.
+- Предстоит: настоящая регистрация/авторизация, роли и защита данных, хранение черновиков, импорт предоставленных файлов, модерация, индексирование поиска Pagefind, публикация, обработка изъятий и резервирование. Реальный процесс получения публикаций Facebook пока не решён. Рабочий диагностический workflow Turso читающий, без SQL и без расписания.
 - Документы разработчика: [README.md](README.md), [AGENTS.md](AGENTS.md), [docs/skills-index.md](docs/skills-index.md).
 
 ## Границы действий
