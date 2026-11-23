@@ -1,0 +1,90 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/account.css';
+import {authEnabled,database} from '../../server/db';
+import {getCurrentAccount} from '../../server/account-service';
+import {listRemovalRequests} from '../../server/removal-service';
+import {sessionCookieValue} from '../../server/http';
+import {can} from '../../server/roles';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+let account=null;
+let requests=[] as Awaited<ReturnType<typeof listRemovalRequests>>;
+let unavailable=false;
+if(authEnabled()){
+  try{
+    account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    if(account && can(account.role,'article:hide')) requests=await listRemovalRequests(database(),account.id);
+  }catch{unavailable=true;}
+}
+const allowed=!!account && can(account.role,'article:hide');
+---
+<BaseLayout title="Заявления об изъятии — Изнакурнож">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/">Главная</a> / <a href="/cabinet">Кабинет</a> / Изъятия</div>
+    <header class="account-head">
+      <div class="account-kicker">Отдел хранения</div>
+      <h1 class="account-title">Заявления об изъятии</h1>
+      <p class="account-intro">Контакты заявителей видны только редакции. Не скрывай запись без проверки обращения.</p>
+    </header>
+    {!allowed || unavailable ? (
+      <section class="account-panel"><h2 class="account-panel__title">Доступ ограничен</h2>
+        <p class="account-note">{unavailable?'Сервис временно недоступен.':'Для обработки нужен вход с правами модерации.'}</p>
+      </section>
+    ):requests.length?(
+      <div class="account-card-grid">
+        {requests.map(item=><section class="account-panel">
+          <div class="account-panel__top"><span>Заявление</span><span>{item.createdAt.slice(0,10)}</span></div>
+          <h2 class="account-panel__title">{item.articleId?'Материал найден':'Требуется поиск материала'}</h2>
+          <p class="account-note">Ссылка: {item.sourceUrl}</p>
+          <p class="account-note">Контакт заявителя: {item.contact}</p>
+          <p class="account-note">{item.reason}</p>
+          <form class="account-fields" data-removal-review data-request-id={item.id}>
+            <div class="account-field">
+              <label class="account-field__label">Решение
+                <select class="account-field__input" name="decision" required>
+                  <option value="">Выбери решение</option>
+                  {item.articleId && <option value="hide">Скрыть материал</option>}
+                  <option value="reject">Отклонить после проверки</option>
+                </select>
+              </label>
+            </div>
+            <div class="account-field">
+              <label class="account-field__label">Обоснование
+                <textarea class="account-field__input" name="explanation" rows="3" maxlength="2000" required></textarea>
+              </label>
+            </div>
+            <button type="submit" class="account-action">Применить решение</button>
+            <p data-removal-review-status class="account-field__hint" role="status" aria-live="polite"></p>
+          </form>
+        </section>)}
+      </div>
+    ):<section class="account-panel"><h2 class="account-panel__title">Новых заявлений нет</h2></section>}
+  </div>
+  <script>
+    document.addEventListener('submit',async(event)=>{
+      const form=event.target;
+      if(!(form instanceof HTMLFormElement) || !form.matches('[data-removal-review]'))return;
+      event.preventDefault();
+      const button=form.querySelector<HTMLButtonElement>('button[type=submit]');
+      const status=form.querySelector<HTMLElement>('[data-removal-review-status]');
+      if(!button||!status||button.disabled)return;
+      const data=new FormData(form);
+      const decision=data.get('decision');
+      const explanation=data.get('explanation');
+      if(!decision||!explanation)return;
+      button.disabled=true;
+      try{
+        const response=await fetch('/api/moderation/removals/'+encodeURIComponent(form.dataset.requestId??''),{
+          method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({decision,explanation}),
+        });
+        const result:{error?:string}=await response.json();
+        if(!response.ok){status.textContent=result.error??'Не удалось сохранить решение.';return;}
+        window.location.reload();
+      }catch{status.textContent='Соединение недоступно.';}
+      finally{button.disabled=false;}
+    });
+  </script>
+</BaseLayout>
