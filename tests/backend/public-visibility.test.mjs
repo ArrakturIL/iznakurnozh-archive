@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createClient} from '@libsql/client';
+import {
+ getPublishedArticle,listPublishedArticles,searchPublishedArticles,
+} from '../../src/server/public-articles.ts';
+import {publishedArticlePaths} from '../../src/server/public-sitemap.ts';
+
+test('hidden, removed and unverified texts never appear in article, search, author list or sitemap',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'izna-public-'));
+ const db=createClient({url:'file:'+join(dir,'public.sqlite')});
+ t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
+ await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql','utf8'));
+ for(const [id,role] of [['writer','user'],['editor','admin']])
+   await db.execute({sql:'INSERT INTO users(id,login,email,password_hash,role) VALUES(?,?,?,?,?)',args:[id,id,id+'@example.org','testhash',role]});
+ const kinds=['published','hidden','removed','draft','under_review'];
+ for(let i=0;i<kinds.length;i++){
+   const id='00000000-0000-4000-8000-'+String(i+1).padStart(12,'0');
+   await db.execute({
+     sql:`INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,
+       rights_verified_by,rights_verified_at,published_at,status)
+       VALUES(?,'writer',?,?,?,'permission','editor','2026-11-01','2026-11-01',?)`,
+     args:[id,'Secret visibility '+kinds[i],'Archive Writer','Body '+kinds[i],kinds[i]],
+   });
+ }
+ const all=await listPublishedArticles(db);
+ assert.equal(all.length,1);
+ const id=all[0].id;
+ assert.match(all[0].title,/published/);
+ assert.equal((await searchPublishedArticles(db,{query:'Secret visibility'})).length,1);
+ assert.equal((await searchPublishedArticles(db,{query:'hidden'})).length,0);
+ assert.deepEqual(await publishedArticlePaths(db),['/archive/p/'+id]);
+ for(let i=2;i<=5;i++){
+   const other='00000000-0000-4000-8000-'+String(i).padStart(12,'0');
+   assert.equal(await getPublishedArticle(db,other),null);
+ }
+ // The same database article, not a client-side stale catalogue snapshot.
+ await db.execute({sql:"UPDATE articles SET status='hidden' WHERE id=?",args:[id]});
+ assert.equal(await getPublishedArticle(db,id),null);
+ assert.deepEqual(await listPublishedArticles(db),[]);
+ assert.deepEqual(await searchPublishedArticles(db,{query:'published'}),[]);
+ assert.deepEqual(await publishedArticlePaths(db),[]);
+ await db.execute({sql:"UPDATE articles SET status='removed' WHERE id=?",args:[id]});
+ assert.deepEqual(await publishedArticlePaths(db),[]);
+ // Status alone is not sufficient: rights verification must exist.
+ await db.execute({sql:"UPDATE articles SET status='published',rights_verified_at=NULL WHERE id=?",args:[id]});
+ assert.equal(await getPublishedArticle(db,id),null);
+ assert.deepEqual(await publishedArticlePaths(db),[]);
+});
