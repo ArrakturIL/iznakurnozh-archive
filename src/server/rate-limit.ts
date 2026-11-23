@@ -1,7 +1,7 @@
 /** Durable, atomic fixed-window throttling shared by all Vercel instances.
  * Never store raw client addresses or emails in the rate-limit table.
  */
-import { createHmac } from 'node:crypto';
+import { createHmac, randomInt } from 'node:crypto';
 import { isIP } from 'node:net';
 import type { Client } from '@libsql/client';
 
@@ -58,6 +58,25 @@ export async function consumeRateLimit(
   };
 }
 
+/** Bounded opportunistic expiry sweep, without cron or an unbounded table scan.
+ * Does not touch non-expired buckets; a failed sweep never turns an allowed
+ * user request into a second write. The next sampled request retries it.
+ */
+export async function cleanupExpiredRateLimits(
+  db: RateStore, now = new Date(), batchSize = 100,
+): Promise<number> {
+  if (!Number.isFinite(now.getTime()) || !Number.isSafeInteger(batchSize) ||
+      batchSize < 1 || batchSize > 500) throw new RateLimitConfigurationError();
+  const result = await db.execute({
+    sql: `DELETE FROM rate_limit_buckets WHERE bucket_key IN (
+      SELECT bucket_key FROM rate_limit_buckets WHERE expires_at <= ?
+      ORDER BY expires_at ASC LIMIT ?
+    )`,
+    args: [Math.floor(now.getTime()/1000), batchSize],
+  });
+  return result.rowsAffected;
+}
+
 /** One identity bucket per IP + endpoint. Fail closed before a costly action. */
 export async function guardPublicWrite(
   db: RateStore, scope: RateScope, clientAddress: unknown,
@@ -65,7 +84,10 @@ export async function guardPublicWrite(
   now = new Date(),
 ): Promise<RateDecision> {
   const ip = validClientAddress(clientAddress);
-  return consumeRateLimit(db,scope,hashedRateSubject(secret,ip),now);
+  const result = await consumeRateLimit(db,scope,hashedRateSubject(secret,ip),now);
+  // At most one bounded cleanup attempt in 64 requests; no scheduled jobs.
+  if (randomInt(64) === 0) await cleanupExpiredRateLimits(db,now).catch(()=>{});
+  return result;
 }
 
 export function throttledResponse(retryAfter: number): Response {
