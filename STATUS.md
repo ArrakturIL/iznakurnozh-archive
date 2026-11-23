@@ -19,7 +19,7 @@
 - **Изъятие текста**: `/removal` и `/api/removal`, очередь `/cabinet/removals`, скрытие по решению сотрудника, не по анонимной жалобе. `TAKEDOWN_ENABLED=false` по умолчанию. Личные данные заявителя не отображаются публично.
 - Админка: `/cabinet/admin` (сводка статей, жалоб, пользователей), `/cabinet/users`, `/cabinet/moderation`, `/cabinet/audit`, `/cabinet/removals`.
 - **Новый этап: ограничения API** на `POST /api/auth/register` (5/час/IP), `POST /api/auth/login` (20/15 минут/IP) и `POST /api/removal` (3/час/IP). Атомарные SQLite-счётчики, HMAC-ключи вместо открытых IP, HTTP 429/`Retry-After`, отказ при отсутствии надёжного IP, `ABUSE_HASH_KEY` или базы. Таблица `rate_limit_buckets` добавлена **только в проект миграции**. Подробности: [docs/abuse-protection.md](docs/abuse-protection.md). До выпуска нужны безопасная очистка старых счётчиков, проверка нагрузки и отдельные решения о секретах/миграции.
-- Успешные проверки до этого этапа: [CI #45245828739](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/45245828739), [CI #45246295086](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/45246295086). Результат новой защиты сверять по последнему запуску CI.
+- Успешные проверки до этого этапа: [CI #45245828739](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/45245828739), [CI #45246295086](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/45246295086). Проверки новой защиты прошли: [Site CI #45253614508](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/45253614508), success: SQLite, типы, lint, build, Playwright, контраст.
 
 ## Домен, письма и cookie
 
