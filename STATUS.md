@@ -6,7 +6,7 @@
 
 - **Публичный адрес:** https://iznakurnozh-archive.vercel.app
 - **GitHub:** приватный `ArrakturIL/iznakurnozh-archive`; `main` после согласованных слияний PR [#1](https://github.com/ArrakturIL/iznakurnozh-archive/pull/1), [#2](https://github.com/ArrakturIL/iznakurnozh-archive/pull/2), [#3](https://github.com/ArrakturIL/iznakurnozh-archive/pull/3), [#4](https://github.com/ArrakturIL/iznakurnozh-archive/pull/4) и [#5](https://github.com/ArrakturIL/iznakurnozh-archive/pull/5). Последний подтверждённый merge-коммит фронтенда `083be270eb0a706118337aba71bf2b35330e2be2`.
-- **Vercel:** Hobby, проект `prj_PzHQsegyf1HMnC5fq2ctGFiRFVX7`, GitHub подключён; production deployment `dpl_BCrumAmAqGpwqgPLCskLhSqXGBFX` для коммита выше **READY**. Постоянный alias проверен и направлен на этот deployment. Деплой последующих изменений должен подтверждаться отдельно по фактическому SHA.
+- **Vercel:** Hobby, проект `prj_PzHQsegyf1HMnC5fq2ctGFiRFVX7`, GitHub подключён. Production после PR #5: `dpl_BCrumAmAqGpwqgPLCskLhSqXGBFX` (**READY**); постоянный alias тогда указывал на него. При последующих документационных слияниях Vercel автоматически создаёт **новый** production deployment, поэтому актуальную цель alias и SHA проверять через Vercel, а не считать прежний ID неизменным.
 - **Бюджет:** только подключённые бесплатные GitHub и Vercel Hobby. Сторонняя база данных не выбрана, новые сервисы/платные квоты не утверждены.
 
 ## Реализовано
