@@ -4,14 +4,15 @@ import '../styles/account.css';
 ---
 <BaseLayout title="Регистрация — Изнакурнож" description="Регистрация автора в архиве «Изнакурнож».">
   <div class="account-shell">
-    <div class="account-crumbs"><a href="/">Главная</a> / <a href="/login">Вход</a> / Регистрация</div>
+    <div class="account-crumbs"><a href="/">Главная</a> / Регистрация</div>
     <header class="account-head">
       <div class="account-kicker">Личный состав · форма 02</div>
       <h1 class="account-title">Регистрация</h1>
       <p class="account-intro">Создание учётной записи для будущей отправки статей в архив. Читать материалы можно и без регистрации.</p>
     </header>
     <div class="account-layout">
-      <section class="account-panel" aria-labelledby="register-heading">
+      <section class="account-panel account-panel--terminal" aria-labelledby="register-heading" data-auth-terminal>
+        <div class="terminal__bar"><span class="terminal__lamp terminal__lamp--g" aria-hidden="true"></span><span class="terminal__lamp" aria-hidden="true"></span><span class="terminal__lamp terminal__lamp--r" aria-hidden="true"></span><span>ЭВМ «АЛДАН» · РЕГИСТРАЦИЯ ПРОПУСКА</span></div>
         <div class="account-panel__top"><span>Личное дело</span><span>Новый автор</span></div>
         <h2 id="register-heading" class="account-panel__title">Заполнить анкету</h2>
         <p class="account-note account-note--important" role="status">Регистрация станет доступна после выбора базы данных и системы авторизации. Сейчас данные не отправляются и не сохраняются.</p>
@@ -21,8 +22,14 @@ import '../styles/account.css';
             <input class="account-field__input" id="register-name" name="display_name" type="text" autocomplete="name" maxlength="120" required />
           </div>
           <div class="account-field">
+            <label class="account-field__label" for="register-username">Логин</label>
+            <input class="account-field__input" id="register-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required />
+            <p class="account-field__hint">Используется для входа. Не указывайте здесь электронную почту.</p>
+          </div>
+          <div class="account-field">
             <label class="account-field__label" for="register-email">Электронная почта</label>
             <input class="account-field__input" id="register-email" name="email" type="email" autocomplete="email" inputmode="email" required />
+            <p class="account-field__hint">Только для связи и восстановления доступа. Не показывается другим пользователям.</p>
           </div>
           <div class="account-field">
             <label class="account-field__label" for="register-password">Пароль</label>
