@@ -1,0 +1,82 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/account.css';
+import { authEnabled,database } from '../../server/db';
+import { getCurrentAccount } from '../../server/account-service';
+import { sessionCookieValue } from '../../server/http';
+import { loadStaffOverview } from '../../server/staff-dashboard';
+import { can } from '../../server/roles';
+
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+let account=null;
+let overview=null as Awaited<ReturnType<typeof loadStaffOverview>>|null;
+let unavailable=false;
+if(authEnabled()){
+  try{
+    account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    if(account && can(account.role,'article:review'))
+      overview=await loadStaffOverview(database(),account.id);
+  }catch{unavailable=true;}
+}
+const allowed=!!account && can(account.role,'article:review');
+---
+<BaseLayout title="Администрация — Изнакурнож" description="Закрытая панель управления архивом.">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/">Главная</a> / <a href="/cabinet">Кабинет</a> / Администрация</div>
+    <header class="account-head">
+      <div class="account-kicker">Картотека служебных поручений</div>
+      <h1 class="account-title">Панель администрации</h1>
+      <p class="account-intro">Очереди редакции, заявления об изъятии и состояние архива. Данные обновляются при открытии страницы.</p>
+    </header>
+    {!allowed || unavailable ? (
+      <section class="account-panel">
+        <h2 class="account-panel__title">Доступ ограничен</h2>
+        <p class="account-note" role="status">{unavailable?'База данных временно недоступна.':'Раздел доступен только модераторам и администрации после входа.'}</p>
+        <a class="account-inline-link" href="/cabinet">Вернуться в кабинет</a>
+      </section>
+    ) : overview ? (
+      <>
+        <div class="account-card-grid">
+          <section class="account-tile">
+            <h2>Ожидают рассмотрения</h2>
+            <p class="account-panel__title">{overview.awaitingReview}</p>
+            <p>В работе: {overview.inReview}</p>
+            <a class="account-inline-link" href="/cabinet/moderation">Открыть очередь статей</a>
+          </section>
+          <section class="account-tile">
+            <h2>Заявления об изъятии</h2>
+            <p class="account-panel__title">{overview.pendingRemovals}</p>
+            <p>Требуют обработки редакцией</p>
+            <a class="account-inline-link" href="/cabinet/removals">Посмотреть заявления</a>
+          </section>
+          <section class="account-tile">
+            <h2>Опубликованные тексты</h2>
+            <p class="account-panel__title">{overview.published}</p>
+            <p>Скрытые: {overview.hidden}</p>
+            <a class="account-inline-link" href="/archive">Перейти в каталог</a>
+          </section>
+          {overview.users !== null && (
+            <section class="account-tile">
+              <h2>Учётные записи</h2>
+              <p class="account-panel__title">{overview.users}</p>
+              <a class="account-inline-link" href="/cabinet/users">Управление ролями</a>
+            </section>
+          )}
+          {account && can(account.role,'user:manage') && (
+            <section class="account-tile">
+              <h2>История действий</h2>
+              <p>Событий за 7 дней: {overview.recentEvents}</p>
+              <a class="account-inline-link" href="/cabinet/audit">Открыть журнал</a>
+            </section>
+          )}
+        </div>
+        <section class="account-panel">
+          <h2 class="account-panel__title">Уведомления и почта</h2>
+          <p class="account-note">Важные обращения сохраняются в базе и попадают в очередь редакции. Автоматические письма ещё не подключены. Отсутствие письма не означает отсутствие заявления.</p>
+        </section>
+      </>
+    ) : <section class="account-panel"><h2 class="account-panel__title">Нет данных</h2></section>}
+  </div>
+</BaseLayout>
