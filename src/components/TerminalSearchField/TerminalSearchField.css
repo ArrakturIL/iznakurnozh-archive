@@ -4,7 +4,7 @@
   align-items: center;
   min-width: 0;
 }
-.terminal__input--enhanced {
+.terminal__input.terminal__input--enhanced {
   caret-color: transparent;
   padding-right: 34px;
 }
