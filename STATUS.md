@@ -1,18 +1,22 @@
 # Изнакурнож архив — статус
 
-## Готово
-- GitHub repository exists; default branch `main` remains untouched.
-- Branch `feat/site-pr-a-foundation` created for PR A.
-- Initial light/dark token definitions copied from approved Tokens artboard.
+## PR A — в работе (2026-11-23)
 
-## В работе
-- PR A: exact ZIP import into `design/mockup-v1/`, Astro shell, self-hosted fonts, CI and preview are **not yet complete**.
+- Рабочая ветка: `feat/site-pr-a-foundation`.
+- Одобренный дизайн импортирован в `design/mockup-v1/`: 10 HTML-артбордов, `canvas.json`, `README.md`, три файла `_runtime/`.
+- Все 15 Git blob SHA-1 сверены с исходными файлами владельца; совпадение побайтовое.
+- Начальные `src/tokens/tokens.css`, `src/tokens/reset.css`, `src/lib/strings.ru.ts`, `src/lib/site.config.ts` добавлены ранее; нужна проверка и доведение до действующего макета.
 
-## Следующее
-1. Import the *unchanged* current owner ZIP including all ten HTML artboards and runtime files.
-2. Verify self-hosted Cyrillic fonts and implement shell faithfully from source artboards.
-3. Run checks and open PR with evidence.
+## Ещё требуется для завершения PR A
 
-## Ограничения
-- No merge to main / production deploy / secrets without specific owner approval.
-- No real Facebook data in this stage.
+1. Astro scaffold, TypeScript strict, self-hosted Ruslan Display / Oswald / PT Serif / PT Mono.
+2. BEM-компоненты базовой оболочки: шапка, навигация, подвал, лампа-переключатель, SVG избушки.
+3. Работа обеих тем на всех страницах без вспышки неверной темы.
+4. Tooling, CI, проверки, скриншоты и Vercel Preview.
+5. Только после проверок открыть PR A и приложить доказательства.
+
+## Правила
+
+- `main` не изменять без отдельного «ок» владельца; production deploy, секреты и новые сервисы запрещены без согласования.
+- Настоящий контент Facebook пока не использовать.
+- Источник визуальной истины — `design/mockup-v1/`, редизайн запрещён.
