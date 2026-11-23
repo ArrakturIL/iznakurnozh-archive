@@ -1,6 +1,21 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import '../../styles/account.css';
+import AuthFormEnhancer from '../../components/AuthFormEnhancer.astro';
+import { authEnabled, database } from '../../server/db';
+import { getCurrentAccount } from '../../server/account-service';
+import { sessionCookieValue } from '../../server/http';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const enabled = authEnabled();
+let account = null;
+let serviceUnavailable = false;
+if (enabled) {
+  try {
+    account = await getCurrentAccount(database(), sessionCookieValue(Astro.request));
+  } catch { serviceUnavailable = true; }
+}
 ---
 <BaseLayout title="Личный кабинет — Изнакурнож" description="Личный кабинет автора архива «Изнакурнож».">
   <div class="account-shell">
@@ -10,15 +25,27 @@ import '../../styles/account.css';
       <h1 class="account-title">Личный кабинет</h1>
       <p class="account-intro">Здесь будут твои материалы, черновики и сообщения о проверке публикаций.</p>
     </header>
-    <section class="account-panel" aria-labelledby="cabinet-state">
-      <div class="account-panel__top"><span>Учётная запись</span><span>Режим ознакомления</span></div>
-      <h2 class="account-panel__title" id="cabinet-state">Вы не вошли в аккаунт</h2>
-      <p class="account-note account-note--important" role="status">Система аккаунтов пока не подключена. Эта страница показывает будущий личный кабинет без вымышленных данных о пользователе.</p>
-      <div class="account-form__actions">
-        <a class="account-action" href="/login">Войти</a>
-        <a class="account-action account-action--secondary" href="/register">Регистрация</a>
-      </div>
-    </section>
+    {account ? (
+      <section class="account-panel" aria-labelledby="cabinet-state">
+        <div class="account-panel__top"><span>Учётная запись</span><span>Пропуск действителен</span></div>
+        <h2 class="account-panel__title" id="cabinet-state">Привет, {account.username}</h2>
+        <p class="account-note" role="status">Вы вошли в личный кабинет. Роль: {account.role === 'admin' ? 'администратор' : account.role === 'moderator' ? 'модератор' : 'автор'}.</p>
+        <form data-auth-api="/api/auth/logout">
+          <button class="account-action account-action--secondary" type="submit">Выйти</button>
+        </form>
+        <p class="account-field__hint" data-auth-status role="alert" aria-live="polite"></p>
+      </section>
+    ) : (
+      <section class="account-panel" aria-labelledby="cabinet-state">
+        <div class="account-panel__top"><span>Учётная запись</span><span>Режим ознакомления</span></div>
+        <h2 class="account-panel__title" id="cabinet-state">Вы не вошли в аккаунт</h2>
+        <p class="account-note account-note--important" role="status">{serviceUnavailable ? 'Система аккаунтов временно недоступна.' : !enabled ? 'Система аккаунтов пока не подключена. Эта страница показывает будущий личный кабинет без вымышленных данных о пользователе.' : 'Для просмотра личных материалов необходимо войти.'}</p>
+        <div class="account-form__actions">
+          <a class="account-action" href="/login">Войти</a>
+          <a class="account-action account-action--secondary" href="/register">Регистрация</a>
+        </div>
+      </section>
+    )}
     <div class="account-card-grid">
       <section class="account-tile" aria-labelledby="cabinet-submissions">
         <h2 id="cabinet-submissions">Мои публикации</h2>
@@ -37,4 +64,5 @@ import '../../styles/account.css';
       </section>
     </div>
   </div>
+  <AuthFormEnhancer />
 </BaseLayout>
