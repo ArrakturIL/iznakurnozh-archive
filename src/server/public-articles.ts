@@ -75,22 +75,6 @@ export async function searchPublishedArticles(
   return res.rows.map(project);
 }
 
-export function publicArchiveEnabled(): boolean {') + '%';
-    where += " AND (lower(title) LIKE ? ESCAPE '\\\\' OR lower(body) LIKE ? ESCAPE '\\\\' OR lower(attributed_author_name) LIKE ? ESCAPE '\\\\')";
-    args.push(term,term,term);
-  }
-  if (year) {
-    where += ' AND substr(coalesce(source_published_at,published_at),1,4)=?';
-    args.push(year);
-  }
-  const order = options.order === 'old' ? 'ASC' : 'DESC';
-  const res = await db.execute({
-    sql: `SELECT ${columns} FROM articles WHERE ${where} ORDER BY published_at ${order}, id ${order} LIMIT 100`,
-    args,
-  });
-  return res.rows.map(project);
-}
-
 export function publicArchiveEnabled(): boolean {
   return process.env.PUBLIC_ARCHIVE_ENABLED === 'true';
 }
