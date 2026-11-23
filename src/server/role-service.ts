@@ -23,7 +23,7 @@ export async function listManageableUsers(
   if (actor.role !== 'admin' && actor.role !== 'superuser') throw new RoleChangeDenied();
   const result = await db.execute({
     sql: `SELECT id, login, role, status FROM users
-      WHERE role IN ('user','moderator',${actor.role === 'superuser' ? "'admin'" : "'user'"})
+      WHERE role IN (${actor.role === 'superuser' ? "'user','moderator','admin'" : "'user','moderator'"})
       ORDER BY login COLLATE NOCASE LIMIT 100`,
   });
   return result.rows.map(row => ({
