@@ -20,6 +20,12 @@ Legacy documentation plan PR #8 is being consolidated into PR #10 to reduce open
 
 Preserve the approved design source `design/mockup-v1/`. UI modifications require an owner request or a reported defect. Respect Russian UI copy and the established theme and terminal behavior. Work in feature branches; use draft PRs and CI evidence.
 
+## Domain and transactional email handoff (2026-11-23)
+
+The owner manually created a DNS zone on **deSEC** for `iznakurnozh.eu.org` using `ns1.desec.io` and `ns2.desec.org`, then submitted the EU.org application. EU.org's nameserver validation reported valid SOA and NS responses and stored request ID **`20261123204433-arf-7192`**. **The domain is NOT yet approved or delegated**, so do not add it as an active site/email domain or infer availability. The original Vercel project and URL remain unchanged. Next action is to await the owner's EU.org approval notification and independently verify delegation before any DNS, Vercel or Resend configuration. See `docs/domain-eu-org.md`.
+
+The owner insists on **no paid domain** and prefers **Resend Free** for transactional registration verification, reset and editorial notifications after domain approval. Resend `setup.md` was reviewed but no mail service, domain verification, secret or send operation has been configured. Treat all such changes as separately approval-gated. The owner also confirmed **essential authentication/security cookies only**, no tracking or marketing cookies. Document cookie purpose and retention before production release.
+
 ## Owner approval boundary — per action, not permanent
 
 Never do any of the following without a **new explicit owner's “ок” for the specific action**:
