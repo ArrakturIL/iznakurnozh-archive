@@ -49,11 +49,11 @@ const assignable: Role[] = ['user','moderator','admin'];
                 <label class="account-field__label" for={'role-' + user.id}>Новая роль</label>
                 <select class="account-field__input" id={'role-' + user.id} name="role" required>
                   <option value="" selected>Выберите роль</option>
-                  {assignable.filter(role => role !== user.role && canAssignRole(account.role, role))
+                  {assignable.filter(role => role !== user.role && canAssignRole(account?.role ?? 'user', role))
                     .map(role => <option value={role}>{ROLE_LABELS[role]}</option>)}
                 </select>
               </div>
-              <button class="account-action" type="submit" disabled={user.status !== 'active' || user.id === account.id || !assignable.some(role => role !== user.role && canAssignRole(account.role,role))}>Изменить роль</button>
+              <button class="account-action" type="submit" disabled={user.status !== 'active' || user.id === account?.id || !assignable.some(role => role !== user.role && canAssignRole(account?.role ?? 'user',role))}>Изменить роль</button>
               <p class="account-field__hint" data-role-status role="status" aria-live="polite"></p>
             </form>
           </section>
