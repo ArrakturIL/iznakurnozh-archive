@@ -8,7 +8,7 @@
 
 ## Current phase
 
-The owner has approved the visual design and its release. Astro static site is live at https://iznakurnozh-archive.vercel.app, with **three invented demo records only**. Real Facebook ingestion, content authorization, backend, Pagefind, takedown handling and production data writes are **not implemented or approved as the current work**. Do not represent the demo as a populated archive.
+The owner has approved the visual design, account-frontend release and their merges. Astro static site is live at https://iznakurnozh-archive.vercel.app, with **three invented demo records only**. Account pages for login, registration, cabinet and manual entry are now shipped as **frontend-only**; no login, password handling, persistence or posting exists. Real Facebook ingestion, content authorization, backend, Pagefind and takedown handling are **not implemented**. The owner is choosing a database and has not approved GitHub-as-database. Do not represent the demo as a populated archive or an operational login.
 
 Preserve the approved visual source `design/mockup-v1/`. UI modifications require an owner request or a reported defect. Respect Russian UI copy and the established theme and terminal behavior. Work in feature branches; create draft PRs with evidence.
 
