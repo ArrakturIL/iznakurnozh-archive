@@ -1,16 +1,17 @@
 # Изнакурнож архив — статус
 
-## PR B — главный экран, архив, дела (2026-11-23)
+## PR C: завершение страниц дизайна (2026-11-23)
 
-- [PR A #1](https://github.com/ArrakturIL/iznakurnozh-archive/pull/1): Astro shell, эталонные дизайн-артефакты, темы, шрифты.
-- [PR B #2](https://github.com/ArrakturIL/iznakurnozh-archive/pull/2): draft из ветки `feat/site-pr-b-pages` поверх `feat/site-pr-a-foundation`. `main` не изменялся.
-- Источник внешнего вида: `design/mockup-v1/`. Оригинальные 15 файлов не менялись.
-- Созданы главная `/`, каталог `/archive`, статические маршруты `/archive/0001`–`/archive/0003` в Astro.
-- Компонент `PostCard`, локальные демонстрационные данные `demo-posts.ts`, работающие поиск/фильтры/случайное дело/соседние дела.
-- Демонстрационные записи **не** являются публикациями Facebook, внешние URL не выдуманы.
-- Стили страниц основаны на оригинальных artboard CSS; поправлен контраст подписей годов ночной темы, CSS-токены `Алдан` наследуют исправление из PR A.
-- CI: https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/45092637787 — **успешно**, в том числе 7/7 Playwright, axe, static build, TypeScript, lint и contrast.
-- Vercel: существующая команда Nemo на Hobby, проект `prj_PzHQsegyf1HMnC5fq2ctGFiRFVX7`. Отправлен Preview deployment `dpl_EnXs6nKmq6W2HpkiZeopC4tkE7kw`, URL https://iznakurnozh-archive-a3jtde0y0-nemo-3e05.vercel.app, **READY / Preview**, подтверждено Vercel; код из коммита `ad484e34d3a53eef7291f19136b608e5d9bbfc0e`.
-- **Важно:** Vercel Git-интеграция не видит приватный репозиторий (`repo_not_found`), поэтому Preview собран через Vercel API из 25 актуальных файлов ветки, автоматические Preview по пушу не работают. Нужно разрешить Vercel GitHub App доступ к этому репозиторию отдельно.
-- Страницы /about, /authors и их маршруты относятся к PR C.
-- Остаются визуальное сравнение полных страниц и проверка пользователя; не merge и не production до отдельного конкретного разрешения.
+- PR A: https://github.com/ArrakturIL/iznakurnozh-archive/pull/1, базовая оболочка Astro.
+- PR B: https://github.com/ArrakturIL/iznakurnozh-archive/pull/2, главная, каталог, публикации.
+- PR C: https://github.com/ArrakturIL/iznakurnozh-archive/pull/3, авторы, личное дело, о проекте, 404.
+- PR вложены последовательно (C → B → A), **все Draft**. `main` не изменён.
+- `design/mockup-v1/` и оригинальные 15 файлов экспорта остались нетронутыми.
+- Из замечания владельца к Preview: печать «ХРАНИТЬ ВЕЧНО» накладывалась на лапу SVG. В PR B `src/styles/home.css` добавлены `background:var(--bg);z-index:1` к `.hero__stamp`, оригинальная геометрия рисунка и цвет печати сохранены.
+- PR C: `/authors`, `/authors/[slug]`, `/about`, `/404`, рабочий переход поиска к `/archive?q=`, фильтрация списка авторов.
+- Форма изъятия **отключена**, пока нет утверждённых контактных данных и процесса обработки. Никакой ложной отправки или хранения.
+- CI: https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/45093430285, **10/10 Playwright**, Astro, TypeScript, ESLint, Stylelint, WCAG контраст — всё прошло.
+- Vercel Hobby: `prj_PzHQsegyf1HMnC5fq2ctGFiRFVX7`. Запущено отдельное Preview `dpl_H2Yqk7pz9s8m78QDRGtghw7o2hcy` на коде `8a446e725e4858ac199977b71a0f33da563d8655` (статус READY необходимо подтвердить перед публикацией ссылки).
+- Связь Vercel GitHub App с приватным репозиторием отсутствует (`repo_not_found`); файлы Preview переданы напрямую через API. Автодеплой Git-веток не настроен.
+- Реальные записи Facebook не использованы, только тестовые.
+- Осталось: визуально сверить новые страницы и адаптивность с эталонными макетами, получить владельческое подтверждение слияния и отдельное разрешение для production.
