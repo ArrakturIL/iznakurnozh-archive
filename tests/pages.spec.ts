@@ -33,3 +33,17 @@ test('catalogue empty state and links without JavaScript', async ({ browser, pag
   await expect(plain.getByRole('heading', { name: 'Как мы чинили радиоприёмник' })).toBeVisible();
   await context.close();
 });
+
+test('Aldan caret follows text and native clear button works', async ({ page }) => {
+  await page.goto('/');
+  const input = page.getByRole('searchbox', { name: /АЛДАН/ });
+  await input.fill('радиоприёмник');
+  await input.focus();
+  await expect(input).toHaveValue('радиоприёмник');
+  await expect(input).toHaveCSS('caret-color', 'rgb(226, 176, 74)');
+  await expect(page.locator('.terminal__cursor')).toHaveCount(0);
+  const rect = await input.boundingBox();
+  expect(rect).not.toBeNull();
+  await page.mouse.click(rect!.x + rect!.width - 12, rect!.y + rect!.height / 2);
+  await expect(input).toHaveValue('');
+});
