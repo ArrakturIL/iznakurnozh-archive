@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createClient } from '@libsql/client';
-import { changeUserRole, listManageableUsers, RoleChangeConflict, RoleChangeDenied } from '../../src/server/role-service.ts';
+import { changeUserRole, changeUserStatus, listManageableUsers, RoleChangeConflict, RoleChangeDenied } from '../../src/server/role-service.ts';
 import { listReviewQueue, reviewArticle, ReviewDenied, ReviewConflict, ReviewValidationError } from '../../src/server/moderation-service.ts';
 
 async function fixture(t) {
@@ -98,4 +98,28 @@ test('moderator can hide an already published post, but no public publishing act
   await assert.rejects(()=>reviewArticle(db,'m','post',4,'hidden','Repeat'),ReviewConflict);
   assert.equal((await status(db)).status,'hidden');
   assert.equal(await audits(db),1);
+});
+
+test('admin may suspend lower role, revoke sessions and restore, but never touch owner',async t=>{
+  const db=await fixture(t);
+  await db.execute({sql:"INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES('session','u','hashed','2099-01-01T00:00:00Z')"});
+  assert.equal(await changeUserStatus(db,'a','u','active','suspended'),'suspended');
+  const session=(await db.execute("SELECT revoked_at FROM sessions WHERE id='session'")).rows[0];
+  assert.ok(session.revoked_at);
+  await assert.rejects(()=>changeUserStatus(db,'a','u','active','suspended'),RoleChangeConflict);
+  await assert.rejects(()=>changeUserStatus(db,'a','s','active','suspended'),RoleChangeDenied);
+  await assert.rejects(()=>changeUserStatus(db,'a','a','active','suspended'),RoleChangeDenied);
+  await assert.rejects(()=>changeUserStatus(db,'a','second','active','active'),RoleChangeDenied);
+  assert.equal(await changeUserStatus(db,'a','u','suspended','active'),'active');
+  assert.equal((await db.execute("SELECT status FROM users WHERE id='u'")).rows[0].status,'active');
+  assert.ok((await db.execute("SELECT revoked_at FROM sessions WHERE id='session'")).rows[0].revoked_at);
+  assert.equal((await db.execute("SELECT COUNT(*) AS n FROM audit_events WHERE event_type='user.status_changed'")).rows[0].n,2);
+});
+test('suspension revalidates actor role and cannot affect a higher-ranked account',async t=>{
+  const db=await fixture(t);
+  await assert.rejects(()=>changeUserStatus(db,'m','u','active','suspended'),RoleChangeDenied);
+  await assert.rejects(()=>changeUserStatus(db,'a','s','active','suspended'),RoleChangeDenied);
+  await assert.rejects(()=>changeUserStatus(db,'a','s','active','active'),RoleChangeDenied);
+  await db.execute("UPDATE users SET role='user' WHERE id='a'");
+  await assert.rejects(()=>changeUserStatus(db,'a','u','active','suspended'),RoleChangeDenied);
 });
