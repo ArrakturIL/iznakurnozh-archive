@@ -4,7 +4,7 @@ import {listPublishedArticles,publicArchiveEnabled} from '../server/public-artic
 export const prerender=false;
 export const GET:APIRoute=async({request})=>{
   const origin=new URL(request.url).origin;
-  const urls=['/','/archive','/about','/removal'];
+  const urls=['/','/archive','/about'];
   if(publicArchiveEnabled()){
     try {
       const articles=await listPublishedArticles(database(),100);
