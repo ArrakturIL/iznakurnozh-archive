@@ -65,3 +65,50 @@ export async function changeUserRole(
     throw error;
   }
 }
+
+export type ManagedStatus = 'active' | 'suspended';
+
+/** Suspend/reactivate only lower-ranked accounts, revoking sessions atomically. */
+export async function changeUserStatus(
+  db: Pick<Client,'transaction'>, actorId:string, targetId:string,
+  expectedStatus:ManagedStatus, nextStatus:ManagedStatus,
+):Promise<ManagedStatus>{
+  if(!['active','suspended'].includes(expectedStatus) ||
+     !['active','suspended'].includes(nextStatus) ||
+     nextStatus===expectedStatus || actorId===targetId) throw new RoleChangeDenied();
+  const tx=await db.transaction('write');
+  try {
+    const actor=await tx.execute({
+      sql:"SELECT role FROM users WHERE id=? AND status='active' LIMIT 1",
+      args:[actorId],
+    });
+    const role=actor.rows[0]?.role;
+    if(!isRole(role) || !['admin','superuser'].includes(role))throw new RoleChangeDenied();
+    const target=await tx.execute({
+      sql:"SELECT role,status FROM users WHERE id=? LIMIT 1",
+      args:[targetId],
+    });
+    const current=target.rows[0];
+    if(!current || !isRole(current.role) ||
+       !allowedCurrentTarget(role,current.role))throw new RoleChangeDenied();
+    if(current.status!==expectedStatus)throw new RoleChangeConflict();
+    const update=await tx.execute({
+      sql:`UPDATE users SET status=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+        WHERE id=? AND role=? AND status=? AND role != 'superuser'`,
+      args:[nextStatus,targetId,current.role,expectedStatus],
+    });
+    if(update.rowsAffected!==1)throw new RoleChangeConflict();
+    if(nextStatus==='suspended'){
+      await tx.execute({
+        sql:"UPDATE sessions SET revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND revoked_at IS NULL",
+        args:[targetId],
+      });
+    }
+    await tx.execute({
+      sql:'INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,?,?,?,?)',
+      args:[randomUUID(),actorId,'user.status_changed','user',targetId,expectedStatus+' -> '+nextStatus],
+    });
+    await tx.commit();
+    return nextStatus;
+  }catch(error){await tx.rollback().catch(()=>{});throw error;}
+}
