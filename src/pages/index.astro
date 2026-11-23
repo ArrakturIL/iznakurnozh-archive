@@ -6,6 +6,17 @@ import PostCard from '../components/PostCard/PostCard.astro';
 import { demoNewestFirst, demoPosts } from '../lib/demo-posts';
 import '../styles/home.css';
 
+import { database } from '../server/db';
+import { listPublishedArticles,publicArchiveEnabled } from '../server/public-articles';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','no-store');
+const live=publicArchiveEnabled();
+let articles=[] as Awaited<ReturnType<typeof listPublishedArticles>>;
+let unavailable=false;
+if(live) {
+  try{articles=await listPublishedArticles(database(),100);}
+  catch{unavailable=true;Astro.response.status=503;}
+}
 const sample = demoPosts;
 const years = [...new Set(sample.map((post) => post.year))].sort();
 ---
@@ -29,6 +40,34 @@ const years = [...new Set(sample.map((post) => post.year))].sort();
       <span class="stamp hero__stamp">Хранить вечно</span>
     </div>
   </section>
+  {live ? (
+    unavailable ? <p role="status">Архив временно недоступен.</p> : (
+      <>
+        <section class="funds" aria-label="Опубликованные материалы">
+          <span class="funds__label">В фондах</span>
+          <span class="funds__item"><span class="funds__num">{articles.length}</span>{articles.length===100?'первых документов':'документов'}</span>
+          <span class="funds__item"><span class="funds__num">{new Set(articles.map(post=>post.author)).size}</span>авторов среди выбранных</span>
+        </section>
+        <section class="section" aria-labelledby="recent-h">
+          <div class="section__head">
+            <div><div class="kicker">Журнал поступлений</div><h2 class="section__title" id="recent-h">Недавно поступило</h2></div>
+            <a class="about__link" href="/archive">Весь архив →</a>
+          </div>
+          <div class="grid">
+            {articles.slice(0,12).map(article=>(
+              <a class="post-card" href={`/archive/p/${encodeURIComponent(article.id)}`}>
+                <div class="post-card__head"><span>{article.author}</span><span>{article.publishedAt.slice(0,10)}</span></div>
+                <h3 class="post-card__title">{article.title}</h3>
+                <p class="post-card__excerpt">{article.body.slice(0,240)}</p>
+              </a>
+            ))}
+          </div>
+          {!articles.length && <p>Опубликованных материалов пока нет.</p>}
+        </section>
+        <section class="about" id="about"><div><h2 class="section__title">О проекте</h2><p>Архив общедоступных авторских публикаций группы «Изнакурнож».</p></div><div><p>Автор может подать заявление об изъятии своего текста.</p><a class="about__link" href="/removal">Как убрать свой текст →</a></div></section>
+      </>
+    )
+  ) : (<>
   <section class="funds" aria-label="Состав демонстрационных фондов">
     <span class="funds__label">В фондах</span>
     <span class="funds__item"><span class="funds__num">{sample.length}</span>документа</span>
@@ -69,6 +108,7 @@ const years = [...new Set(sample.map((post) => post.year))].sort();
     <div><div class="kicker">Справка</div><h2 class="section__title" style="margin-bottom:14px">О проекте</h2><p>Независимый архив общедоступных публикаций группы «Изнакурнож». Здесь хранятся авторские статьи и посты, чтобы их можно было найти и через десять лет.</p></div>
     <div><p>Архив готовится: материалы появятся после согласования с администрацией группы. Любой автор сможет попросить убрать свой текст из архива — без объяснения причин.</p><a class="about__link" href="/about">Как убрать свой текст →</a></div>
   </section>
+  </>)}
   <script>
     function initShuffle() {
       const button = document.querySelector<HTMLButtonElement>('[data-shuffle]');
