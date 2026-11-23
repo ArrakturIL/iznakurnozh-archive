@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/account.css';
+import AuthCaretEnhancer from '../components/AuthCaretEnhancer.astro';
 ---
 <BaseLayout title="Регистрация — Изнакурнож" description="Регистрация автора в архиве «Изнакурнож».">
   <div class="account-shell">
@@ -18,31 +19,27 @@ import '../styles/account.css';
         <p class="account-note account-note--important" role="status">Регистрация станет доступна после выбора базы данных и системы авторизации. Сейчас данные не отправляются и не сохраняются.</p>
         <form class="account-fields" onsubmit="return false" autocomplete="on">
           <div class="account-field">
-            <label class="account-field__label" for="register-name">Имя для отображения</label>
-            <input class="account-field__input" id="register-name" name="display_name" type="text" autocomplete="name" maxlength="120" required />
-          </div>
-          <div class="account-field">
             <label class="account-field__label" for="register-username">Логин</label>
-            <input class="account-field__input" id="register-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required />
-            <p class="account-field__hint">Используется для входа. Не указывайте здесь электронную почту.</p>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
+            <p class="account-field__hint">Логин будет вашим отображаемым именем в архиве. Не указывайте здесь электронную почту.</p>
           </div>
           <div class="account-field">
             <label class="account-field__label" for="register-email">Электронная почта</label>
-            <input class="account-field__input" id="register-email" name="email" type="email" autocomplete="email" inputmode="email" required />
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-email" name="email" type="email" autocomplete="email" inputmode="email" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
             <p class="account-field__hint">Только для связи и восстановления доступа. Не показывается другим пользователям.</p>
           </div>
           <div class="account-field">
             <label class="account-field__label" for="register-password">Пароль</label>
-            <input class="account-field__input" id="register-password" name="password" type="password" autocomplete="new-password" minlength="12" required />
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password" name="password" type="password" autocomplete="new-password" minlength="12" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
             <p class="account-field__hint">Будущие правила паролей и подтверждение почты будут определены при подключении авторизации.</p>
           </div>
           <div class="account-field">
             <label class="account-field__label" for="register-password-confirm">Повторите пароль</label>
-            <input class="account-field__input" id="register-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="12" required />
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="12" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
           </div>
           <div class="account-form__actions">
-            <button class="account-action" type="submit" disabled>Создать аккаунт</button>
-            <a class="account-inline-link" href="/login">Уже есть аккаунт? Войти</a>
+            <button class="account-action" type="submit" disabled>Оформить пропуск</button>
+            <a class="account-inline-link" href="/login">Пропуск уже есть? Ко входу</a>
           </div>
         </form>
       </section>
@@ -53,4 +50,5 @@ import '../styles/account.css';
       </aside>
     </div>
   </div>
+  <AuthCaretEnhancer />
 </BaseLayout>
