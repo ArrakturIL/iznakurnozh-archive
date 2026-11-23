@@ -73,3 +73,16 @@ test('public removal page is discoverable without login but intake stays off', a
   await expect(page.getByRole('heading',{name:'Доступ ограничен'})).toBeVisible();
   await expect(page.locator('[data-removal-review]')).toHaveCount(0);
 });
+
+test('staff dashboard and audit endpoints fail closed when accounts are disabled',async({request,page})=>{
+  for(const endpoint of ['/api/admin/overview','/api/admin/audit']){
+    const response=await request.get(endpoint);
+    expect(response.status()).toBe(503);
+    expect(response.headers()['cache-control']).toBe('no-store');
+  }
+  for(const url of ['/cabinet/admin','/cabinet/audit']){
+    await page.goto(url);
+    await expect(page.getByRole('heading',{name:'Доступ ограничен'})).toBeVisible();
+    await expect(page.locator('.account-card-grid')).toHaveCount(0);
+  }
+});
