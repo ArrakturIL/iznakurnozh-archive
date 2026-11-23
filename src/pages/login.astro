@@ -11,14 +11,15 @@ import '../styles/account.css';
       <p class="account-intro">Личный кабинет для авторов и тех, кто готовит публикации к хранению.</p>
     </header>
     <div class="account-layout">
-      <section class="account-panel account-panel--narrow" aria-labelledby="sign-in-heading">
+      <section class="account-panel account-panel--narrow account-panel--terminal" aria-labelledby="sign-in-heading" data-auth-terminal>
+        <div class="terminal__bar"><span class="terminal__lamp terminal__lamp--g" aria-hidden="true"></span><span class="terminal__lamp" aria-hidden="true"></span><span class="terminal__lamp terminal__lamp--r" aria-hidden="true"></span><span>ЭВМ «АЛДАН» · ПРОВЕРКА ПРОПУСКА</span></div>
         <div class="account-panel__top"><span>Удостоверение личности</span><span>Авторизация</span></div>
         <h2 id="sign-in-heading" class="account-panel__title">Предъявите пропуск</h2>
-        <p class="account-note account-note--important" role="status">Авторизация ещё не подключена. Заполненные поля никуда не передаются; пароли не сохраняются.</p>
+        <p class="account-note account-note--important" role="status">Авторизация ещё не подключена. Поля не отправляются на сервер; пароли не сохраняются. Для входа потребуется логин, а почта используется только для связи.</p>
         <form class="account-fields" onsubmit="return false" autocomplete="on">
           <div class="account-field">
-            <label class="account-field__label" for="login-email">Электронная почта</label>
-            <input class="account-field__input" id="login-email" name="email" type="email" autocomplete="email" inputmode="email" required />
+            <label class="account-field__label" for="login-username">Логин</label>
+            <input class="account-field__input" id="login-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required />
           </div>
           <div class="account-field">
             <label class="account-field__label" for="login-password">Пароль</label>
