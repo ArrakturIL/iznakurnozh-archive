@@ -1,0 +1,39 @@
+{
+  "name": "iznakurnozh-archive",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "lint": "eslint . && stylelint 'src/**/*.css'",
+    "format:check": "prettier --check .",
+    "test:e2e": "playwright test",
+    "check:contrast": "node scripts/check-contrast.mjs"
+  },
+  "dependencies": {
+    "astro": "^6.0.0",
+    "@fontsource/ruslan-display": "^5.2.0",
+    "@fontsource/oswald": "^5.2.0",
+    "@fontsource/pt-serif": "^5.2.0",
+    "@fontsource/pt-mono": "^5.2.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.5",
+    "typescript": "^5.9.0",
+    "eslint": "^9.39.0",
+    "eslint-plugin-astro": "^1.5.0",
+    "stylelint": "^16.25.0",
+    "prettier": "^3.6.0",
+    "prettier-plugin-astro": "^0.14.0",
+    "@playwright/test": "^1.56.0",
+    "@axe-core/playwright": "^4.11.0",
+    "@types/node": "^22.15.0",
+    "@typescript-eslint/parser": "^8.46.0"
+  }
+}

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Изнакурнож — токены и правила</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600&amp;family=PT+Mono&amp;family=PT+Serif:ital,wght@0,400;0,700;1,400&amp;family=Ruslan+Display&amp;display=swap">
+<style>
+body{margin:0}
+.sheet{width:1280px;height:2200px;box-sizing:border-box;padding:64px 72px;background:#F3ECDD;color:#1F1D1A;font-family:'PT Serif',Georgia,serif}
+.h1{font-family:'Ruslan Display',serif;font-size:44px;margin:0 0 6px}
+.mono{font-family:'PT Mono',monospace}
+.h2{font-family:'Oswald',sans-serif;text-transform:uppercase;letter-spacing:.1em;font-weight:500;font-size:24px;margin:44px 0 16px;border-bottom:2px solid #B23A2E;padding-bottom:8px}
+.sw{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:12px}
+.sw__chip{height:64px;border-radius:6px;border:1px solid #D9CDB5}
+.sw__name{font-family:'PT Mono',monospace;font-size:12px;margin-top:6px;line-height:1.4}
+.tbl{width:100%;border-collapse:collapse;font-family:'PT Mono',monospace;font-size:13px}
+.tbl th,.tbl td{border:1px solid #D9CDB5;padding:7px 10px;text-align:left;vertical-align:top}
+.tbl th{background:#FBF7EE;font-weight:400;color:#6A6358;text-transform:uppercase;font-size:11px;letter-spacing:.08em}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}
+.rule{font-size:16px;line-height:1.55;margin:0 0 8px}
+</style>
+</helmet>
+<div class="sheet">
+<div class="h1">ИЗНАКУРНОЖ · токены и правила</div>
+<div class="mono" style="font-size: 14px; color: #6A6358">Для GPT: это источник значений. Компоновка — артборды «Главная», «Архив», «Пост». Код артбордов — эталон, не production: пересобрать компонентами BEM на Astro.</div>
+
+<div class="h2">Цвета — дневная смена (light)</div>
+<div class="sw">
+<div><div class="sw__chip" style="background: #F3ECDD"></div><div class="sw__name">--bg<br>#F3ECDD бумага</div></div>
+<div><div class="sw__chip" style="background: #FBF7EE"></div><div class="sw__name">--surface<br>#FBF7EE карточка</div></div>
+<div><div class="sw__chip" style="background: #1F1D1A"></div><div class="sw__name">--ink<br>#1F1D1A чернила</div></div>
+<div><div class="sw__chip" style="background: #6A6358"></div><div class="sw__name">--muted<br>#6A6358 машинопись</div></div>
+<div><div class="sw__chip" style="background: #D9CDB5"></div><div class="sw__name">--line<br>#D9CDB5 линовка</div></div>
+<div><div class="sw__chip" style="background: #C9A97A"></div><div class="sw__name">--kraft<br>#C9A97A папка</div></div>
+<div><div class="sw__chip" style="background: #5B3F8C"></div><div class="sw__name">--stamp<br>#5B3F8C штамп</div></div>
+<div><div class="sw__chip" style="background: #B23A2E"></div><div class="sw__name">--accent<br>#B23A2E кр. карандаш</div></div>
+<div><div class="sw__chip" style="background: #2F6B4F"></div><div class="sw__name">--signal<br>#2F6B4F лампа</div></div>
+</div>
+<div class="h2">Цвета — ночная смена (dark, .site--night)</div>
+<div class="sw">
+<div><div class="sw__chip" style="background: #121614"></div><div class="sw__name">--bg #121614</div></div>
+<div><div class="sw__chip" style="background: #1B201D"></div><div class="sw__name">--surface #1B201D</div></div>
+<div><div class="sw__chip" style="background: #E8E2D2"></div><div class="sw__name">--ink #E8E2D2</div></div>
+<div><div class="sw__chip" style="background: #A39C8D"></div><div class="sw__name">--muted #A39C8D</div></div>
+<div><div class="sw__chip" style="background: #2E3530"></div><div class="sw__name">--line #2E3530</div></div>
+<div><div class="sw__chip" style="background: #6B5A40"></div><div class="sw__name">--kraft #6B5A40</div></div>
+<div><div class="sw__chip" style="background: #A58BD6"></div><div class="sw__name">--stamp #A58BD6</div></div>
+<div><div class="sw__chip" style="background: #E0705F"></div><div class="sw__name">--accent #E0705F</div></div>
+<div><div class="sw__chip" style="background: #E2B04A"></div><div class="sw__name">--signal #E2B04A</div></div>
+</div>
+<p class="mono" style="font-size: 13px; color: #6A6358; margin-top: 12px">Терминал «Алдан» всегда тёмный: фон #121614 (ночью #0B0E0C), текст #E2B04A, приглушённый #8C7A4E. На экране максимум 2 акцента кроме чернил. Проверить AA скриптом в CI.</p>
+
+<div class="two">
+<div>
+<div class="h2">Шрифты</div>
+<div style="font-family: 'Ruslan Display', serif; font-size: 34px">Изнакурнож</div>
+<div class="mono" style="font-size: 12px; color: #6A6358; margin-bottom: 14px">Ruslan Display — только логотип и буквица</div>
+<div style="font-family: 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: .1em; font-size: 26px; font-weight: 500">Случайное дело</div>
+<div class="mono" style="font-size: 12px; color: #6A6358; margin-bottom: 14px">Oswald 500, uppercase, +0.1em — заголовки разделов, вывески, кнопки</div>
+<div style="font-size: 19px; line-height: 1.65">Ловит он теперь только одну волну — значит, ему так нравится.</div>
+<div class="mono" style="font-size: 12px; color: #6A6358; margin-bottom: 14px">PT Serif — текст 19/1.65 (пост), 16–18 (карточки), заголовки постов 700</div>
+<div class="mono" style="font-size: 15px">Инв. № 0002 · 02.11.2020 · 7 мин</div>
+<div class="mono" style="font-size: 12px; color: #6A6358">PT Mono — инв. номера, даты, мета, формы, поиск</div>
+</div>
+<div>
+<div class="h2">Размеры</div>
+<table class="tbl">
+<tr><th>что</th><th>значение</th></tr>
+<tr><td>Шкала текста</td><td>12 / 13 / 15 / 16 / 19 / 22 / 28 / 30 / 40 / 44</td></tr>
+<tr><td>Отступы (база 4)</td><td>4 8 12 16 20 24 28 32 40 48 56 64 72</td></tr>
+<tr><td>Контейнер</td><td>max 1120, поля 32 (≤640px: 16)</td></tr>
+<tr><td>Радиусы</td><td>карточки 6 · вкладки 10 10 0 0 · штамп 4</td></tr>
+<tr><td>Текст поста</td><td>max 68ch</td></tr>
+<tr><td>Касание</td><td>все кнопки и ссылки-кнопки ≥44px</td></tr>
+<tr><td>Карточка</td><td>линовка 32px, красная черта 2px под шапкой, дырка Ø14 внизу</td></tr>
+<tr><td>Фокус</td><td>outline 3px #2F5D8A, offset 3px</td></tr>
+</table>
+</div>
+</div>
+
+<div class="h2">Анимации (CSS + Astro View Transitions, без библиотек)</div>
+<table class="tbl">
+<tr><th>элемент</th><th>триггер</th><th>свойства</th><th>длит.</th><th>кривая</th><th>reduce</th></tr>
+<tr><td>карточка → пост</td><td>клик</td><td>view-transition-name: инв.№ + заголовок</td><td>300</td><td>ease-out</td><td>crossfade или нет</td></tr>
+<tr><td>карточки при показе</td><td>первый показ</td><td>opacity, translateY 8px, шаг 30ms (≤200 всего)</td><td>200</td><td>ease-out</td><td>нет</td></tr>
+<tr><td>карточка hover</td><td>hover/focus</td><td>translateY −2px, rotate −0.6°, тень</td><td>150</td><td>ease-out</td><td>только тень</td></tr>
+<tr><td>штамп</td><td>загрузка страницы</td><td>scale 1.12→1, opacity</td><td>400</td><td>ease-out</td><td>статичен</td></tr>
+<tr><td>«Другое дело»</td><td>клик</td><td>уход: opacity, Y +12 / приход: card-in</td><td>150 / 200</td><td>in / out</td><td>мгновенно</td></tr>
+<tr><td>курсор «Алдана»</td><td>фокус + пусто</td><td>opacity, steps(1)</td><td>1000 цикл</td><td>—</td><td>горит без мигания</td></tr>
+<tr><td>избушка</td><td>hover логотипа</td><td>scaleX(−1) — «к лесу задом»</td><td>300</td><td>ease-out</td><td>нет</td></tr>
+<tr><td>счётчики «В фондах»</td><td>первый показ</td><td>число 0→N (текст)</td><td>600</td><td>linear</td><td>сразу N</td></tr>
+<tr><td>смена темы</td><td>лампа</td><td>View Transition crossfade (в макете — transition цвета)</td><td>300</td><td>ease-out</td><td>мгновенно</td></tr>
+<tr><td>вкладки годов</td><td>hover/активна</td><td>translateY −4px</td><td>150</td><td>ease-out</td><td>нет</td></tr>
+<tr><td>лампы загрузки</td><td>только пока грузится</td><td>opacity, steps(1)</td><td>1200 цикл</td><td>—</td><td>статичны</td></tr>
+</table>
+<p class="mono" style="font-size: 13px; color: #6A6358">Кривые: ease-out cubic-bezier(.16,1,.3,1) · ease-in cubic-bezier(.7,0,.84,0). Запрещено: параллакс, пружины, бесконечные петли в простое, анимация width/height/top/left/margin, &gt;600ms.</p>
+
+<div class="h2">Компоненты (BEM-блоки)</div>
+<div class="two">
+<div>
+<p class="rule"><b>site-header</b> · brand (__hut, __name, __sub) · nav (__item) · lamp (__bulb)</p>
+<p class="rule"><b>terminal</b> (__bar, __lamp, __prompt, __input, __cursor, __btn) — поиск</p>
+<p class="rule"><b>post-card</b> (__head, __title, __excerpt, __meta) · --feature · --entering · --leaving</p>
+<p class="rule"><b>stamp</b> · --small · анимация stamp-hit</p>
+</div>
+<div>
+<p class="rule"><b>funds</b> (__label, __item, __num) — счётчики</p>
+<p class="rule"><b>year-tabs</b> (__tab, __count) · --active — корешки папок</p>
+<p class="rule"><b>case</b> (__tab, __folder, __sheet, __stamp, __sign) · <b>form</b> (__cell, __label, __value) · <b>prose</b> · <b>figure</b></p>
+<p class="rule"><b>filter-bar</b> · field · check · pager · empty · prevnext · about · site-footer</p>
+</div>
+</div>
+<p class="mono" style="font-size: 13px; color: #6A6358; margin-top: 16px">Запреты: копии иллюстраций и обложек книги, длинные цитаты, советская госсимволика, эмодзи, градиенты ради градиентов. Демо-тексты выдуманы; метка «Пример» только на демо.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2200}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

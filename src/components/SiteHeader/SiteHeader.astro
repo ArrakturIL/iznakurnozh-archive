@@ -1,0 +1,21 @@
+---
+import HutMark from '../HutMark/HutMark.astro';
+import ThemeToggle from '../ThemeToggle/ThemeToggle.astro';
+import { strings } from '../../lib/strings.ru';
+import './SiteHeader.css';
+import '../HutMark/HutMark.css';
+---
+<header class="site-header">
+  <div class="container site-header__row">
+    <a class="brand" href="/">
+      <HutMark />
+      <span><span class="brand__name">{strings.wordmark}</span><span class="brand__sub">{strings.brandSubtitle}</span></span>
+    </a>
+    <nav class="nav" aria-label="Разделы">
+      <a class="nav__item" href="/archive">{strings.archive}</a>
+      <a class="nav__item" href="/authors">{strings.authors}</a>
+      <a class="nav__item" href="/about">{strings.about}</a>
+      <ThemeToggle />
+    </nav>
+  </div>
+</header>

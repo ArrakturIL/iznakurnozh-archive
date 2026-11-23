@@ -1,0 +1,123 @@
+{
+  "artboards": [
+    {
+      "file": "Main.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 2600,
+      "title": "Главная",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Archive.dc.html",
+      "x": 1360,
+      "y": 0,
+      "w": 1280,
+      "h": 1900,
+      "title": "Архив",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Post.dc.html",
+      "x": 2720,
+      "y": 0,
+      "w": 1280,
+      "h": 2300,
+      "title": "Пост — раскрытое дело",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Tokens.dc.html",
+      "x": 4080,
+      "y": 0,
+      "w": 1280,
+      "h": 2200,
+      "title": "Токены, шрифты, анимации — для GPT"
+    },
+    {
+      "file": "Authors.dc.html",
+      "x": 0,
+      "y": 3000,
+      "w": 1280,
+      "h": 1500,
+      "title": "Авторы",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "Author.dc.html",
+      "x": 1360,
+      "y": 3000,
+      "w": 1280,
+      "h": 1500,
+      "title": "Личное дело автора",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "About.dc.html",
+      "x": 2720,
+      "y": 3000,
+      "w": 1280,
+      "h": 1700,
+      "title": "О проекте",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "NotFound.dc.html",
+      "x": 4080,
+      "y": 3000,
+      "w": 1280,
+      "h": 1000,
+      "title": "404",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "MobileHome.dc.html",
+      "x": 5440,
+      "y": 0,
+      "w": 390,
+      "h": 3900,
+      "title": "Главная — телефон 390",
+      "is_interactive": true
+    },
+    {
+      "file": "MobilePost.dc.html",
+      "x": 5910,
+      "y": 0,
+      "w": 390,
+      "h": 3300,
+      "title": "Пост — телефон 390",
+      "is_interactive": true
+    }
+  ],
+  "annotations": [
+    {
+      "id": "title",
+      "x": 0,
+      "y": -300,
+      "w": 240,
+      "maxW": 6300,
+      "text": "Изнакурнож — архив НИИЧАВО · дизайн v1",
+      "kind": "title1"
+    },
+    {
+      "id": "row2",
+      "x": 0,
+      "y": 2720,
+      "w": 240,
+      "maxW": 5360,
+      "text": "Остальные страницы",
+      "kind": "title1"
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

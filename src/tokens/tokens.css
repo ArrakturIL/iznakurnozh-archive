@@ -1,0 +1,52 @@
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --bg: #F3ECDD;
+  --surface: #FBF7EE;
+  --ink: #1F1D1A;
+  --muted: #6A6358;
+  --line: #D9CDB5;
+  --kraft: #C9A97A;
+  --stamp: #5B3F8C;
+  --accent: #B23A2E;
+  --signal: #2F6B4F;
+  --term-bg: #121614;
+  --term-ink: #E2B04A;
+  --term-dim: #907E51;
+  --color-focus: #2F5D8A;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #121614;
+  --surface: #1B201D;
+  --ink: #E8E2D2;
+  --muted: #A39C8D;
+  --line: #2E3530;
+  --kraft: #6B5A40;
+  --stamp: #A58BD6;
+  --accent: #E0705F;
+  --signal: #E2B04A;
+  --term-bg: #0B0E0C;
+  --term-ink: #E2B04A;
+  --term-dim: #907E51;
+  --color-focus: #8DB8E3;
+}
+:root {
+  --f-body: 'PT Serif', Georgia, serif;
+  --f-mono: 'PT Mono', ui-monospace, monospace;
+  --f-sign: 'Oswald', 'Arial Narrow', sans-serif;
+  --f-mark: 'Ruslan Display', 'Oswald', serif;
+  --m100: 100ms;
+  --m150: 150ms;
+  --m200: 200ms;
+  --m300: 300ms;
+  --m-stamp: 400ms;
+  --m-count: 600ms;
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --ease-in: cubic-bezier(.7, 0, .84, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --m100: 0ms; --m150: 0ms; --m200: 0ms; --m300: 0ms; --m-stamp: 0ms; --m-count: 0ms;
+  }
+}
