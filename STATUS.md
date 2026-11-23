@@ -23,3 +23,11 @@
 - CI: https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/45094407032 — **успешно: 11/11 browser tests**, Astro build, typecheck, lint, WCAG contrast.
 - Новый Preview **READY**: https://iznakurnozh-archive-kqz3lr5ss-nemo-3e05.vercel.app; deployment `dpl_65h4thi4pSQCwo69mmV5FkTWnc6F`; commit `1206937de43c336515b1bb5d50c2b1c71ab10e25`; target=preview.
 - Vercel GitHub App ещё не имеет доступа к приватному репозиторию; владелец должен разрешить именно `ArrakturIL/iznakurnozh-archive` в https://github.com/settings/installations → Vercel → Configure → Repository access, затем подключить существующий Vercel-проект в Settings → Git. До этого автоматические Preview не работают. GitHub main и production не затрагивались.
+
+## Текущие исправления и интеграция (2026-11-23)
+
+- Исправлено замечание к поиску «Алдан»: **стилизованный янтарный курсор возвращён**, следует за фактической позицией ввода, выделением и прокруткой; родной курсор скрывается только при работающем JS; при отключённом JS остаётся стандартный. Кнопка «×» очищает поле и возвращает фокус. Изменения применены к главной и 404 через `TerminalSearchField`.
+- CI: https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/45095449025 — все проверки успешны, включая **12/12 Playwright**.
+- GitHub App Vercel теперь имеет доступ: `get_git_deployment_context` показывает существующий `iznakurnozh-archive` как **linked** с `ArrakturIL/iznakurnozh-archive`; Preview автоматически создаются при коммитах в feature-ветку.
+- Vercel Preview для исправленного коммита `bdf45f234ee11c0090b98bcbefb29187e8270f15`: https://iznakurnozh-archive-2z2ucro8s-nemo-3e05.vercel.app, READY.
+- Все PR остаются черновиками; `main` и production не тронуты.
