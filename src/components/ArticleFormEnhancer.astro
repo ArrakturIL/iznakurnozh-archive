@@ -1,0 +1,86 @@
+---
+// Runs in the browser only on an enabled, authenticated editor.
+---
+<script>
+  interface SavedArticle {
+    id: string;
+    version: number;
+    status: string;
+  }
+  function bindEditors() {
+    document.querySelectorAll<HTMLFormElement>('[data-article-editor]').forEach((form) => {
+      if (form.dataset.articleReady === 'true') return;
+      form.dataset.articleReady = 'true';
+      const status = form.parentElement?.querySelector<HTMLElement>('[data-article-status]');
+      const save = form.querySelector<HTMLButtonElement>('[data-save-draft]');
+      const submit = form.querySelector<HTMLButtonElement>('[data-submit-article]');
+      if (!status || !save || !submit) return;
+      let articleId = form.dataset.articleId || '';
+      let version = Number(form.dataset.articleVersion || '0');
+
+      async function send(url: string, method: 'POST' | 'PATCH', value: object): Promise<SavedArticle> {
+        const response = await fetch(url, {
+          method, credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(value),
+        });
+        const result: { error?: string; article?: SavedArticle } = await response.json();
+        if (!response.ok || !result.article) throw new Error(result.error ?? 'Не удалось выполнить действие.');
+        return result.article;
+      }
+
+      function payload() {
+        const values = new FormData(form);
+        return {
+          title: values.get('title'),
+          author: values.get('author'),
+          publishedAt: values.get('published_at'),
+          sourceUrl: values.get('source_url'),
+          body: values.get('body'),
+          rightsStatus: values.get('rights_status'),
+        };
+      }
+
+      form.addEventListener('input', () => { submit.disabled = true; });
+      form.addEventListener('change', () => { submit.disabled = true; });
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (save.disabled) return;
+        save.disabled = true;
+        submit.disabled = true;
+        status.textContent = 'Сохранение черновика…';
+        try {
+          const article = await send(
+            articleId ? `/api/articles/${encodeURIComponent(articleId)}` : '/api/articles',
+            articleId ? 'PATCH' : 'POST', { ...payload(), ...(articleId ? { version } : {}) },
+          );
+          articleId = article.id;
+          version = article.version;
+          status.textContent = 'Черновик сохранён. Его можно отправить на проверку.';
+          submit.disabled = false;
+          history.replaceState(null, '', '/cabinet/new?id=' + encodeURIComponent(articleId));
+        } catch (error) {
+          status.textContent = error instanceof Error ? error.message : 'Не удалось сохранить черновик.';
+        } finally { save.disabled = false; }
+      });
+
+      submit.addEventListener('click', async () => {
+        if (!articleId || !version || submit.disabled) return;
+        save.disabled = true;
+        submit.disabled = true;
+        status.textContent = 'Отправка на проверку…';
+        try {
+          await send(`/api/articles/${encodeURIComponent(articleId)}/submit`, 'POST', { version });
+          window.location.assign('/cabinet');
+        } catch (error) {
+          status.textContent = error instanceof Error ? error.message : 'Не удалось отправить статью.';
+          save.disabled = false;
+          submit.disabled = false;
+        }
+      });
+      if (articleId && version && !save.disabled) submit.disabled = false;
+    });
+  }
+  document.addEventListener('astro:page-load', bindEditors);
+  bindEditors();
+</script>
