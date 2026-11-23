@@ -31,17 +31,17 @@ GitHub is a Git repository, **not** a transactional database. Frequent edits, la
 
 ## Current priority instead
 
-**Frontend only:** deliver cohesive routes for registration, sign-in, personal cabinet and manual article submission using the approved visual style. Do not implement fake authentication or pretend records are saved remotely. Keep URLs and data inputs adaptable to the eventual chosen backend. Ensure keyboard/mobile/dark/light accessibility and clear non-operational messaging.
+**Frontend completed (PR #5, merged 2026-11-23):** routes for registration, sign-in, personal cabinet and manual article submission now exist in the approved visual style. Registration uses a public login/display name and a separate private contact email; authentication is by login/password, not email. Submit controls remain disabled. Keep URLs and data inputs adaptable to the eventual chosen backend. Backend/database selection remains pending.
 
 ## Owner approval boundaries
 
-No merge to main, production deploy, new services/provider accounts, database provisioning, production writes, secrets, scheduled workflows, paid quotas or data deletion without explicit **action-specific** owner approval. Existing PR #4 for docs must not be merged without permission.
+No merge to main, production deploy, new services/provider accounts, database provisioning, production writes, secrets, scheduled workflows, paid quotas or data deletion without explicit **action-specific** owner approval. PR #4 (documentation) and PR #5 (frontend) were expressly approved and merged on 2026-11-23. Their approval is not reusable for future changes.
 
 ## Sources and cross-references
 
 - [Current project status](../STATUS.md)
 - [Agent rules](../AGENTS.md)
-- [Original foundation specification](../README.md) (original owner-provided `gpt-task-iznakurnozh-base.md` is outside the repository)
+- Original owner-provided foundation specification: `gpt-task-iznakurnozh-base.md` (project attachment, outside this repository; not the README)
 - [Astro documentation](https://docs.astro.build/)
 - [GitHub Actions limits](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
 - [Meta Automated Data Collection Terms](https://developers.facebook.com/docs/development/terms-and-policies/automated-data-collection/)
