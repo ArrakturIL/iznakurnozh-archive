@@ -2,7 +2,6 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostCard from '../../components/PostCard/PostCard.astro';
 import { demoPosts } from '../../lib/demo-posts';
-import type { DemoPost } from '../../lib/demo-posts';
 import '../../styles/author.css';
 
 export const prerender=false;
@@ -11,7 +10,7 @@ import { publicArchiveEnabled } from '../../server/public-articles';
 const live=publicArchiveEnabled();
 const slug=Astro.params.slug??'';
 const name=[...new Set(demoPosts.map(post=>post.author))]
-  .find(author=>author.toLocaleLowerCase('ru').replace(/\\s+/g,'-')===slug)??'';
+  .find(author=>author.toLocaleLowerCase('ru').replace(/\s+/g,'-')===slug)??'';
 const posts=demoPosts.filter(post=>post.author===name).reverse();
 if(live || !name){
   Astro.response.status=404;
