@@ -4,13 +4,13 @@ import PostCard from '../../components/PostCard/PostCard.astro';
 import { demoNewestFirst } from '../../lib/demo-posts';
 import '../../styles/archive.css';
 import { database } from '../../server/db';
-import { publicArchiveEnabled, listPublishedArticles } from '../../server/public-articles';
+import { publicArchiveEnabled, searchPublishedArticles } from '../../server/public-articles';
 export const prerender = false;
 Astro.response.headers.set('Cache-Control','no-store');
 const live = publicArchiveEnabled();
-let articles = [] as Awaited<ReturnType<typeof listPublishedArticles>>;
+let articles = [] as Awaited<ReturnType<typeof searchPublishedArticles>>;
 let unavailable = false;
-if (live) { try { articles = await listPublishedArticles(database()); } catch { unavailable = true; Astro.response.status = 503; } }
+if (live) { try { articles = await searchPublishedArticles(database(), { query: Astro.url.searchParams.get('q') ?? '', year: Astro.url.searchParams.get('year') ?? '', order: Astro.url.searchParams.get('sort') === 'old' ? 'old' : 'new' }); } catch { unavailable = true; Astro.response.status = 503; } }
 const posts = demoNewestFirst;
 const years = [...new Set(posts.map(p => p.year))].sort().reverse();
 const authors = [...new Set(posts.map(p => p.author))].sort((a, b) => a.localeCompare(b, 'ru'));
@@ -22,7 +22,19 @@ const authors = [...new Set(posts.map(p => p.author))].sort((a, b) => a.localeCo
   {live ? (
     unavailable ? <p role="status">Каталог временно недоступен.</p> : (
       <>
-        <div class="result-line">Публикаций: {articles.length}</div>
+        <form method="get" action="/archive" class="filter-bar" aria-label="Поиск опубликованных статей">
+          <div class="field"><label class="field__label" for="live-query">Поиск</label>
+            <input class="field__control" id="live-query" name="q" type="search" maxlength="100" value={Astro.url.searchParams.get('q') ?? ''} placeholder="Заголовок, текст или автор"/>
+          </div>
+          <div class="field"><label class="field__label" for="live-year">Год</label>
+            <input class="field__control" id="live-year" name="year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value={Astro.url.searchParams.get('year') ?? ''} placeholder="2026"/>
+          </div>
+          <div class="field"><label class="field__label" for="live-sort">Порядок</label>
+            <select class="field__control" id="live-sort" name="sort"><option value="new">Сначала новые</option><option value="old" selected={Astro.url.searchParams.get('sort') === 'old'}>Сначала старые</option></select>
+          </div>
+          <button type="submit" class="pager__btn">Найти</button>
+        </form>
+        <div class="result-line">Публикаций найдено: {articles.length}{articles.length === 100 ? ' (первые 100)' : ''}</div>
         <div class="grid">
           {articles.map((article) => (
             <a class="post-card" href={`/archive/p/${encodeURIComponent(article.id)}`}>
