@@ -101,3 +101,6 @@ a{color:inherit}a:hover{color:inherit}
 .empty p{margin:0;font-size:16px;line-height:1.6;color:var(--muted);max-width:60ch}
 @media (prefers-reduced-motion:reduce){.empty__lamp{animation:none}}
 @media (max-width:640px){.page-title{font-size:32px}.field__control{min-width:0;width:100%}.field{flex:1 1 100%}}
+
+/* Dark kraft tab counts must meet WCAG AA in the approved night palette. */
+:root[data-theme='dark'] .year-tabs__count { color: var(--ink); }
