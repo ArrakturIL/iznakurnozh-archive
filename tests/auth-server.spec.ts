@@ -54,3 +54,22 @@ test('staff APIs and admin pages remain inaccessible while accounts are disabled
     await expect(page.locator('[data-review-form], [data-role-form]')).toHaveCount(0);
   }
 });
+
+test('public removal page is discoverable without login but intake stays off', async ({request,page}) => {
+  await page.goto('/removal');
+  await expect(page.getByRole('heading',{name:'Заявление об изъятии текста'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Подать заявление'})).toBeDisabled();
+  await page.goto('/about');
+  await expect(page.getByRole('link',{name:'Открыть заявление'})).toHaveAttribute('href','/removal');
+  const response=await request.post('/api/removal',{
+    data:{sourceUrl:'https://www.facebook.com/example',contact:'Person',comment:'Rights'}
+  });
+  expect(response.status()).toBe(503);
+  const hidden=await request.get('/archive/p/33333333-3333-4333-8333-333333333333');
+  expect(hidden.status()).toBe(404);
+  expect(hidden.headers()['cache-control']).toBe('no-store');
+  expect(hidden.headers()['x-robots-tag']).toContain('noindex');
+  await page.goto('/cabinet/removals');
+  await expect(page.getByRole('heading',{name:'Доступ ограничен'})).toBeVisible();
+  await expect(page.locator('[data-removal-review]')).toHaveCount(0);
+});
