@@ -28,6 +28,7 @@ const allowed = !!account && can(account.role,'article:review');
     <header class="account-head">
       <div class="account-kicker">Редакционный отдел</div>
       <h1 class="account-title">Очередь модерации</h1>
+      <p><a class="account-inline-link" href="/cabinet/removals">Заявления об изъятии</a></p>
       <p class="account-intro">Проверка поступивших материалов. Окончательное одобрение с подтверждением прав сразу публикует статью.</p>
     </header>
     {!allowed || unavailable ? (
