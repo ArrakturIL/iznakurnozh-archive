@@ -15,6 +15,7 @@
         const version = Number(form.dataset.version);
         const action = form.querySelector<HTMLSelectElement>('select[name=action]')?.value;
         const reason = form.querySelector<HTMLTextAreaElement>('textarea[name=reason]')?.value ?? '';
+        const rightsConfirmed = form.querySelector<HTMLInputElement>('input[name=rightsConfirmed]')?.checked === true;
         if (!articleId || !action) return;
         submit.disabled = true;
         status.textContent = 'Сохранение решения…';
@@ -23,7 +24,7 @@
             method: 'POST',
             credentials: 'same-origin',
             headers: {'Content-Type':'application/json'},
-            body: JSON.stringify({version,action,reason}),
+            body: JSON.stringify({version,action,reason,rightsConfirmed}),
           });
           const result: { error?: string } = await response.json();
           if (!response.ok) {
