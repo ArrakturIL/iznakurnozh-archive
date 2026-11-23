@@ -1,0 +1,63 @@
+.terminal__field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.terminal__input.terminal__input--enhanced {
+  caret-color: transparent;
+  padding-right: 34px;
+}
+.terminal__input--enhanced::-webkit-search-cancel-button {
+  display: none;
+}
+.terminal__cursor {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 10px;
+  height: 20px;
+  transform: translateY(-50%);
+  background: var(--term-ink);
+  opacity: 1;
+  pointer-events: none;
+  z-index: 1;
+  animation: terminal-caret-blink 1s steps(1, end) infinite;
+}
+.terminal__cursor[hidden] {
+  display: none !important;
+}
+.terminal__clear {
+  position: absolute;
+  right: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 36px;
+  border: 0;
+  border-radius: 2px;
+  background: var(--term-bg);
+  color: var(--term-ink);
+  font: 24px/1 var(--f-mono);
+  cursor: pointer;
+  z-index: 2;
+}
+.terminal__clear[hidden] {
+  display: none !important;
+}
+.terminal__clear:hover {
+  color: #f0c468;
+}
+.terminal__clear:focus-visible {
+  outline: 2px solid var(--term-ink);
+  outline-offset: -2px;
+}
+@keyframes terminal-caret-blink {
+  50% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .terminal__cursor {
+    animation: none;
+    opacity: 1;
+  }
+}

@@ -33,3 +33,37 @@ test('catalogue empty state and links without JavaScript', async ({ browser, pag
   await expect(plain.getByRole('heading', { name: 'Как мы чинили радиоприёмник' })).toBeVisible();
   await context.close();
 });
+
+test('Aldan block caret follows insertion point and clear button works', async ({ page }) => {
+  await page.goto('/');
+  const input = page.getByRole('searchbox', { name: /АЛДАН/ });
+  const caret = page.locator('[data-terminal-caret]');
+  const clear = page.getByRole('button', { name: 'Очистить поиск' });
+  await input.focus();
+  await expect(caret).toBeVisible();
+  await expect(input).toHaveCSS('caret-color', 'rgba(0, 0, 0, 0)');
+  const initialLeft = await caret.evaluate(element => parseFloat(getComputedStyle(element).left));
+  await input.fill('радио');
+  await expect(clear).toBeVisible();
+  const afterText = await caret.evaluate(element => parseFloat(getComputedStyle(element).left));
+  expect(afterText).toBeGreaterThan(initialLeft + 20);
+  await input.evaluate((element: HTMLInputElement) => {
+    element.setSelectionRange(2, 2);
+    element.dispatchEvent(new Event('select'));
+  });
+  await expect.poll(async () => caret.evaluate(element => parseFloat(getComputedStyle(element).left)))
+    .toBeLessThan(afterText - 5);
+  await clear.click();
+  await expect(input).toHaveValue('');
+  await expect(clear).toBeHidden();
+  await expect(caret).toBeVisible();
+});
+
+test('Aldan block caret also works on 404', async ({ page }) => {
+  await page.goto('/404');
+  const input = page.getByRole('searchbox', { name: /АЛДАН/ });
+  await input.fill('трамвай');
+  await expect(page.locator('[data-terminal-caret]')).toBeVisible();
+  await page.getByRole('button', { name: 'Очистить поиск' }).click();
+  await expect(input).toHaveValue('');
+});

@@ -1,0 +1,82 @@
+---
+import './TerminalSearchField.css';
+---
+<span class="terminal__field" data-terminal-field>
+  <input class="terminal__input" name="q" id="q" type="search" placeholder="автор, слово или год" autocomplete="off" />
+  <span class="terminal__cursor" aria-hidden="true" data-terminal-caret></span>
+  <button class="terminal__clear" type="button" data-terminal-clear aria-label="Очистить поиск" title="Очистить поиск" hidden>×</button>
+</span>
+<script>
+  /** The terminal block cursor is positioned over the browser's real insertion point.
+   * A real, focusable clear button is used instead of browser-specific search decorations.
+   * No JS means the input falls back to its native caret and built-in clear control.
+   */
+  function initializeTerminalFields() {
+    for (const field of document.querySelectorAll<HTMLElement>('[data-terminal-field]')) {
+      if (field.dataset.initialized === 'true') continue;
+      const input = field.querySelector<HTMLInputElement>('.terminal__input');
+      const cursor = field.querySelector<HTMLElement>('[data-terminal-caret]');
+      const clear = field.querySelector<HTMLButtonElement>('[data-terminal-clear]');
+      if (!input || !cursor || !clear) continue;
+      field.dataset.initialized = 'true';
+      const context = document.createElement('canvas').getContext('2d');
+      if (!context) continue;
+
+      const sync = () => {
+        const value = input.value;
+        clear.hidden = value.length === 0;
+        const focused = document.activeElement === input;
+        const selectionStart = input.selectionStart ?? value.length;
+        const selectionEnd = input.selectionEnd ?? selectionStart;
+        cursor.hidden = !focused || selectionStart !== selectionEnd;
+        if (!focused) return;
+
+        const style = getComputedStyle(input);
+        context.font = style.font;
+        const beforeCaret = value.slice(0, selectionStart);
+        const spacing = Number.parseFloat(style.letterSpacing);
+        const textWidth = context.measureText(beforeCaret).width
+          + (Number.isFinite(spacing) ? beforeCaret.length * spacing : 0);
+        const fieldRect = field.getBoundingClientRect();
+        const inputRect = input.getBoundingClientRect();
+        const start = inputRect.left - fieldRect.left + (Number.parseFloat(style.paddingLeft) || 0);
+        const x = start + textWidth - input.scrollLeft;
+        const maxX = inputRect.right - fieldRect.left - (clear.hidden ? 11 : 30);
+        const minX = inputRect.left - fieldRect.left;
+        cursor.style.left = `${Math.max(minX, Math.min(maxX, x))}px`;
+      };
+
+      input.classList.add('terminal__input--enhanced');
+      input.addEventListener('input', sync);
+      input.addEventListener('focus', sync);
+      input.addEventListener('blur', sync);
+      input.addEventListener('keyup', sync);
+      input.addEventListener('click', sync);
+      input.addEventListener('scroll', sync);
+      input.addEventListener('select', sync);
+      input.addEventListener('compositionend', sync);
+      clear.addEventListener('click', () => {
+        input.value = '';
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+        input.setSelectionRange(0, 0);
+        sync();
+      });
+      document.addEventListener('selectionchange', () => {
+        if (document.activeElement === input) sync();
+      }, { signal: (() => {
+        // Each document is replaced by Astro's ClientRouter, and this listener should
+        // be detached with the old document's controls.
+        const controller = new AbortController();
+        document.addEventListener('astro:before-swap', () => controller.abort(), { once: true, signal: controller.signal });
+        return controller.signal;
+      })() });
+      const observer = new ResizeObserver(sync);
+      observer.observe(input);
+      document.addEventListener('astro:before-swap', () => observer.disconnect(), { once: true });
+      sync();
+    }
+  }
+  document.addEventListener('astro:page-load', initializeTerminalFields);
+  initializeTerminalFields();
+</script>
