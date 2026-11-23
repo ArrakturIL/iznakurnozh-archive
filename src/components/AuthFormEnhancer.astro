@@ -1,0 +1,49 @@
+---
+// Browser-only progressive enhancement for approved, enabled account routes.
+---
+<script>
+  function bindAccountForms() {
+    document.querySelectorAll<HTMLFormElement>('form[data-auth-api]').forEach((form) => {
+      if (form.dataset.authBound === 'true') return;
+      form.dataset.authBound = 'true';
+      const endpoint = form.dataset.authApi;
+      const status = form.parentElement?.querySelector<HTMLElement>('[data-auth-status]');
+      const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      if (!endpoint || !status || !submit) return;
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (submit.disabled) return;
+        status.textContent = '';
+        submit.disabled = true;
+        try {
+          const values = Object.fromEntries(new FormData(form).entries());
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              username: values.username,
+              ...(endpoint.endsWith('/register') ? {
+                email: values.email,
+                passwordConfirm: values.password_confirm,
+              } : {}),
+              password: values.password,
+            }),
+          });
+          const result: { error?: string } = await response.json();
+          if (!response.ok) {
+            status.textContent = result.error ?? 'Не удалось выполнить действие.';
+            return;
+          }
+          window.location.assign('/cabinet');
+        } catch {
+          status.textContent = 'Соединение недоступно. Попробуйте позже.';
+        } finally {
+          submit.disabled = false;
+        }
+      });
+    });
+  }
+  document.addEventListener('astro:page-load', bindAccountForms);
+  bindAccountForms();
+</script>
