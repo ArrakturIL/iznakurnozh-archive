@@ -17,7 +17,7 @@ const authors = [...new Set(posts.map(p => p.author))].sort((a, b) => a.localeCo
       <div class="year-tabs" style="border-bottom-color:var(--kraft)">
         <button class="year-tabs__tab year-tabs__tab--active" type="button" data-year="all" aria-pressed="true">Все <span class="year-tabs__count">{posts.length} дела</span></button>
         {years.map(year => (
-          <button class="year-tabs__tab" type="button" data-year={year} aria-pressed="false">{year} <span class="year-tabs__count">{posts.filter(p => p.year === year).length} дела</span></button>
+          <button class="year-tabs__tab" type="button" data-year={year} aria-pressed="false">{year} <span class="year-tabs__count">{posts.filter(p => p.year === year).length} {posts.filter(p => p.year === year).length === 1 ? 'дело' : 'дела'}</span></button>
         ))}
       </div>
     </div>
