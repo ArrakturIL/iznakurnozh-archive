@@ -80,3 +80,18 @@
 .account-panel--terminal .account-inline-link{color:#f0c468}
 .account-panel--terminal .account-inline-link:focus-visible,
 .account-panel--terminal .account-action:focus-visible{outline-color:var(--auth-ink)}
+
+/* Native caret is the no-JS fallback; suppress it only after enhancement. */
+.account-panel--terminal .auth-caret-field{display:block;position:relative;min-width:0}
+.account-panel--terminal .auth-caret-field .account-field__input{display:block}
+.account-panel--terminal .auth-caret-field .account-field__input.auth-caret-enhanced{caret-color:transparent}
+.account-panel--terminal .auth-caret-block{
+  display:block;position:absolute;top:50%;left:0;transform:translateY(-50%);
+  width:10px;height:20px;background:var(--auth-ink);pointer-events:none;
+  z-index:1;animation:auth-caret-blink 1s steps(1,end) infinite
+}
+.account-panel--terminal .auth-caret-block[hidden]{display:none}
+@keyframes auth-caret-blink{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){
+  .account-panel--terminal .auth-caret-block{animation:none}
+}
