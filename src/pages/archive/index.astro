@@ -3,6 +3,14 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostCard from '../../components/PostCard/PostCard.astro';
 import { demoNewestFirst } from '../../lib/demo-posts';
 import '../../styles/archive.css';
+import { database } from '../../server/db';
+import { publicArchiveEnabled, listPublishedArticles } from '../../server/public-articles';
+export const prerender = false;
+Astro.response.headers.set('Cache-Control','no-store');
+const live = publicArchiveEnabled();
+let articles = [] as Awaited<ReturnType<typeof listPublishedArticles>>;
+let unavailable = false;
+if (live) { try { articles = await listPublishedArticles(database()); } catch { unavailable = true; Astro.response.status = 503; } }
 const posts = demoNewestFirst;
 const years = [...new Set(posts.map(p => p.year))].sort().reverse();
 const authors = [...new Set(posts.map(p => p.author))].sort((a, b) => a.localeCompare(b, 'ru'));
@@ -11,6 +19,24 @@ const authors = [...new Set(posts.map(p => p.author))].sort((a, b) => a.localeCo
   <div class="crumbs"><a href="/">Главная</a> / Архив</div>
   <div class="kicker" style="margin-top:18px">Генеральный каталог · все фонды</div>
   <h1 class="page-title">Архив</h1>
+  {live ? (
+    unavailable ? <p role="status">Каталог временно недоступен.</p> : (
+      <>
+        <div class="result-line">Публикаций: {articles.length}</div>
+        <div class="grid">
+          {articles.map((article) => (
+            <a class="post-card" href={`/archive/p/${encodeURIComponent(article.id)}`}>
+              <div class="post-card__head"><span>{article.author}</span><span>{article.publishedAt.slice(0,10)}</span></div>
+              <h2 class="post-card__title">{article.title}</h2>
+              <p class="post-card__excerpt">{article.body.slice(0,240)}</p>
+            </a>
+          ))}
+        </div>
+        {!articles.length && <p>Пока нет опубликованных материалов.</p>}
+      </>
+    )
+  ) : (
+  <>
   <form class="filter-bar" aria-label="Фильтры" method="get" action="/archive" data-filter-form>
     <div class="field" style="flex: 1 1 100%">
       <span class="field__label">Год</span>
@@ -56,6 +82,8 @@ const authors = [...new Set(posts.map(p => p.author))].sort((a, b) => a.localeCo
     <div><div class="kicker">Состояние «пусто»</div><h2 class="empty__title">В картотеке пусто</h2><p>По этому запросу дел не нашлось. Попробуйте другой год или автора — или загляните в «Случайное дело» на главной.</p></div>
   </section>
   <p class="kicker">Сейчас в каталоге только демонстрационные записи.</p>
+  </>
+  )}
   <script>
     function initFilters() {
       const form = document.querySelector<HTMLFormElement>('[data-filter-form]');
