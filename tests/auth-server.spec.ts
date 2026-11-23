@@ -86,3 +86,12 @@ test('staff dashboard and audit endpoints fail closed when accounts are disabled
     await expect(page.locator('.account-card-grid')).toHaveCount(0);
   }
 });
+
+test('user suspension endpoint fails closed when backend is disabled',async({request})=>{
+  const response=await request.patch('/api/admin/users/00000000-0000-0000-0000-000000000000/status',{
+    headers:{Origin:'http://127.0.0.1:4321'},
+    data:{expectedStatus:'active',nextStatus:'suspended'},
+  });
+  expect(response.status()).toBe(503);
+  expect(response.headers()['set-cookie']).toBeUndefined();
+});
