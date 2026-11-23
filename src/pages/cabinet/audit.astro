@@ -1,0 +1,48 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/account.css';
+import {authEnabled,database} from '../../server/db';
+import {getCurrentAccount} from '../../server/account-service';
+import {sessionCookieValue} from '../../server/http';
+import {listStaffAudit} from '../../server/staff-dashboard';
+import {can} from '../../server/roles';
+
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+let account=null;
+let events=[] as Awaited<ReturnType<typeof listStaffAudit>>;
+let unavailable=false;
+if(authEnabled()){
+  try{
+    account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    if(account && can(account.role,'user:manage'))events=await listStaffAudit(database(),account.id);
+  }catch{unavailable=true;}
+}
+const allowed=!!account && can(account.role,'user:manage');
+---
+<BaseLayout title="Журнал действий — Изнакурнож">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/">Главная</a> / <a href="/cabinet/admin">Администрация</a> / Журнал</div>
+    <header class="account-head">
+      <div class="account-kicker">Отдел учёта действий</div>
+      <h1 class="account-title">Журнал изменений</h1>
+      <p class="account-intro">Последние 50 действий администрации. Записи нельзя редактировать через интерфейс.</p>
+    </header>
+    {!allowed || unavailable ? (
+      <section class="account-panel">
+        <h2 class="account-panel__title">Доступ ограничен</h2>
+        <p class="account-note" role="status">{unavailable?'Журнал временно недоступен.':'Доступ есть только у администратора и суперпользователя.'}</p>
+      </section>
+    ) : events.length ? (
+      <div class="account-card-grid">
+        {events.map(event=><section class="account-panel">
+          <div class="account-panel__top"><span>{event.eventType}</span><span>{event.createdAt.slice(0,19).replace('T',' ')}</span></div>
+          <h2 class="account-panel__title">{event.actorLogin ?? 'Система'}</h2>
+          <p class="account-note">Объект: {event.targetType} · {event.targetId}</p>
+          {event.description && <p class="account-note">{event.description}</p>}
+        </section>)}
+      </div>
+    ) : <section class="account-panel"><h2 class="account-panel__title">Записей пока нет</h2></section>}
+  </div>
+</BaseLayout>
