@@ -8,9 +8,9 @@ A free, non-commercial, reading-first archive **site** for public writing from t
 
 ## What is live
 
-The approved visual site, built with Astro 6, TypeScript and CSS. It includes a homepage, archive catalogue, article pages, author directory and dossiers, project information and 404 page, responsive layout, light/dark themes, and working demo search and filters.
+The approved visual site, built with Astro 6, TypeScript and CSS. It includes a homepage, archive catalogue, article pages, author directory and dossiers, project information and 404 page, responsive layout, light/dark themes, and working demo search and filters. The account frontend also includes sign-in, registration, a personal cabinet and manual article entry.
 
-**All three posts and authors are fictional demonstration data.** The site does not currently publish real Facebook material or collect it automatically. Do not mistake the visual demo for a functioning ingestion pipeline.
+**All three posts and authors are fictional demonstration data.** The site does not currently publish real Facebook material or collect it automatically. **Sign-in, registration and article submission are frontend-only:** their submit buttons are disabled and no credentials, email addresses or articles are saved. Do not mistake the visual demo for a functioning ingestion or authentication pipeline.
 
 ## Running locally
 
@@ -40,6 +40,7 @@ The CI workflow currently triggers on `feat/**` pushes and pull requests. It doe
 
 - `src/pages/` — static site routes, including `archive/[inv].astro` and `authors/[slug].astro`.
 - `src/components/`, `src/styles/`, `src/tokens/` — approved UI implementation.
+- `src/pages/login.astro`, `register.astro`, `cabinet/` — guest-safe account and manual entry interfaces; no functioning backend yet.
 - `src/lib/demo-posts.ts` — three fictional sample records, **not Facebook data**.
 - `src/lib/site.config.ts` — reserved contact settings; removal-request handling is **not yet operational**.
 - `design/mockup-v1/` — original design export, retained unchanged.
@@ -48,7 +49,7 @@ The CI workflow currently triggers on `feat/**` pushes and pull requests. It doe
 
 ## Scope and safeguards
 
-For now the owner approved **visual development only**. Importing WACZ, processing real posts, author-consent handling, Pagefind indexing and any backend remain future work.
+The owner approved the existing public visual site and the subsequent account/frontend release. The owner is **evaluating database providers**. Importing WACZ, processing real posts, author-consent handling, Pagefind indexing and any working backend remain future work. See [the parked backend plan](docs/backend-plan-parked.md) and [skill/rule index](docs/skills-index.md).
 
 Automated browsing or scraping of Facebook is **out of scope and prohibited** without Meta authorization. An eventual capture process must comply with the project's original architecture and the owner's approval.
 
