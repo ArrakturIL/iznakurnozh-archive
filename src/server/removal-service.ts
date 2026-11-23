@@ -53,6 +53,13 @@ export async function requestRemoval(
     const article = await db.execute({ sql: 'SELECT id FROM articles WHERE id = ? LIMIT 1', args: [match[1]] });
     if (article.rows[0]) articleId = String(article.rows[0].id);
   }
+  if (!articleId) {
+    const matchSource = await db.execute({
+      sql: 'SELECT id FROM articles WHERE source_url = ? AND status IN (\'published\',\'hidden\') LIMIT 1',
+      args: [values.url],
+    });
+    if (matchSource.rows[0]) articleId = String(matchSource.rows[0].id);
+  }
   await db.execute({
     sql: 'INSERT INTO removal_requests(id,article_id,source_url,reason,requester_contact) VALUES(?,?,?,?,?)',
     args: [id,articleId,values.url,values.reason,values.contact],
