@@ -1,6 +1,6 @@
 /** Restricted, minimal history for authored articles and staff review. */
 import type {Client} from '@libsql/client';
-import {AppealDenied} from './appeal-service';
+import {AppealDenied} from './appeal-service.ts';
 export interface ArticleEvent {eventType:string;actorLogin:string|null;description:string|null;createdAt:string;}
 export async function readArticleHistory(db:Pick<Client,'execute'>,actorId:string,articleId:string):Promise<ArticleEvent[]>{
  const viewer=await db.execute({sql:"SELECT role,status FROM users WHERE id=?",args:[actorId]});

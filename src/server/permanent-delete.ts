@@ -1,7 +1,7 @@
 /** Permanent purge is owner-only and intentionally never called without explicit interactive confirmation. */
 import {createHash,randomUUID} from 'node:crypto';
 import type {Client} from '@libsql/client';
-import {AppealConflict,AppealDenied,AppealValidation} from './appeal-service';
+import {AppealConflict,AppealDenied,AppealValidation} from './appeal-service.ts';
 
 export async function permanentlyDeleteArticle(
   db:Pick<Client,'transaction'>,actorId:string,articleId:string,expectedVersion:number,confirmation:unknown,reason:unknown,
