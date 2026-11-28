@@ -11,6 +11,7 @@ export const POST:APIRoute=async({request,params})=>{
   if(!params.id||!/^[-a-f0-9]{36}$/i.test(params.id))return jsonResult(404,{error:'Объект не найден.'});
   const data=await readJsonObject(request,8192);
   if(!data)return jsonResult(400,{error:'Неверный формат запроса.'});
+  if(typeof data.version!=='number')return jsonResult(400,{error:'Неверная версия материала.'});
   try{
     await permanentlyDeleteArticle(database(),account.id,params.id,data.version,data.confirmation,data.reason);
     return jsonResult(200,{ok:true});

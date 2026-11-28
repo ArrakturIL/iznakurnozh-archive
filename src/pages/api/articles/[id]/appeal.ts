@@ -13,7 +13,7 @@ export const POST:APIRoute=async({request,params})=>{
   if(!data)return jsonResult(400,{error:'Неверный формат запроса.'});
   try{
     const id=await appealArticle(database(),account.id,params.id,data.explanation,data.evidenceUrl);return jsonResult(201,{id});
-    return jsonResult(200,{ok:true});
+
   }catch(err){
     if(err instanceof AppealDenied)return jsonResult(403,{error:err.message});
     if(err instanceof AppealConflict)return jsonResult(409,{error:err.message});
