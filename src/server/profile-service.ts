@@ -161,7 +161,7 @@ export async function publicDossierForUser(db: Pick<Client,'execute'>,userId:str
     args:[userId],
   });
   const hidden=row.hidden_by_staff_at!==null;
-  const name=row.display_name?String(row.display_name):String(row.login);
+  const name=!hidden && row.display_name?String(row.display_name):String(row.login);
   const items=articles.rows.map(a=>({id:String(a.id),title:String(a.title),publishedAt:String(a.published_at)}));
   const years=[...new Set(articles.rows.map(a=>String(a.dated).slice(0,4)))].sort();
   const dates=articles.rows.map(a=>String(a.dated)).sort();
@@ -254,7 +254,7 @@ export async function listPublicAuthorCards(db:Pick<Client,'execute'>):Promise<P
   return res.rows.map(row=>{
     const linked=!!row.linked_user_id && row.user_status==='active';
     const hidden=!!row.hidden_by_staff_at;
-    const name=linked?(row.display_name?String(row.display_name):String(row.login)):String(row.archive_name);
+    const name=linked && !hidden?(row.display_name?String(row.display_name):String(row.login)):String(row.archive_name);
     const slug=linked?(row.slug?String(row.slug):defaultProfileSlug(String(row.login))):
       (row.archive_author_id?archiveAuthorSlug(String(row.archive_display_name),String(row.archive_author_id)):null);
     const avatar=linked&&!hidden?decodeAvatar(row.avatar_json??'{}'):avatarDefault;
