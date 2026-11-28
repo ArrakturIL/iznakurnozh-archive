@@ -60,13 +60,18 @@ const { title, description = 'Архив текстов группы «Изна�
           document.startViewTransition(() => applyTheme(next));
         }
       });
-      document.addEventListener('astro:page-load', syncToggle);
-      document.addEventListener('astro:after-swap', () => {
+      // Astro replaces <html> during client navigation. Carry the selected
+      // theme into the incoming document BEFORE the swap to avoid a light flash.
+      document.addEventListener('astro:before-swap', (event) => {
+        const incoming = (event as Event & { newDocument: Document }).newDocument;
+        if (!incoming) return;
         let saved: string | null = null;
         try { saved = localStorage.getItem('iznakurnozh-theme'); } catch (_) {}
-        if (saved === 'dark' || saved === 'light') applyTheme(saved);
-        else syncToggle();
+        const active = saved === 'dark' || saved === 'light' ? saved : readTheme();
+        incoming.documentElement.setAttribute('data-theme', active);
       });
+      document.addEventListener('astro:page-load', syncToggle);
+      document.addEventListener('astro:after-swap', syncToggle);
       syncToggle();
     </script>
   </body>
