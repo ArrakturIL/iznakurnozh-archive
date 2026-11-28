@@ -1,0 +1,6 @@
+---
+import { STATUS_LABELS } from '../lib/strings.ru';
+interface Props { status: string; }
+const {status} = Astro.props;
+---
+<span class={'cabinet-chip cabinet-chip--'+(status === 'published' || status === 'active' ? 'solid' : status === 'rejected' || status === 'hidden' || status === 'suspended' ? 'warning' : status === 'submitted' || status === 'under_review' || status === 'pending' ? 'signal' : 'muted')}>{STATUS_LABELS[status] ?? status}</span>

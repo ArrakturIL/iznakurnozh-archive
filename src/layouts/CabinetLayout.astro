@@ -1,0 +1,18 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import CabinetNav from '../components/CabinetNav.astro';
+import AuthFormEnhancer from '../components/AuthFormEnhancer.astro';
+import '../styles/account.css';
+import '../styles/cabinet.css';
+import type { PublicAccount } from '../server/account-service';
+interface Props { title: string; description?: string; account: PublicAccount | null; }
+const {title,description,account} = Astro.props;
+const currentPath = Astro.url.pathname.replace(/\/$/,'') || '/';
+---
+<BaseLayout title={title} description={description}>
+  <div class="cabinet-frame">
+    <CabinetNav account={account} currentPath={currentPath}/>
+    <div class="cabinet-main"><slot /></div>
+  </div>
+  <AuthFormEnhancer />
+</BaseLayout>
