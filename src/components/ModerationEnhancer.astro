@@ -7,17 +7,23 @@
       if (form.dataset.bound === 'true') return;
       form.dataset.bound = 'true';
       const status = form.querySelector<HTMLElement>('[data-review-status]');
-      const submit = form.querySelector<HTMLButtonElement>('button[type=submit]');
+      const buttons = Array.from(form.querySelectorAll<HTMLButtonElement>('button[type=submit]'));
+      let pending = false;
       form.addEventListener('submit', async event => {
         event.preventDefault();
-        if (!status || !submit || submit.disabled) return;
+        if (!status || pending || !(event.submitter instanceof HTMLButtonElement)) return;
         const articleId = form.dataset.articleId;
         const version = Number(form.dataset.version);
-        const action = form.querySelector<HTMLSelectElement>('select[name=action]')?.value;
+        const action = event.submitter.value;
         const reason = form.querySelector<HTMLTextAreaElement>('textarea[name=reason]')?.value ?? '';
         const rightsConfirmed = form.querySelector<HTMLInputElement>('input[name=rightsConfirmed]')?.checked === true;
         if (!articleId || !action) return;
-        submit.disabled = true;
+        if (action === 'approved' && !rightsConfirmed) {
+          status.textContent = 'Подтверди, что права на публикацию проверены.';
+          return;
+        }
+        pending = true;
+        buttons.forEach(button => { button.disabled = true; });
         status.textContent = 'Сохранение решения…';
         try {
           const response = await fetch('/api/moderation/' + encodeURIComponent(articleId) + '/decision', {
@@ -31,10 +37,14 @@
             status.textContent = result.error ?? 'Решение отклонено.';
             return;
           }
-          window.location.reload();
+          if (action === 'approved') {
+            window.location.assign('/archive/p/' + encodeURIComponent(articleId));
+          } else {
+            window.location.reload();
+          }
         } catch {
           status.textContent = 'Соединение недоступно.';
-        } finally { submit.disabled = false; }
+        } finally { pending = false; buttons.forEach(button => { button.disabled = false; }); }
       });
     });
   }

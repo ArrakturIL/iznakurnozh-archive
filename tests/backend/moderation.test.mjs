@@ -78,15 +78,13 @@ test('moderation: staff queue only; moderator cannot approve; admin may approve 
   assert.ok((await db.execute("SELECT status,published_at FROM articles WHERE id='post'")).rows[0].published_at);
   assert.equal(await audits(db),2);
 });
-test('moderators may request changes, but never publish or skip required review',async t=>{
+test('moderators may decide directly without a separate take step',async t=>{
   const db=await fixture(t);
-  await assert.rejects(()=>reviewArticle(db,'m','post',1,'rejected','No rights'),ReviewConflict);
-  await reviewArticle(db,'m','post',1,'take','');
-  await assert.rejects(()=>reviewArticle(db,'m','post',2,'rejected',''),ReviewValidationError);
-  await reviewArticle(db,'m','post',2,'changes_requested','Please cite source');
+  await assert.rejects(()=>reviewArticle(db,'m','post',1,'rejected',''),ReviewValidationError);
+  await reviewArticle(db,'m','post',1,'changes_requested','Please cite source');
   assert.equal((await status(db)).status,'changes_requested');
   assert.equal((await db.execute('SELECT count(*) AS n FROM reviews')).rows[0].n,1);
-  assert.equal(await audits(db),2);
+  assert.equal(await audits(db),1);
 });
 test('admins may not moderate their own submissions',async t=>{
   const db=await fixture(t);
@@ -138,4 +136,22 @@ test('owner may review and publish own submission with verified rights and audit
   assert.equal((await db.execute("SELECT rights_verified_by FROM articles WHERE id='post'")).rows[0].rights_verified_by,'s');
   await assert.rejects(()=>changeUserRole(db,'s','s','superuser','user'),RoleChangeDenied);
   await assert.rejects(()=>changeUserStatus(db,'s','s','active','suspended'),RoleChangeDenied);
+});
+
+test('direct approval from submitted publishes immediately with rights and audit',async t=>{
+  const db=await fixture(t);
+  const queue=await listReviewQueue(db,{id:'a',username:'a',role:'admin'});
+  assert.equal(queue[0].body,'The content');
+  await assert.rejects(()=>reviewArticle(db,'m','post',1,'approved','Checked rights',true),ReviewDenied);
+  await assert.rejects(()=>reviewArticle(db,'a','post',1,'approved','Checked rights',false),ReviewValidationError);
+  assert.deepEqual(await reviewArticle(db,'a','post',1,'approved','Checked rights',true),{status:'published',version:2});
+  assert.equal(await audits(db),1);
+  assert.equal((await listReviewQueue(db,{id:'a',username:'a',role:'admin'})).length,0);
+});
+test('direct rejection and own-submission queue permissions',async t=>{
+  const db=await fixture(t);
+  await db.execute("UPDATE articles SET submitter_id='a' WHERE id='post'");
+  assert.equal((await listReviewQueue(db,{id:'a',username:'a',role:'admin'})).length,0);
+  assert.equal((await listReviewQueue(db,{id:'s',username:'s',role:'superuser'})).length,1);
+  assert.deepEqual(await reviewArticle(db,'m','post',1,'rejected','Not suitable'),{status:'rejected',version:2});
 });

@@ -41,30 +41,19 @@ const allowed = !!account && can(account.role,'article:review');
       <div class="account-card-grid">
         {articles.map(item => (
           <section class="account-panel" aria-label={item.title}>
-            <div class="account-panel__top"><span>Материал на рассмотрении</span><span>Версия {item.version}</span></div>
             <h2 class="account-panel__title">{item.title}</h2>
-            <p class="account-note">Автор: {item.attributedAuthor}. Статус: {item.status}. Заявление о правах: {item.rightsStatus}.</p>
+            <p class="account-note">Автор: {item.attributedAuthor}. Права: {item.rightsStatus === 'own' ? 'Собственный текст автора' : item.rightsStatus === 'permission' ? 'Есть разрешение автора' : 'Требуют уточнения'}.</p>
+            {item.sourceUrl && <p class="account-note">Источник: {item.sourceUrl}</p>}
+            <div class="review-text">{item.body}</div>
             <form class="account-fields" data-review-form data-article-id={item.id} data-version={item.version}>
               <div class="account-field">
-                <label class="account-field__label" for={'decision-' + item.id}>Решение</label>
-                <select class="account-field__input" name="action" id={'decision-' + item.id} required>
-                  <option value="" selected>Выберите действие</option>
-                  {item.status === 'submitted' && <option value="take">Взять на проверку</option>}
-                  {item.status === 'under_review' && (
-                    <>
-                      <option value="changes_requested">Запросить исправления</option>
-                      <option value="rejected">Отклонить</option>
-                      {canModerate(account?.role ?? 'user','approved') && <option value="approved">Одобрить и опубликовать</option>}
-                    </>
-                  )}
-                </select>
+                <label class="account-field__label" for={'reason-' + item.id}>Причина решения</label>
+                <textarea class="account-field__input" name="reason" id={'reason-' + item.id} rows="4" minlength="5" maxlength="2000" required placeholder="Напиши коротко, почему текст можно публиковать и как проверены права. Если нужны правки или текст отклонён, объясни автору причину."></textarea>
               </div>
-              <div class="account-field">
-                <label class="account-field__label" for={'reason-' + item.id}>Обоснование решения</label>
-                <textarea class="account-field__input" name="reason" id={'reason-' + item.id} rows="3" maxlength="2000"></textarea>
-              </div>
-              {canModerate(account?.role ?? 'user','approved') && <label class="account-field__label"><input type="checkbox" name="rightsConfirmed" value="yes" /> Проверены права на размещение материала (обязательно для публикации)</label>}
-              <button class="account-action" type="submit">Применить решение</button>
+              {canModerate(account?.role ?? 'user','approved') && <label class="account-field__label"><input type="checkbox" name="rightsConfirmed" value="yes" /> Я проверил, что автор разрешил публикацию или это его собственный текст.</label>}
+              {canModerate(account?.role ?? 'user','approved') && <button class="account-action" type="submit" name="action" value="approved">Одобрить и опубликовать</button>}
+              <button class="account-action account-action--secondary" type="submit" name="action" value="changes_requested">Вернуть на доработку</button>
+              <button class="account-action account-action--secondary" type="submit" name="action" value="rejected">Отклонить</button>
               <p class="account-field__hint" data-review-status role="status" aria-live="polite"></p>
             </form>
           </section>
@@ -74,3 +63,7 @@ const allowed = !!account && can(account.role,'article:review');
   </div>
   <ModerationEnhancer />
 </BaseLayout>
+
+<style>
+  .review-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin-block: 16px; }
+</style>

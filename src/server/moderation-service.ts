@@ -12,7 +12,7 @@ export class ReviewConflict extends Error {
   constructor() { super('Статья изменилась или переход состояния запрещён.'); this.name = 'ReviewConflict'; }
 }
 export class ReviewValidationError extends Error {
-  constructor() { super('Проверь решение и его обоснование.'); this.name = 'ReviewValidationError'; }
+  constructor(message = 'Укажи причину решения (от 5 до 2000 символов).') { super(message); this.name = 'ReviewValidationError'; }
 }
 
 export function moderationPermission(action: ReviewAction): Permission {
@@ -26,15 +26,17 @@ export function canModerate(role: Role, action: ReviewAction): boolean {
 
 export async function listReviewQueue(
   db: Pick<Client, 'execute'>, actor: PublicAccount,
-): Promise<{ id: string; title: string; attributedAuthor: string; status: string; version: number; rightsStatus: string; submittedAt: string | null }[]> {
+): Promise<{ id: string; title: string; body: string; sourceUrl: string | null; attributedAuthor: string; status: string; version: number; rightsStatus: string; submittedAt: string | null }[]> {
   if (!can(actor.role, 'article:review')) throw new ReviewDenied();
   const result = await db.execute({
-    sql: `SELECT id, title, attributed_author_name, status, version, rights_status, submitted_at
-          FROM articles WHERE status IN ('submitted','under_review')
+    sql: `SELECT id, title, body, source_url, attributed_author_name, status, version, rights_status, submitted_at
+          FROM articles WHERE status IN ('submitted','under_review') AND (? = 'superuser' OR submitter_id != ?)
           ORDER BY submitted_at ASC, id ASC LIMIT 100`,
+    args: [actor.role, actor.id],
   });
   return result.rows.map(row => ({
-    id: String(row.id), title: String(row.title), attributedAuthor: String(row.attributed_author_name),
+    id: String(row.id), title: String(row.title), body: String(row.body),
+    sourceUrl: row.source_url === null ? null : String(row.source_url), attributedAuthor: String(row.attributed_author_name),
     status: String(row.status), version: Number(row.version),
     rightsStatus: String(row.rights_status),
     submittedAt: row.submitted_at === null ? null : String(row.submitted_at),
@@ -43,9 +45,9 @@ export async function listReviewQueue(
 
 const transitions: Record<ReviewAction, readonly string[]> = {
   take: ['submitted'],
-  changes_requested: ['under_review'],
-  rejected: ['under_review'],
-  approved: ['under_review'],
+  changes_requested: ['submitted','under_review'],
+  rejected: ['submitted','under_review'],
+  approved: ['submitted','under_review'],
   hidden: ['published'],
 };
 const toStatus: Record<ReviewAction, string> = {
@@ -85,7 +87,7 @@ export async function reviewArticle(
         Number(previous.rows[0]?.version) !== expectedVersion) throw new ReviewConflict();
     if (action === 'approved' && (!rightsConfirmed ||
       !['own','permission'].includes(String(previous.rows[0]?.rights_status)))) {
-      throw new ReviewValidationError();
+      throw new ReviewValidationError('Для публикации нужно подтвердить авторство или разрешение автора. Если прав пока нет, верни текст на доработку.');
     }
     const next = action === 'approved' ? 'published' : toStatus[action];
     const update = await tx.execute({
