@@ -17,7 +17,14 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   try {
     const rate = await guardPublicWrite(database(),'auth-login',clientAddress);
     if(!rate.allowed) return throttledResponse(rate.retryAfter);
-  }catch {
+  }catch (error) {
+    // Log only a safe error class/code, never request data, IP, token or SQL text.
+    const code=(error as {code?:unknown})?.code;
+    console.error('[auth-rate-limit]', {
+      errorType: error instanceof Error ? error.name : 'UnknownError',
+      code: typeof code === 'string' && /^[A-Z0-9_]{2,60}$/.test(code) ? code : undefined,
+      clientAddressValid: typeof clientAddress === 'string',
+    });
     return jsonResult(503,{error:'Защита от частых запросов временно недоступна.'});
   }
   try {
