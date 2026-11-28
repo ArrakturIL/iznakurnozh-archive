@@ -10,7 +10,7 @@ export function claimHash(token:unknown):string{
 }
 export interface RemovalAppealRecord{
  id:string;requestId:string;sourceUrl:string|null;articleId:string|null;reason:string;
- status:'pending'|'upheld'|'denied';originalResolver:string|null;
+ status:'pending'|'upheld'|'denied';originalResolver:string|null;originalResolverRole:string|null;
  response:string|null;explanation:string;createdAt:string;
 }
 function reasoning(value:unknown){
@@ -63,12 +63,14 @@ export async function listRemovalAppealsForReview(db:Pick<Client,'execute'>,acto
  const staff=await db.execute({sql:"SELECT role,status FROM users WHERE id=?",args:[actorId]});
  if(staff.rows[0]?.status!=='active'||!['admin','superuser'].includes(String(staff.rows[0]?.role)))throw new RemovalDeniedError();
  const r=await db.execute({sql:`SELECT ap.id,ap.request_id,ap.explanation,ap.status,ap.response,ap.created_at,
-    r.source_url,r.article_id,r.reason,r.resolved_by
+    r.source_url,r.article_id,r.reason,r.resolved_by,u.role AS original_resolver_role
     FROM removal_appeals ap JOIN removal_requests r ON r.id=ap.request_id
+    LEFT JOIN users u ON u.id=r.resolved_by
     WHERE ap.status='pending' ORDER BY ap.created_at ASC LIMIT 100`});
  return r.rows.map(a=>({id:String(a.id),requestId:String(a.request_id),sourceUrl:a.source_url===null?null:String(a.source_url),
   articleId:a.article_id===null?null:String(a.article_id),reason:String(a.reason),
   status:a.status as RemovalAppealRecord['status'],originalResolver:a.resolved_by===null?null:String(a.resolved_by),
+  originalResolverRole:a.original_resolver_role===null?null:String(a.original_resolver_role),
   response:a.response===null?null:String(a.response),explanation:String(a.explanation),createdAt:String(a.created_at)}));
 }
 export async function decideRemovalAppeal(
@@ -84,7 +86,10 @@ export async function decideRemovalAppeal(
    FROM removal_appeals ap JOIN removal_requests r ON r.id=ap.request_id WHERE ap.id=?`,args:[appealId]});
   const a=res.rows[0];
   if(!a||a.status!=='pending'||a.request_status!=='rejected')throw new RemovalConflictError();
-  if(a.resolved_by===actorId)throw new RemovalDeniedError();
+  const original=a.resolved_by===null?null:await tx.execute({sql:'SELECT role FROM users WHERE id=?',args:[a.resolved_by]});
+  const originalOwner=original?.rows[0]?.role==='superuser';
+  if(originalOwner&&staff.rows[0]?.role!=='superuser')throw new RemovalDeniedError();
+  if(a.resolved_by===actorId&&staff.rows[0]?.role!=='superuser')throw new RemovalDeniedError();
   if(decision==='upheld'){
    const update=await tx.execute({sql:`UPDATE removal_requests SET status='pending',resolved_by=NULL,resolved_at=NULL
      WHERE id=? AND status='rejected'`,args:[a.request_id]});

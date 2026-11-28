@@ -38,7 +38,7 @@ const date=(value:string)=>new Date(value).toLocaleDateString('ru-RU',{day:'2-di
         <p>Автор обращения: {selected.appellantLogin}</p>
         <div class="cabinet-prose">{selected.explanation}</div>
         {selected.evidenceUrl&&<p><a href={selected.evidenceUrl} target="_blank" rel="noopener noreferrer">Доказательства</a></p>}
-        {selected.originalActorId===account?.id?<p class="account-note" role="status">Ты принимал исходное решение. Его должен пересмотреть другой администратор или владелец.</p>:
+        {(selected.originalActorId===account?.id&&account?.role!=='superuser')||(selected.originalActorRole==='superuser'&&account?.role!=='superuser')?<p class="account-note" role="status">Ты принимал исходное решение. Его должен пересмотреть другой администратор или владелец.</p>:
           selected.appellantId===account?.id?<p class="account-note" role="status">Нельзя рассматривать собственное обжалование.</p>:
           <form class="account-fields cabinet-decision" data-appeal-decision data-id={selected.id}>
             <label class="account-field__label" for="appeal-response">Обоснование решения</label>
@@ -60,7 +60,7 @@ const date=(value:string)=>new Date(value).toLocaleDateString('ru-RU',{day:'2-di
         <p><strong>Исходное заявление:</strong> {a.reason}</p>
         <p><strong>Почему заявитель не согласен:</strong> {a.explanation}</p>
         <p><a href={'/cabinet/removals?item='+encodeURIComponent(a.requestId)}>История заявления</a></p>
-        {a.originalResolver===account?.id?<p role="status">Ты отклонил исходное заявление. Обжалование должен рассмотреть другой администратор.</p>:<form class="account-fields" data-removal-appeal-decision data-id={a.id}>
+        {(a.originalResolver===account?.id&&account?.role!=='superuser')||(a.originalResolverRole==='superuser'&&account?.role!=='superuser')?<p role="status">Ты отклонил исходное заявление. Обжалование должен рассмотреть другой администратор.</p>:<form class="account-fields" data-removal-appeal-decision data-id={a.id}>
           <label class="account-field__label" for={'removal-appeal-'+a.id}>Объяснение решения</label>
           <textarea class="account-field__input" name="response" id={'removal-appeal-'+a.id} minlength="10" maxlength="2000" required rows="3"></textarea>
           <div class="cabinet-decision__actions">

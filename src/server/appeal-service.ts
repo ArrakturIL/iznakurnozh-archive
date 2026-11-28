@@ -8,7 +8,7 @@ export class AppealValidation extends Error { constructor(message='Объясн�
 export interface Appeal {
   id:string; articleId:string; title:string; appellantId:string; appellantLogin:string;
   status:'pending'|'upheld'|'denied'; explanation:string; evidenceUrl:string|null;
-  originalActorId:string|null; reviewerId:string|null; reviewerLogin:string|null;
+  originalActorId:string|null; originalActorRole:string|null; reviewerId:string|null; reviewerLogin:string|null;
   response:string|null; createdAt:string; resolvedAt:string|null; articleStatus:string;
 }
 function message(value:unknown,min=10,max=2000):string{
@@ -28,6 +28,7 @@ function project(row:Record<string,unknown>):Appeal{
     status:row.status as Appeal['status'],explanation:String(row.explanation),
     evidenceUrl:row.evidence_url===null?null:String(row.evidence_url),
     originalActorId:row.original_actor_id===null?null:String(row.original_actor_id),
+    originalActorRole:row.original_actor_role===null?null:String(row.original_actor_role),
     reviewerId:row.reviewer_id===null?null:String(row.reviewer_id),
     reviewerLogin:row.reviewer_login===null?null:String(row.reviewer_login),
     response:row.response===null?null:String(row.response),
@@ -36,10 +37,11 @@ function project(row:Record<string,unknown>):Appeal{
   };
 }
 const FIELDS=`SELECT ap.*, a.title,a.status AS article_status, u.login AS appellant_login,
- ru.login AS reviewer_login FROM article_appeals ap
+ ru.login AS reviewer_login,ou.role AS original_actor_role FROM article_appeals ap
  JOIN articles a ON a.id=ap.article_id
  JOIN users u ON u.id=ap.appellant_id
- LEFT JOIN users ru ON ru.id=ap.reviewer_id`;
+ LEFT JOIN users ru ON ru.id=ap.reviewer_id
+ LEFT JOIN users ou ON ou.id=ap.original_actor_id`;
 
 export async function appealArticle(db:Pick<Client,'transaction'>,actorId:string,articleId:string,explanation:unknown,proof:unknown):Promise<string>{
   const reason=message(explanation);
@@ -91,7 +93,11 @@ export async function decideAppeal(db:Pick<Client,'transaction'>,actorId:string,
     const appeal=await tx.execute({sql:"SELECT * FROM article_appeals WHERE id=? LIMIT 1",args:[id]});
     const ap=appeal.rows[0];
     if(!ap||ap.status!=='pending')throw new AppealConflict();
-    if(ap.original_actor_id===actorId||ap.appellant_id===actorId)throw new AppealDenied();
+    if(ap.appellant_id===actorId)throw new AppealDenied();
+    const original=ap.original_actor_id===null?null:await tx.execute({sql:'SELECT role FROM users WHERE id=?',args:[ap.original_actor_id]});
+    const originalOwner=original?.rows[0]?.role==='superuser';
+    if(originalOwner&&actor.rows[0]?.role!=='superuser')throw new AppealDenied();
+    if(ap.original_actor_id===actorId&&actor.rows[0]?.role!=='superuser')throw new AppealDenied();
     const article=await tx.execute({sql:"SELECT status,version,rights_status FROM articles WHERE id=?",args:[ap.article_id]});
     const a=article.rows[0];
     if(!a||Number(a.version)!==Number(ap.article_version)||!['hidden','rejected','changes_requested'].includes(String(a.status)))throw new AppealConflict();
