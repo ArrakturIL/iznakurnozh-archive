@@ -59,11 +59,15 @@ export async function searchPublishedArticles(
   const args: string[] = [];
   let where = publicPredicate;
   if (query) {
-    const term = '%' + query.toLocaleLowerCase('ru')
-      .replaceAll('\\','\\\\').replaceAll('%','\\%').replaceAll('_','\\_') + '%';
-    where += " AND (lower(a.title) LIKE ? ESCAPE '\\' OR lower(a.body) LIKE ? ESCAPE '\\' OR lower(" +
-      authorName + ") LIKE ? ESCAPE '\\')";
-    args.push(term,term,term);
+    const escapeLike = (text: string) => text.replaceAll('\\','\\\\')
+      .replaceAll('%','\\%').replaceAll('_','\\_');
+    const raw = '%' + escapeLike(query) + '%';
+    const lower = '%' + escapeLike(query.toLocaleLowerCase('ru')) + '%';
+    // libSQL lower() only folds ASCII; preserve exact-case Unicode matches too.
+    where += " AND ((lower(a.title) LIKE ? ESCAPE '\\' OR a.title LIKE ? ESCAPE '\\') OR " +
+      "(lower(a.body) LIKE ? ESCAPE '\\' OR a.body LIKE ? ESCAPE '\\') OR " +
+      "(lower(" + authorName + ") LIKE ? ESCAPE '\\' OR (" + authorName + ") LIKE ? ESCAPE '\\'))";
+    args.push(lower,raw,lower,raw,lower,raw);
   }
   if (year) {
     where += ' AND substr(coalesce(a.source_published_at,a.published_at),1,4)=?';
