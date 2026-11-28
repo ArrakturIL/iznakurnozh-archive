@@ -9,6 +9,7 @@ const admin = !!account && can(account.role,'user:manage');
 const sections = [
   {heading:'Моё',links:[{url:'/cabinet',text:'Мои материалы'},{url:'/cabinet/new',text:'Новый материал'}]},
   ...(editor ? [{heading:'Редакция',links:[{url:'/cabinet/admin',text:'Сводка'},{url:'/cabinet/moderation',text:'На проверке'},{url:'/cabinet/removals',text:'Изъятия'}]}] : []),
+  ...(admin ? [{heading:'Пересмотр',links:[{url:'/cabinet/appeals',text:'Обжалования'}]}] : []),
   ...(admin ? [{heading:'Управление',links:[{url:'/cabinet/users',text:'Пользователи'},{url:'/cabinet/audit',text:'Журнал действий'}]}] : [])
 ];
 ---
