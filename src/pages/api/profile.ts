@@ -3,7 +3,7 @@ import { requireAccount } from '../../server/require-account';
 import { database } from '../../server/db';
 import { jsonResult, readJsonObject, validWriteOrigin } from '../../server/http';
 import { getOwnProfile, saveProfile, ProfileConflict, ProfileDenied } from '../../server/profile-service';
-import { ProfileValidationError } from '../../server/profile-validation';
+import { ProfileValidationError, validateProfile } from '../../server/profile-validation';
 import { consumeRateLimit, hashedRateSubject, throttledResponse } from '../../server/rate-limit';
 
 export const prerender = false;
@@ -22,7 +22,6 @@ export const PUT: APIRoute = async ({ request }) => {
   const input = await readJsonObject(request,8192);
   if (!input) return jsonResult(400,{error:'Неверный формат профиля.'});
   try {
-    const {validateProfile} = await import('../../server/profile-validation');
     const parsed = validateProfile(input);
     const secret = process.env.ABUSE_HASH_KEY;
     const rate = await consumeRateLimit(database(),'profile-update',hashedRateSubject(secret,'user:'+account.id));
