@@ -1,6 +1,6 @@
 /** Member dossiers belong to users; public attribution requires an explicit authors.linked_user_id. */
 import { randomUUID } from 'node:crypto';
-import type { Client, Row } from '@libsql/client';
+import type { Client } from '@libsql/client';
 import { can, isRole, type Role } from './roles.ts';
 import {
   defaultProfileSlug, validateProfile, type ProfileInput, type ProfileAvatar, type ProfileLink,

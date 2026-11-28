@@ -4,7 +4,6 @@
 .profile-stamp--signal{--stamp-color:var(--signal)}
 .profile-stamp--ink{--stamp-color:var(--ink)}
 .profile-stamp__emblem{position:absolute;width:28%;height:28%;bottom:3%;right:5%;background:var(--surface)}
-.profile-stamp__emblem[hidden],.profile-stamp__emblem g[hidden]{display:none}
 .profile-stamp__letters{font-size:min(calc(var(--profile-stamp-size)*.34),32px)}
 .profile-dossier{border:1px solid var(--line);border-left:12px solid var(--kraft);border-radius:6px;padding:28px;background:var(--surface);min-width:0}
 .profile-dossier__masthead{display:flex;gap:24px;align-items:center;flex-wrap:wrap}

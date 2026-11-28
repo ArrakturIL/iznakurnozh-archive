@@ -7,8 +7,9 @@
   type Draft={displayName:string;slug:string;position:string;occupation:string;location:string;
     bio:string;links:Entry[];avatar:Stamp;showEmail:boolean;version:number};
   function bindProfileEditor() {
-    const form=document.querySelector<HTMLFormElement>('[data-profile-form]');
-    if(!form||form.dataset.bound==='true')return;
+    const candidate=document.querySelector<HTMLFormElement>('[data-profile-form]');
+    if(!candidate||candidate.dataset.bound==='true')return;
+    const form: HTMLFormElement = candidate;
     form.dataset.bound='true';
     const field=(name:string)=>form.elements.namedItem(name) as HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement|null;
     const value=(name:string)=>field(name)?.value??'';
@@ -86,8 +87,8 @@
         if(initials)initials.textContent=letters.slice(0,2);
         const svg=avatar.querySelector<SVGElement>('[data-profile-stamp-emblem]');
         if(svg){
-          svg.hidden=draft.avatar.emblem==='none';
-          svg.querySelectorAll<SVGElement>('[data-emblem]').forEach(g=>{g.hidden=g.dataset.emblem!==draft.avatar.emblem;});
+          svg.style.display=draft.avatar.emblem==='none'?'none':'';
+          svg.querySelectorAll<SVGElement>('[data-emblem]').forEach(g=>{g.style.display=g.dataset.emblem===draft.avatar.emblem?'':'none';});
         }
       }
       const email=preview?.querySelector<HTMLButtonElement>('[data-reveal-email]');
