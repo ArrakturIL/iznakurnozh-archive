@@ -44,3 +44,12 @@ test('sessions are random, hashed and cookie is restricted', () => {
   assert.throws(() => serializeSessionCookie(a.token, 999999999), /lifetime/);
   assert.throws(() => hashSessionToken('../evil'), /Invalid/);
 });
+
+test('password minimum is exactly eight characters', async () => {
+  const input = { username: 'Valid', email: 'test@example.org', password: 'aB3!xY7', passwordConfirm: 'aB3!xY7' };
+  assert.throws(() => validateRegistration(input), /Пароль/);
+  await assert.rejects(() => hashPassword(input.password), /Пароль/);
+  const password = 'aB3!xY7q';
+  assert.equal(validateRegistration({ ...input, password, passwordConfirm: password }).password, password);
+  assert.equal(await verifyPassword(password, await hashPassword(password)), true);
+});

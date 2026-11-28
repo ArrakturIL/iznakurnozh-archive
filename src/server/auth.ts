@@ -5,7 +5,7 @@ const HASH_VERSION = 'scrypt-v1';
 const HASH_BYTES = 64;
 const SESSION_BYTES = 32;
 const SESSION_COOKIE_NAME = '__Host-izna_session';
-const PASSWORD_MIN_LENGTH = 12;
+const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 256;
 
 function deriveKey(password: string, salt: Buffer): Promise<Buffer> {
@@ -60,7 +60,7 @@ export function normalizeContactEmail(value: string): string {
 
 function validatePassword(value: string): void {
   if (typeof value !== 'string' || value.length < PASSWORD_MIN_LENGTH || value.length > PASSWORD_MAX_LENGTH || value.includes('\0')) {
-    throw new RegistrationValidationError('password', 'Пароль должен содержать от 12 до 256 символов.');
+    throw new RegistrationValidationError('password', 'Пароль должен содержать от 8 до 256 символов.');
   }
 }
 

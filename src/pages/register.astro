@@ -34,12 +34,12 @@ const enabled = authEnabled();
           </div>
           <div class="account-field">
             <label class="account-field__label" for="register-password">Пароль</label>
-            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password" name="password" type="password" autocomplete="new-password" minlength="12" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
-            <p class="account-field__hint">Будущие правила паролей и подтверждение почты будут определены при подключении авторизации.</p>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
+            <p class="account-field__hint">От 8 до 256 символов. Рекомендуем использовать длинный уникальный пароль.</p>
           </div>
           <div class="account-field">
             <label class="account-field__label" for="register-password-confirm">Повторите пароль</label>
-            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="12" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" maxlength="256" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
           </div>
           <div class="account-form__actions">
             <button class="account-action" type="submit" disabled={!enabled}>Оформить пропуск</button>
