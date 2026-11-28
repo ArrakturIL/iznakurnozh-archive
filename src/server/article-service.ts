@@ -177,3 +177,15 @@ export async function submitArticle(
   if (!submitted) throw new Error('Submitted article not found');
   return submitted;
 }
+
+/** Article case is private to its submitter or a currently active staff member. */
+export async function readArticleCase(db:Pick<Client,'execute'>,actorId:string,articleId:string):Promise<OwnArticle|null>{
+  const actor=await db.execute({sql:"SELECT role,status FROM users WHERE id=? LIMIT 1",args:[actorId]});
+  if(actor.rows[0]?.status!=='active')return null;
+  const staff=['moderator','admin','superuser'].includes(String(actor.rows[0]?.role));
+  const result=await db.execute({
+    sql:`SELECT ${FIELDS} FROM articles WHERE id=? AND (submitter_id=? OR ?=1) LIMIT 1`,
+    args:[articleId,actorId,staff?1:0]
+  });
+  return result.rows[0]?mapArticle(result.rows[0]):null;
+}
