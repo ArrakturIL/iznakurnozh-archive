@@ -86,7 +86,7 @@ test('public dossier needs explicit archive-author link; hidden content and opte
   assert.equal((await authorForPublishedArticle(db,'00000000-0000-4000-8000-000000000001')).slug,'nemo');
   assert.equal(await authorForPublishedArticle(db,'00000000-0000-4000-8000-000000000002'),null);
   const cards=await listPublicAuthorCards(db);
-  assert.equal(cards.find(x=>x.name==='Неизвестный').slug,null);
+  assert.equal(cards.find(x=>x.name==='Неизвестный').slug,archiveAuthorSlug('Неизвестный','author-2'));
   assert.equal(cards.find(x=>x.name==='немо').slug,'nemo');
   await saveProfile(db,'owner',{...form('nemo',1),showEmail:true},new Date('2026-01-02'));
   assert.equal(await revealPublicEmail(db,'nemo'),'owner@example.org');
