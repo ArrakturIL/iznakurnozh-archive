@@ -6,17 +6,17 @@
 2. Reconcile any status claims against GitHub branch/PR/CI records, deployed Vercel commit and actual site files. If they disagree, **artifacts win**; explicitly correct stale docs.
 3. Work only within the owner's task. Report unrelated issues separately; do not silently expand scope.
 
-## Current phase (verified 2026-11-28; supersedes historical sections below)
+## Current phase (verified 2026-11-28; overrides historical notes below)
 
-- **Production has been deployed, but registration is BROKEN.** PR #10 merged into `main` as `cfd180f`; PR #14 (temporary auth diagnostics) merged as `90145b5`. Vercel Production READY for `90145b5`; live forms render but user registration produced 503. **Do not mark release complete.**
-- The latest official canonical description is [STATUS.md](STATUS.md) and [production auth incident handoff](docs/production-auth-incident-2026-11-28.md). This section **overrides stale statements in older sections below** asserting that PR #10 is draft or `main`/Production are unchanged.
-- Production Turso `iznakurnozh-archive`: 14 tables, schema versions `0001`–`0003`, last read-only counts users=0, articles=0, rate buckets=0. Preview Turso `iznakurnozh-preview-test` is separate, with test users/content. **Do not copy preview data.**
-- Vercel Production `AUTH_ENABLED=true`, `PUBLIC_ARCHIVE_ENABLED=false`, `TAKEDOWN_ENABLED=false`. One shared Sensitive `TURSO_AUTH_TOKEN` targeted to Production+Preview. `TURSO_DATABASE_URL` and `ABUSE_HASH_KEY` configured for Production. Never disclose or overwrite secrets without checking existing scope.
-- `GET /api/health/auth` on production returned 503: `{"db":"unavailable","errorCode":"SERVER_ERROR","clientAddressValid":true,"rateSecretValid":true}`. This excludes missing IP/short HMAC as the cause of that read-only probe, **but does not identify precise database failure**. A permissions hypothesis is unconfirmed. Connected Turso MCP works under different credentials from Vercel.
-- PR #14 added temporary read-only health endpoint and safe rate-limit error logging. Remove/lock diagnostic endpoint once repaired; examine `src/server/db.ts`, `src/server/rate-limit.ts`, `src/pages/api/auth/register.ts`.
-- Mobile cabinet selector, guest login redirect, and theme persistence exist in merged code; owner accepted limited browser QA. Real production registration is a blocking functional defect.
-- **Current owner task: update documents for Claude review only.** No additional production change, merge, deployment, token rotation or data mutation is approved by this documentation request. Keep these docs on a separate branch/PR unless a new explicit `ок` authorizes main.
-- Prior owner said he will handle GitHub branch cleanup himself. No branch deletions now.
+- **First functioning Production release is LIVE.** PR #10 was merged into `main` as `cfd180f`, PR #14 as `90145b5`. Production deployment `dpl_YGzZhSv5v1uZr64LbgKq2dq997rj` is READY on commit `90145b5`; this deploy uses production env flags `AUTH_ENABLED=true`, `PUBLIC_ARCHIVE_ENABLED=true`, `TAKEDOWN_ENABLED=true`.
+- Production Turso `iznakurnozh-archive` has 14 tables, migrations `0001`–`0003`, **one account `немо` with role `superuser` and three published demo-derived stories attributed to `немо`**. User registration was confirmed by owner, and production `/api/health/auth` returned 200 `db=ok`. Public homepage, archive, author listing and all three new article detail pages returned 200, with old fictional author names absent; legacy demo detail URLs returned 404.
+- Fictional demo text **is not genuine archived Facebook content**. It was migrated to production by explicit owner request. Demo data remains in Git for old mockups/fallback but is inactive on live production; never claim it was deleted from source.
+- Production and isolated Preview `iznakurnozh-preview-test` have **separately scoped database-access tokens**, `TURSO_AUTH_TOKEN` targeted to Production vs Preview. Do not reveal values or change secret scopes without specific permission. Site uses only free-tier services.
+- The previous registration 503 was investigated in PR #14; after owner generated a production Turso token, scopes were separated and a fresh production deployment made, `SELECT 1` succeeded. The earlier 503 was a **database connection failure**; no independent proof of precise Turso token rejection code. Preserve history in [production auth incident](docs/production-auth-incident-2026-11-28.md).
+- Features exist in merged code: role-aware cabinet, editing/moderation/appeals/takedown and audit. **Do not claim full production end-to-end QA of every role or appeals.** Email verification/password reset unavailable. Domain EU.org and Resend not active (pending external resolution). Public registration currently enabled, with acknowledged risk.
+- [STATUS.md](STATUS.md) is canonical; [README.md](README.md) is a summary. **Historical sections below were authored before production went live and may refer to PR #10 as unmerged or production as unchanged. Their historical assertions are superseded by this block.**
+- PR #15 updates documentation; **do not merge it** or deploy to production without fresh explicit owner approval. Owner handles old branch cleanup; no branch deletion without explicit permission.
+- Keep `design/mockup-v1/` unchanged. No automated Facebook access or new paid services. Focus on tasks owner explicitly requests.
 
 ## Public API abuse throttling (draft PR #10)
 
