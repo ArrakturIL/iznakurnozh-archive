@@ -4,15 +4,20 @@ import {authEnabled,database} from '../../server/db';
 import {getCurrentAccount} from '../../server/account-service';
 import {sessionCookieValue} from '../../server/http';
 import {listAppealsForReview} from '../../server/appeal-service';
+import {listRemovalAppealsForReview} from '../../server/removal-appeals';
 export const prerender=false;
 Astro.response.headers.set('Cache-Control','private, no-store');
 Astro.response.headers.set('X-Robots-Tag','noindex,nofollow');
 let account=null;
 let appeals=[] as Awaited<ReturnType<typeof listAppealsForReview>>;
+let removalAppeals=[] as Awaited<ReturnType<typeof listRemovalAppealsForReview>>;
 let unavailable=false;
 if(authEnabled())try{
  account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
- if(account&&['admin','superuser'].includes(account.role))appeals=await listAppealsForReview(database(),account.id);
+ if(account&&['admin','superuser'].includes(account.role)){
+   appeals=await listAppealsForReview(database(),account.id);
+   removalAppeals=await listRemovalAppealsForReview(database(),account.id);
+ }
 }catch{unavailable=true;}
 const allowed=!!account&&['admin','superuser'].includes(account.role);
 const selected=appeals.find(a=>a.id===Astro.url.searchParams.get('item'))??appeals[0];
@@ -46,7 +51,25 @@ const date=(value:string)=>new Date(value).toLocaleDateString('ru-RU',{day:'2-di
             <p data-appeal-status role="status" aria-live="polite"></p>
           </form>}
       </section>}
-    </div>:<section class="cabinet-empty"><h2>Новых обжалований нет</h2></section>}
+    </div>:<section class="cabinet-empty"><h2>Обжалований статей нет</h2></section>}
+    {allowed&&removalAppeals.length>0&&<section class="account-panel">
+      <h2 class="account-panel__title">Обжалования отказов в изъятии · {removalAppeals.length}</h2>
+      {removalAppeals.map(a=><article class="cabinet-appeal-entry">
+        <h3>Заявление {a.requestId.slice(0,8)}</h3>
+        {a.articleId&&<p><a href={'/cabinet/articles/'+encodeURIComponent(a.articleId)}>Открыть материал</a></p>}
+        <p><strong>Исходное заявление:</strong> {a.reason}</p>
+        <p><strong>Почему заявитель не согласен:</strong> {a.explanation}</p>
+        <p><a href={'/cabinet/removals?item='+encodeURIComponent(a.requestId)}>История заявления</a></p>
+        {a.originalResolver===account?.id?<p role="status">Ты отклонил исходное заявление. Обжалование должен рассмотреть другой администратор.</p>:<form class="account-fields" data-removal-appeal-decision data-id={a.id}>
+          <label class="account-field__label" for={'removal-appeal-'+a.id}>Объяснение решения</label>
+          <textarea class="account-field__input" name="response" id={'removal-appeal-'+a.id} minlength="10" maxlength="2000" required rows="3"></textarea>
+          <div class="cabinet-decision__actions">
+            <button class="account-action" type="submit" value="upheld">Принять доводы и вернуть заявление в работу</button>
+            <button class="account-action account-action--secondary" type="submit" value="denied">Отклонить обжалование</button>
+          </div><p data-removal-appeal-status role="status" aria-live="polite"></p>
+        </form>}
+      </article>)}
+    </section>}
   </div>
   <script>
     function bindAppealDecisions(){
@@ -74,5 +97,25 @@ const date=(value:string)=>new Date(value).toLocaleDateString('ru-RU',{day:'2-di
       });
     }
     document.addEventListener('astro:page-load',bindAppealDecisions);bindAppealDecisions();
+    function bindRemovalAppeals(){
+      document.querySelectorAll<HTMLFormElement>('[data-removal-appeal-decision]').forEach(form=>{
+        if(form.dataset.bound)return;form.dataset.bound='true';let busy=false;
+        form.addEventListener('submit',async event=>{
+          event.preventDefault();if(busy||!(event.submitter instanceof HTMLButtonElement))return;
+          const status=form.querySelector<HTMLElement>('[data-removal-appeal-status]');if(!status)return;
+          const decision=event.submitter.value;
+          const response=form.querySelector<HTMLTextAreaElement>('textarea[name=response]')?.value;
+          busy=true;status.textContent='Сохраняем…';
+          try{
+            const res=await fetch('/api/moderation/removal-appeals/'+encodeURIComponent(form.dataset.id??''),{
+              method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({decision,response})});
+            const data:{error?:string}=await res.json();
+            if(!res.ok){status.textContent=data.error??'Решение не принято.';return;}
+            window.location.assign('/cabinet/appeals');
+          }catch{status.textContent='Сервис недоступен.';}finally{busy=false;}
+        });
+      });
+    }
+    document.addEventListener('astro:page-load',bindRemovalAppeals);bindRemovalAppeals();
   </script>
 </CabinetLayout>

@@ -32,6 +32,14 @@ export const EVENT_LABELS: Record<string,string> = {
   'role.changed':'изменил роль пользователя',
   'user.status_changed':'изменил доступ пользователя',
   'removal.hide':'скрыл материал по заявлению',
-  'removal.reject':'отклонил заявление'
+  'removal.reject':'отклонил заявление',
+  'article.restored':'восстановил публикацию',
+  'article.purged':'безвозвратно удалил статью',
+  'appeal.submitted':'подал обжалование',
+  'appeal.upheld':'удовлетворил обжалование',
+  'appeal.denied':'отклонил обжалование',
+  'removal.appeal.submitted':'заявитель оспорил отказ',
+  'removal.appeal.upheld':'вернул заявление на рассмотрение',
+  'removal.appeal.denied':'отклонил обжалование отказа'
 };
 export const APPEAL_LABELS: Record<string,string> = {pending:'На рассмотрении',upheld:'Удовлетворено',denied:'Отклонено'};

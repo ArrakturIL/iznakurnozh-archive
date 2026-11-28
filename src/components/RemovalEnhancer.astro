@@ -23,9 +23,13 @@
               website:values.get('website'),
             }),
           });
-          const result:{error?:string}=await response.json();
+          const result:{error?:string;claimCode?:string;id?:string}=await response.json();
           if(!response.ok){note.textContent=result.error??'Не удалось подать заявление.';return;}
-          note.textContent='Заявление получено. Редакция рассмотрит обращение.';
+          note.replaceChildren();
+          const summary=document.createElement('p');summary.textContent='Заявление получено. Сохрани номер и секретный код, чтобы узнать результат или оспорить отказ:';
+          const code=document.createElement('code');code.textContent=(result.id??'')+' / '+(result.claimCode??'');
+          const link=document.createElement('a');link.href='/removal/appeal';link.textContent='Проверить статус или обжаловать отказ';
+          note.append(summary,code,document.createElement('br'),link);
           form.reset();
         }catch{note.textContent='Ошибка соединения. Заявление не отправлено.';}
         finally{button.disabled=false;}
