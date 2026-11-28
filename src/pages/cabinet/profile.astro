@@ -45,6 +45,7 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
       <h1 class="account-title">Мой профиль</h1>
       <p class="account-intro">Расскажи о себе столько, сколько считаешь нужным. Все поля необязательны, подпись по умолчанию — твой логин.</p>
     </header>
+    {!unavailable&&profile&&!dossier&&<p class="account-note">Пока твой аккаунт не связан с записью архивного автора. Заполнять профиль уже можно, но публичная страница появится после подтверждённой привязки авторства.</p>}
     {unavailable||!profile||!preview ? <p role="status" class="account-note">Профиль временно недоступен.</p> :
     <form class="profile-edit" data-profile-form data-profile-login={account?.username??''} data-profile-version={profile.version} data-view="edit" onsubmit="return false">
       <div class="profile-edit__tabs" role="group" aria-label="Режим просмотра профиля">
@@ -138,7 +139,7 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
       <div class="profile-edit__bar">
         <button class="account-action" type="submit" data-profile-save>Сохранить</button>
         <span data-profile-status role="status" aria-live="polite">{profile.updatedAt?'Сохранено':'Пока не сохранено'}</span>
-        <a class="account-inline-link" data-profile-public-link href={'/authors/'+encodeURIComponent(profile.slug)} target="_blank" rel="noopener">Открыть мою страницу</a>
+        {dossier&&<a class="account-inline-link" data-profile-public-link href={'/authors/'+encodeURIComponent(profile.slug)} target="_blank" rel="noopener">Открыть мою страницу</a>}
       </div>
     </form>}
   </div>
