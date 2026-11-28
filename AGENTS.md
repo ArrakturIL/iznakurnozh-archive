@@ -15,7 +15,7 @@
 - The previous registration 503 was investigated in PR #14; after owner generated a production Turso token, scopes were separated and a fresh production deployment made, `SELECT 1` succeeded. The earlier 503 was a **database connection failure**; no independent proof of precise Turso token rejection code. Preserve history in [production auth incident](docs/production-auth-incident-2026-11-28.md).
 - Features exist in merged code: role-aware cabinet, editing/moderation/appeals/takedown and audit. **Do not claim full production end-to-end QA of every role or appeals.** Email verification/password reset unavailable. Domain EU.org and Resend not active (pending external resolution). Public registration currently enabled, with acknowledged risk.
 - [STATUS.md](STATUS.md) is canonical; [README.md](README.md) is a summary. **Historical sections below were authored before production went live and may refer to PR #10 as unmerged or production as unchanged. Their historical assertions are superseded by this block.**
-- PR #15 updates documentation; **do not merge it** or deploy to production without fresh explicit owner approval. Owner handles old branch cleanup; no branch deletion without explicit permission.
+- **Update 2026-11-29:** release PR #22 merged into `main` as `859a3aa` (PRs #15–#21 consolidated, then closed). Production is still `90145b5` because Vercel rejected the deploy (daily Hobby limit); owner redeploys. Branch inventory: `docs/repository-cleanup.md`; owner deletes branches in GitHub UI.
 - Keep `design/mockup-v1/` unchanged. No automated Facebook access or new paid services. Focus on tasks owner explicitly requests.
 
 ## Public API abuse throttling (draft PR #10)
@@ -66,5 +66,5 @@ Current continuation: check GitHub CI for the latest PR #10 SHA, then perform au
 - Inspect the latest source, logs and screenshots before changing behavior. Avoid hardcoded demo-specific assumptions in new data-processing features.
 - Run `npm run check`, `npm run lint`, `npm run build`, `npm run test:e2e`, `npm run check:contrast` for code changes. The Vercel adapter in draft PR #10 does not support `astro preview`: Playwright starts `astro dev`; the production build is checked separately. Report genuine run URLs/results instead of assuming green.
 - Browser test matrix: 7 routes × 3 screen widths × 2 themes, screenshots as Actions artifact. Treat visual approval as owner-provided, not proof of pixel-level diff.
-- Current `site-ci.yml` covers `feat/**` and PRs, not a standalone push to `main`; do not claim main was separately CI-tested without evidence.
+- `site-ci.yml` runs on push to `main`, `feat/**` and on PRs.
 - Update `STATUS.md` at the end of substantial changes: completed, verification links, known gaps, next action, approval boundaries. Keep it under 8 KB and in Russian; keep engineering/agent documentation in English.
