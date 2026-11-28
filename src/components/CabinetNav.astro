@@ -13,7 +13,12 @@ const sections = [
   ...(admin ? [{heading:'Управление',links:[{url:'/cabinet/users',text:'Пользователи'},{url:'/cabinet/audit',text:'Журнал действий'}]}] : [])
 ];
 ---
-{account && <nav class="cabinet-nav" aria-label="Разделы кабинета">
+{account && <nav class="cabinet-nav" aria-label="Разделы кабинета" data-menu-open="false">
+  <button class="cabinet-nav__toggle" type="button" aria-expanded="false" aria-controls="cabinet-nav-sections">
+    <span><strong>Разделы кабинета</strong><small>{account.username} · {ROLE_LABELS_UI[account.role]}</small></span>
+    <span class="cabinet-nav__toggle-symbol" aria-hidden="true">☰</span>
+  </button>
+  <div class="cabinet-nav__body" id="cabinet-nav-sections">
   {sections.map(section=><div class="cabinet-nav__group">
     <div class="cabinet-nav__heading">{section.heading}</div>
     <div class="cabinet-nav__links">{section.links.map(link=><a href={link.url} aria-current={currentPath===link.url?'page':undefined} class="cabinet-nav__link">{link.text}</a>)}</div>
@@ -23,4 +28,27 @@ const sections = [
     <span>{ROLE_LABELS_UI[account.role]}</span>
     <form data-auth-api="/api/auth/logout"><button class="cabinet-nav__logout" type="submit">Выйти</button><span data-auth-status role="status" aria-live="polite"></span></form>
   </div>
+  </div>
 </nav>}
+<script>
+  function bindCabinetMenu() {
+    document.querySelectorAll<HTMLElement>('.cabinet-nav').forEach(nav => {
+      const button = nav.querySelector<HTMLButtonElement>('.cabinet-nav__toggle');
+      if (!button || button.dataset.bound) return;
+      button.dataset.bound = 'true';
+      const setOpen = (open: boolean) => {
+        nav.dataset.menuOpen = String(open);
+        button.setAttribute('aria-expanded', String(open));
+      };
+      button.addEventListener('click', () => setOpen(nav.dataset.menuOpen !== 'true'));
+      nav.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && nav.dataset.menuOpen === 'true') {
+          setOpen(false);
+          button.focus();
+        }
+      });
+    });
+  }
+  document.addEventListener('astro:page-load', bindCabinetMenu);
+  bindCabinetMenu();
+</script>
