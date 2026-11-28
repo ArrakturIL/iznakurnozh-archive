@@ -36,6 +36,7 @@ if(account && can(account.role,'user:manage') && !unavailable){
       <div class="cabinet-stats">
         <a class="cabinet-stat" href="/cabinet/moderation"><strong>{overview.awaitingReview+overview.inReview}</strong><span>На проверке</span></a>
         <a class="cabinet-stat" href="/cabinet/removals"><strong>{overview.pendingRemovals}</strong><span>Изъятия</span></a>
+        {overview.pendingArticleAppeals!==null&&overview.pendingRemovalAppeals!==null&&<a class="cabinet-stat" href="/cabinet/appeals"><strong>{overview.pendingArticleAppeals+overview.pendingRemovalAppeals}</strong><span>Обжалования на рассмотрении</span><small>Статей: {overview.pendingArticleAppeals} · Изъятий: {overview.pendingRemovalAppeals}</small></a>}
         <a class="cabinet-stat" href="/archive"><strong>{overview.published}</strong><span>Опубликовано (скрыто {overview.hidden})</span></a>
         {overview.users!==null&&<a class="cabinet-stat" href="/cabinet/users"><strong>{overview.users}</strong><span>Пользователи</span></a>}
       </div>

@@ -34,3 +34,7 @@
 - Без отдельного конкретного «ок» владельца: **не merge в main, не production deploy, не писать в production Turso, не выполнять реальное удаление, не менять секреты, расписания, платные квоты и сервисы.**
 
 См. [docs/appeals-and-purge.md](docs/appeals-and-purge.md), [docs/roles.md](docs/roles.md), [docs/preview-infrastructure.md](docs/preview-infrastructure.md), [AGENTS.md](AGENTS.md).
+
+## Сводка обжалований
+
+На сводке редакции добавлены серверные счётчики ожидающих обжалований статей и отказов в изъятии (ссылка на `/cabinet/appeals`). Доступны только `admin` и `superuser`, модератору не возвращаются. Подсчёт ведётся по `pending`, завершённые дела исключаются. Регрессионный тест включает обе категории, закрытие и разграничение ролей. Данные не менялись; CI и Preview требуют проверки.

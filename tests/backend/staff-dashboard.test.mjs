@@ -11,6 +11,8 @@ async function fixture(t){
   const db=createClient({url:'file:'+join(dir,'staff.sqlite')});
   t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
   await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql','utf8'));
+  await db.executeMultiple(readFileSync('db/migrations/0002_article_appeals.sql','utf8'));
+  await db.executeMultiple(readFileSync('db/migrations/0003_removal_appeals.sql','utf8'));
   for(const [id,role] of [['u','user'],['m','moderator'],['a','admin'],['s','superuser']]){
     await db.execute({sql:'INSERT INTO users(id,login,email,password_hash,role) VALUES(?,?,?,?,?)',
       args:[id,id,id+'@example.org','testhash',role]});
@@ -30,6 +32,8 @@ test('dashboard counts active work from database, without private contacts',asyn
   assert.equal(mod.awaitingReview,1);
   assert.equal(mod.inReview,1);
   assert.equal(mod.pendingRemovals,1);
+  assert.equal(mod.pendingArticleAppeals,null);
+  assert.equal(mod.pendingRemovalAppeals,null);
   assert.equal(mod.published,1);
   assert.equal(mod.hidden,1);
   assert.equal(mod.users,null);
@@ -37,6 +41,8 @@ test('dashboard counts active work from database, without private contacts',asyn
   assert.equal(JSON.stringify(mod).includes('private@example.org'),false);
   const admin=await loadStaffOverview(db,'a');
   assert.equal(admin.users,4);
+  assert.equal(admin.pendingArticleAppeals,0);
+  assert.equal(admin.pendingRemovalAppeals,0);
   await db.execute({sql:"UPDATE removal_requests SET status='fulfilled' WHERE id='req'"});
   assert.equal((await loadStaffOverview(db,'a')).pendingRemovals,0);
 });
@@ -62,4 +68,24 @@ test('roles and suspension are rechecked on every staff read',async t=>{
   await assert.rejects(()=>listStaffAudit(db,'a'),StaffAccessDenied);
   await db.execute({sql:"UPDATE users SET role='user' WHERE id='m'"});
   await assert.rejects(()=>loadStaffOverview(db,'m'),StaffAccessDenied);
+});
+
+test('summary shows pending appeals of both types only to authorized staff',async t=>{
+  const db=await fixture(t);
+  await db.execute({sql:"INSERT INTO article_appeals(id,article_id,appellant_id,article_version,explanation) VALUES('ap','hid','u',1,'Please reconsider this decision')"});
+  await db.execute({sql:"INSERT INTO removal_appeals(id,request_id,explanation) VALUES('rap','req','Please reconsider the rejection')"});
+  const admin=await loadStaffOverview(db,'a');
+  assert.equal(admin.pendingArticleAppeals,1);
+  assert.equal(admin.pendingRemovalAppeals,1);
+  const owner=await loadStaffOverview(db,'s');
+  assert.equal(owner.pendingArticleAppeals,1);
+  assert.equal(owner.pendingRemovalAppeals,1);
+  const mod=await loadStaffOverview(db,'m');
+  assert.equal(mod.pendingArticleAppeals,null);
+  assert.equal(mod.pendingRemovalAppeals,null);
+  await db.execute("UPDATE article_appeals SET status='denied' WHERE id='ap'");
+  await db.execute("UPDATE removal_appeals SET status='upheld' WHERE id='rap'");
+  const closed=await loadStaffOverview(db,'a');
+  assert.equal(closed.pendingArticleAppeals,0);
+  assert.equal(closed.pendingRemovalAppeals,0);
 });

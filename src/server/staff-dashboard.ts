@@ -10,6 +10,8 @@ export interface StaffOverview {
   awaitingReview: number;
   inReview: number;
   pendingRemovals: number;
+  pendingArticleAppeals: number | null;
+  pendingRemovalAppeals: number | null;
   published: number;
   hidden: number;
   users: number | null;
@@ -52,7 +54,15 @@ export async function loadStaffOverview(
     sql:"SELECT COUNT(*) AS n FROM audit_events WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')",
   });
   let users:number|null=null;
+  let pendingArticleAppeals:number|null=null;
+  let pendingRemovalAppeals:number|null=null;
   if (can(role,'user:manage')) {
+    const pending=await db.execute({
+      sql:`SELECT (SELECT COUNT(*) FROM article_appeals WHERE status='pending') AS article_appeals,
+        (SELECT COUNT(*) FROM removal_appeals WHERE status='pending') AS removal_appeals`,
+    });
+    pendingArticleAppeals=Number(pending.rows[0].article_appeals);
+    pendingRemovalAppeals=Number(pending.rows[0].removal_appeals);
     const total=await db.execute({sql:'SELECT COUNT(*) AS n FROM users'});
     users=Number(total.rows[0].n);
   }
@@ -60,6 +70,8 @@ export async function loadStaffOverview(
     awaitingReview:counts.get('submitted')??0,
     inReview:counts.get('under_review')??0,
     pendingRemovals:Number(removals.rows[0].n),
+    pendingArticleAppeals,
+    pendingRemovalAppeals,
     published:counts.get('published')??0,
     hidden:counts.get('hidden')??0,
     users,
