@@ -277,7 +277,7 @@ export async function revealPublicEmail(db:Pick<Client,'execute'>,slug:string):P
 export async function moderateProfile(
   db:Pick<Client,'transaction'>,actorId:string,targetId:string,action:'hide'|'restore',reason:string,
 ):Promise<void> {
-  if (!/^[a-f0-9-]{36}$/i.test(targetId) || typeof reason!=='string' ||
+  if (typeof targetId!=='string' || targetId.length===0 || targetId.length>64 || typeof reason!=='string' ||
       (action==='hide' && (reason.trim().length<5 || reason.length>1000)) || reason.length>1000)
     throw new ProfileValidationError('Укажи причину (5–1000 символов).','reason');
   const tx=await db.transaction('write');
