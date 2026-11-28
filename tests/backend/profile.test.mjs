@@ -7,7 +7,7 @@ import { createClient } from '@libsql/client';
 import {
   getOwnProfile,saveProfile,getPublicDossier,publicDossierForUser,
   authorForPublishedArticle,revealPublicEmail,moderateProfile,
-  ProfileConflict,ProfileDenied,listPublicAuthorCards,
+  ProfileConflict,ProfileDenied,listPublicAuthorCards,archiveAuthorSlug,getArchiveOnlyDossier,
 } from '../../src/server/profile-service.ts';
 import { defaultProfileSlug,validateProfile,ProfileValidationError } from '../../src/server/profile-validation.ts';
 
@@ -115,4 +115,27 @@ test('profile moderation rejects ordinary users, self-hide and invalid reason',a
   await saveProfile(db,'member',form('avtor'));
   await assert.rejects(()=>moderateProfile(db,'editor','owner','hide','Проверка профиля'),ProfileDenied);
   await moderateProfile(db,'owner','member','hide','Проверка профиля');
+});
+
+test('an unlinked archive author retains a non-account public dossier',async t=>{
+  const db=await setup(t);
+  const slug=archiveAuthorSlug('Неизвестный','author-2');
+  const dossier=await getArchiveOnlyDossier(db,slug);
+  assert.equal(dossier.name,'Неизвестный');
+  assert.equal(dossier.articles.length,1);
+  assert.equal((await listPublicAuthorCards(db)).find(c=>c.name==='Неизвестный').slug,slug);
+  assert.equal(await getArchiveOnlyDossier(db,'archive-not-real'),null);
+  await db.execute({sql:"UPDATE authors SET linked_user_id='member' WHERE id='author-2'"});
+  assert.equal(await getArchiveOnlyDossier(db,slug),null);
+});
+
+test('public projections never include private email; own profile starts with email hidden',async t=>{
+ const db=await setup(t);
+ const own=await getOwnProfile(db,'owner');
+ assert.equal(own.showEmail,false);
+ await saveProfile(db,'owner',form('nemo'));
+ const publicProfile=(await getPublicDossier(db,'nemo')).profile;
+ assert.equal(publicProfile.showEmail,false);
+ assert.equal(JSON.stringify(publicProfile).includes('@example.org'),false);
+ assert.equal(await revealPublicEmail(db,'nemo'),null);
 });
