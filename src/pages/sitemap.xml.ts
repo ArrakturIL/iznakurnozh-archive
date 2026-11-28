@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import {database} from '../server/db';
 import {publicArchiveEnabled} from '../server/public-articles';
 import {publishedArticlePaths} from '../server/public-sitemap';
+import {listPublicAuthorCards} from '../server/profile-service';
 export const prerender=false;
 export const GET:APIRoute=async({request})=>{
   const origin=new URL(request.url).origin;
@@ -9,6 +10,9 @@ export const GET:APIRoute=async({request})=>{
   if(publicArchiveEnabled()){
     try {
       urls.push(...await publishedArticlePaths(database()));
+      const authors=await listPublicAuthorCards(database());
+      urls.push(...authors.filter(a=>a.linked&&!a.hidden&&a.count>0&&a.slug).map(a=>'/authors/'+encodeURIComponent(a.slug!)));
+
     } catch {
       return new Response('Catalogue temporarily unavailable',{status:503,headers:{'Cache-Control':'no-store'}});
     }

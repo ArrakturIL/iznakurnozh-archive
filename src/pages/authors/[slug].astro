@@ -1,0 +1,107 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AuthorDossier from '../../components/AuthorDossier.astro';
+import StampAvatar from '../../components/StampAvatar.astro';
+import { database, authEnabled } from '../../server/db';
+import { getPublicDossier, getArchiveOnlyDossier } from '../../server/profile-service';
+import { getCurrentAccount } from '../../server/account-service';
+import { sessionCookieValue } from '../../server/http';
+import { can } from '../../server/roles';
+import { publicArchiveEnabled } from '../../server/public-articles';
+import '../../styles/author.css';
+import '../../styles/profile.css';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','no-store');
+const slug=Astro.params.slug??'';
+let dossier=null;
+let archived=null;
+let unavailable=false;
+if (publicArchiveEnabled()) {
+  try {
+    dossier=await getPublicDossier(database(),slug);
+    if(dossier?.redirect) return Astro.redirect('/authors/'+encodeURIComponent(dossier.redirect),301);
+    if(!dossier) archived=await getArchiveOnlyDossier(database(),slug);
+  } catch { unavailable=true;Astro.response.status=503; }
+}
+if(!unavailable&&!dossier&&!archived){
+  Astro.response.status=404;
+  Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+}
+let editor=null;
+if(dossier&&authEnabled()){
+  try{
+    const account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    if(account&&can(account.role,'article:review')&&account.id!==dossier.profile.userId &&
+      (dossier.profile.role!=='superuser'||account.role==='superuser')) editor=account;
+  }catch{/* Staff controls are optional; never expose private data. */}
+}
+---
+<BaseLayout title={dossier ? dossier.profile.name+' — Личное дело — Изнакурнож' : archived ? archived.name+' — Изнакурнож' : 'Автор недоступен — Изнакурнож'}>
+  <div class="crumbs"><a href="/">Главная</a> / <a href="/authors">Авторы</a> / Личное дело</div>
+  {unavailable ? <h1 class="page-title">Архив временно недоступен</h1> :
+    dossier ? (
+      <>
+        <AuthorDossier profile={dossier.profile}/>
+        {editor&&<section class="profile-staff" aria-label="Модерация профиля">
+          <h2 class="profile-edit__heading">Редакция · управление личным делом</h2>
+          <form data-profile-moderate data-user-id={dossier.profile.userId} data-action={dossier.profile.hidden?'restore':'hide'}>
+            <label class="account-field" for="profile-moderate-reason">
+              <span class="account-field__label">Причина решения</span>
+              <textarea id="profile-moderate-reason" class="account-field__input" name="reason" maxlength="1000" required={!dossier.profile.hidden}></textarea>
+            </label>
+            <button class="account-action" type="submit">{dossier.profile.hidden?'Восстановить профиль':'Скрыть профиль'}</button>
+            <span data-profile-moderate-status role="status"></span>
+          </form>
+        </section>}
+        {!dossier.profile.hidden&&<section class="profile-publications">
+          <h2>Публикации в фондах</h2>
+          {dossier.profile.articles.length ? <div class="profile-publications__list">{dossier.profile.articles.map(article=>
+            <a class="profile-publications__item" href={`/archive/p/${encodeURIComponent(article.id)}`}><strong>{article.title}</strong><p>{article.publishedAt.slice(0,10)}</p></a>
+          )}</div> : <p>Опубликованных материалов пока нет.</p>}
+        </section>}
+      </>
+    ) : archived ? (
+      <>
+        <section class="profile-dossier">
+          <div class="profile-dossier__masthead"><StampAvatar name={archived.name} size={96}/><div>
+            <div class="kicker">Архивный автор · без аккаунта</div>
+            <h1 class="profile-dossier__name">{archived.name}</h1>
+            <p>Автор материалов, хранящихся в архиве. Личное дело участника не привязано.</p>
+          </div></div>
+        </section>
+        <section class="profile-publications"><h2>Публикации в фондах</h2><div class="profile-publications__list">{archived.articles.map(article=>
+          <a class="profile-publications__item" href={`/archive/p/${encodeURIComponent(article.id)}`}><strong>{article.title}</strong></a>
+        )}</div></section>
+      </>
+    ) : <h1 class="page-title">Такого дела в фондах нет</h1>
+  }
+</BaseLayout>
+<script>
+  function bindModeration() {
+    document.querySelectorAll<HTMLFormElement>('[data-profile-moderate]').forEach(form=>{
+      if(form.dataset.bound==='true')return;
+      form.dataset.bound='true';
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();
+        const userId=form.dataset.userId,action=form.dataset.action;
+        const reason=(form.elements.namedItem('reason') as HTMLTextAreaElement|null)?.value??'';
+        const status=form.querySelector<HTMLElement>('[data-profile-moderate-status]');
+        if(!userId||!action)return;
+        const submit=form.querySelector<HTMLButtonElement>('button[type="submit"]');
+        if(submit)submit.disabled=true;
+        try{
+          const response=await fetch('/api/moderation/profiles/'+encodeURIComponent(userId)+'/'+action,{
+            method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({reason}),
+          });
+          const result:{error?:string}=await response.json();
+          if(!response.ok){if(status)status.textContent=result.error??'Ошибка';return;}
+          window.location.reload();
+        }catch{if(status)status.textContent='Соединение недоступно.';}
+        finally{if(submit)submit.disabled=false;}
+      });
+    });
+  }
+  document.addEventListener('astro:page-load',bindModeration);
+  bindModeration();
+</script>
