@@ -43,7 +43,15 @@
         const expectedStatus=form.dataset.currentStatus;
         if(!id || (expectedStatus!=='active' && expectedStatus!=='suspended'))return;
         const nextStatus=expectedStatus==='active'?'suspended':'active';
-        if(nextStatus==='suspended' && !window.confirm('Приостановить доступ пользователя и отозвать его сессии?'))return;
+        if(nextStatus==='suspended'){
+          const dialog=document.getElementById('user-status-confirm');
+          if(!(dialog instanceof HTMLDialogElement))return;
+          const confirmed=await new Promise<boolean>(resolve=>{
+            dialog.addEventListener('close',()=>resolve(dialog.returnValue==='confirm'),{once:true});
+            dialog.showModal();
+          });
+          if(!confirmed)return;
+        }
         button.disabled=true;
         message.textContent='Сохранение состояния…';
         try{

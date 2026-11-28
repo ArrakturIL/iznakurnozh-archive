@@ -1,12 +1,14 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import CabinetLayout from '../../layouts/CabinetLayout.astro';
+import StatusChip from '../../components/StatusChip.astro';
+import { ROLE_LABELS_UI } from '../../lib/strings.ru';
 import '../../styles/account.css';
 import RoleManagementEnhancer from '../../components/RoleManagementEnhancer.astro';
 import { authEnabled, database } from '../../server/db';
 import { getCurrentAccount } from '../../server/account-service';
 import { listManageableUsers } from '../../server/role-service';
 import { sessionCookieValue } from '../../server/http';
-import { canAssignRole, ROLE_LABELS, type Role } from '../../server/roles';
+import { canAssignRole, type Role } from '../../server/roles';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
@@ -23,53 +25,71 @@ if (authEnabled()) {
 const allowed = !!account && ['admin','superuser'].includes(account.role);
 const assignable: Role[] = ['user','moderator','admin'];
 ---
-<BaseLayout title="Пользователи — Изнакурнож" description="Управление ролями пользователей архива.">
+<CabinetLayout account={account} title="Пользователи — Изнакурнож" description="Роли и доступ к архиву.">
   <div class="account-shell">
-    <div class="account-crumbs"><a href="/">Главная</a> / <a href="/cabinet">Кабинет</a> / Управление</div>
-    <header class="account-head">
-      <div class="account-kicker">Отдел доступа</div>
-      <h1 class="account-title">Управление пользователями</h1>
-      <p class="account-intro">Смена ролей фиксируется в журнале. Назначить суперпользователя здесь невозможно.</p>
-    </header>
-    {!allowed || unavailable ? (
-      <section class="account-panel">
-        <h2 class="account-panel__title">Доступ ограничен</h2>
-        <p class="account-note" role="status">{unavailable ? 'Сервис временно недоступен.' : 'Раздел доступен только администраторам и владельцу.'}</p>
-        <a class="account-inline-link" href="/cabinet">Вернуться в кабинет</a>
-      </section>
-    ) : users.length ? (
-      <div class="account-card-grid">
-        {users.map(user => (
-          <section class="account-panel" aria-label={user.username}>
-            <div class="account-panel__top"><span>Учётная запись</span><span>{user.status}</span></div>
-            <h2 class="account-panel__title">{user.username}</h2>
-            <p>Текущая роль: {ROLE_LABELS[user.role]}</p>
-            {user.role === 'superuser' ? <p class="account-note">Владелец проекта. Полный доступ; защита от случайной потери прав.</p> : <>
-            <form class="account-fields" data-role-form data-user-id={user.id} data-current-role={user.role}>
-              <div class="account-field">
-                <label class="account-field__label" for={'role-' + user.id}>Новая роль</label>
-                <select class="account-field__input" id={'role-' + user.id} name="role" required>
-                  <option value="" selected>Выберите роль</option>
-                  {assignable.filter(role => role !== user.role && canAssignRole(account?.role ?? 'user', role))
-                    .map(role => <option value={role}>{ROLE_LABELS[role]}</option>)}
-                </select>
-              </div>
-              <button class="account-action" type="submit" disabled={user.status !== 'active' || user.id === account?.id || !assignable.some(role => role !== user.role && canAssignRole(account?.role ?? 'user',role))}>Изменить роль</button>
-              <p class="account-field__hint" data-role-status role="status" aria-live="polite"></p>
-            </form>
-            {(user.status === 'active' || user.status === 'suspended') && (
-              <form class="account-fields" data-user-status-form data-user-id={user.id} data-current-status={user.status}>
-                <button class="account-action account-action--secondary" type="submit" disabled={user.id === account?.id}>
-                  {user.status === 'active' ? 'Приостановить доступ' : 'Восстановить доступ'}
-                </button>
-                <p class="account-field__hint" data-user-status-message role="status" aria-live="polite"></p>
-              </form>
-            )}
-            </>}
-          </section>
-        ))}
-      </div>
-    ) : <section class="account-panel"><h2 class="account-panel__title">Пользователей пока нет</h2></section>}
+    <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Пользователи</div>
+    <header class="account-head"><h1 class="account-title">Пользователи</h1><p class="account-intro">Здесь можно изменить роли и доступ. Все действия записываются в журнал.</p></header>
+    {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Управление доступно администратору и владельцу.'}</p></section>:<>
+      <label class="account-field" for="users-search"><span class="account-field__label">Найти по логину</span><input class="account-field__input" id="users-search" type="search" placeholder="Имя пользователя" autocomplete="off"/></label>
+      {users.length?<div class="account-panel cabinet-table-wrap">
+        <table class="cabinet-table"><thead><tr><th scope="col">Логин</th><th scope="col">Роль</th><th scope="col">Статус</th><th scope="col">Регистрация</th><th scope="col">Действия</th></tr></thead><tbody>
+          {users.map(user=><tr data-user-row data-login={user.username.toLocaleLowerCase('ru-RU')}>
+            <td data-label="Логин">{user.username}{user.id===account?.id?' (ты)':''}</td>
+            <td data-label="Роль">{ROLE_LABELS_UI[user.role]}</td>
+            <td data-label="Статус"><StatusChip status={user.status}/></td>
+            <td data-label="Регистрация" title="Сервер пока не возвращает дату регистрации">—</td>
+            <td data-label="Действия">
+              {user.role==='superuser'||user.id===account?.id?<span class="account-field__hint">Владелец защищён от изменения своих прав и блокировки</span>:<div class="cabinet-user-actions">
+                <details><summary>Изменить роль</summary>
+                  <form class="account-fields" data-role-form data-user-id={user.id} data-current-role={user.role}>
+                    <label class="account-field__label" for={'role-'+user.id}>Новая роль</label>
+                    <select class="account-field__input" id={'role-'+user.id} name="role" required>
+                      <option value="" selected>Выбери роль</option>
+                      {assignable.filter(role=>role!==user.role&&canAssignRole(account?.role??'user',role)).map(role=><option value={role}>{ROLE_LABELS_UI[role]}</option>)}
+                    </select>
+                    <button class="account-action" type="submit" disabled={user.status!=='active'}>Сохранить</button>
+                    <button class="account-action account-action--secondary" type="button" data-role-cancel>Отмена</button>
+                    <p class="account-field__hint" data-role-status role="status" aria-live="polite"></p>
+                  </form>
+                </details>
+                {(user.status==='active'||user.status==='suspended')&&<form data-user-status-form data-user-id={user.id} data-current-status={user.status}>
+                  <button class="account-action account-action--secondary" type="submit">{user.status==='active'?'Приостановить':'Восстановить'}</button>
+                  <span class="account-field__hint" data-user-status-message role="status" aria-live="polite"></span>
+                </form>}
+              </div>}
+            </td>
+          </tr>)}
+        </tbody></table>
+      </div>:<section class="cabinet-empty"><h2>Пользователей нет</h2></section>}
+    </>}
   </div>
-  <RoleManagementEnhancer />
-</BaseLayout>
+  <dialog id="user-status-confirm" class="cabinet-dialog" aria-labelledby="user-status-confirm-title">
+    <h2 id="user-status-confirm-title">Приостановить доступ?</h2>
+    <p>Активные сессии пользователя будут завершены.</p>
+    <form method="dialog" class="cabinet-decision__actions">
+      <button class="account-action account-action--secondary" value="cancel">Отмена</button>
+      <button class="account-action" value="confirm">Приостановить</button>
+    </form>
+  </dialog>
+  <RoleManagementEnhancer/>
+  <script>
+    function bindUsersUI(){
+      const input=document.getElementById('users-search');
+      if(input instanceof HTMLInputElement && !input.dataset.bound){
+        input.dataset.bound='true';
+        input.addEventListener('input',()=>{
+          const query=input.value.trim().toLocaleLowerCase('ru-RU');
+          document.querySelectorAll<HTMLElement>('[data-user-row]').forEach(row=>{
+            row.hidden=!(row.dataset.login??'').includes(query);
+          });
+        });
+      }
+      document.querySelectorAll<HTMLButtonElement>('[data-role-cancel]').forEach(button=>{
+        if(button.dataset.bound)return;button.dataset.bound='true';
+        button.addEventListener('click',()=>{const details=button.closest('details');if(details)details.open=false;});
+      });
+    }
+    document.addEventListener('astro:page-load',bindUsersUI);
+    bindUsersUI();
+  </script>
+</CabinetLayout>
