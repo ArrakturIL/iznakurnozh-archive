@@ -1,5 +1,8 @@
 # Turso: evaluation and access setup
 
+> **Обновление 28.11.2026:** ниже сохранён исторический план и устаревшие утверждения о том, что production не изменён. Фактически backend из PR #10 уже слит в main, production Turso имеет миграции 0001–0003, а регистрация на публичном сайте сейчас завершается 503 из-за неустановленной причины ошибки соединения приложения с Turso. См. [актуальный STATUS](../STATUS.md) и [передачу инцидента Claude](production-auth-incident-2026-11-28.md). Не считать отсутствие email-подтверждения причиной текущего отказа. Секреты не раскрывать.
+
+
 Status: **Turso selected and initial database provisioned; backend integration not yet implemented**.
 Last reviewed: **2026-11-23**.
 The owner explicitly approved first database creation and documentation synchronization on 2026-11-23. Future SQL schema migrations, production data writes, app credentials, schedules or paid services still need specific approval.
