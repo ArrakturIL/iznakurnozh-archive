@@ -1,0 +1,41 @@
+<script>
+  function bindRemovals(){
+    document.querySelectorAll<HTMLFormElement>('[data-removal-form]').forEach(form=>{
+      if(form.dataset.bound==='true')return;
+      form.dataset.bound='true';
+      const note=form.querySelector<HTMLElement>('[data-removal-message]');
+      const button=form.querySelector<HTMLButtonElement>('button[type=submit]');
+      if(!note||!button)return;
+      form.addEventListener('submit',async(event)=>{
+        event.preventDefault();
+        if(button.disabled)return;
+        button.disabled=true;
+        note.textContent='Заявление отправляется…';
+        const values=new FormData(form);
+        try{
+          const response=await fetch('/api/removal',{
+            method:'POST',credentials:'same-origin',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({
+              sourceUrl:values.get('sourceUrl'),
+              contact:values.get('contact'),
+              comment:values.get('comment'),
+              website:values.get('website'),
+            }),
+          });
+          const result:{error?:string;claimCode?:string;id?:string}=await response.json();
+          if(!response.ok){note.textContent=result.error??'Не удалось подать заявление.';return;}
+          note.replaceChildren();
+          const summary=document.createElement('span');summary.textContent='Заявление получено. Сохрани номер и секретный код, чтобы узнать результат или оспорить отказ:';
+          const code=document.createElement('code');code.style.cssText='display:block;overflow-wrap:anywhere;margin:10px 0';code.textContent=(result.id??'')+' / '+(result.claimCode??'');
+          const link=document.createElement('a');link.href='/removal/appeal';link.textContent='Проверить статус или обжаловать отказ';
+          note.append(summary,code,document.createElement('br'),link);
+          form.reset();
+        }catch{note.textContent='Ошибка соединения. Заявление не отправлено.';}
+        finally{button.disabled=false;}
+      });
+    });
+  }
+  document.addEventListener('astro:page-load',bindRemovals);
+  bindRemovals();
+</script>

@@ -1,0 +1,70 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {removalIntakeEnabled} from '../../server/removal-service';
+import '../../styles/about.css';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex,nofollow');
+const enabled=removalIntakeEnabled();
+---
+<BaseLayout title="Обжаловать отказ в изъятии — Изнакурнож">
+  <div class="crumbs"><a href="/">Главная</a> / <a href="/removal">Изъятие текста</a> / Обжалование</div>
+  <h1 class="page-title">Обжаловать решение по заявлению</h1>
+  <p>Аккаунт не нужен. Используй номер заявления и секретный код, выданные после его отправки. Если код утерян, подай новое заявление с объяснением обстоятельств.</p>
+  <form class="request" data-claim-form style="max-width:650px;margin-block:24px" aria-label="Проверка заявления">
+    <h2 class="request__title">Проверка и обжалование</h2>
+    <div class="field"><label class="field__label" for="claim-id">Номер заявления</label><input class="field__control" id="claim-id" name="requestId" required autocomplete="off" disabled={!enabled}/></div>
+    <div class="field"><label class="field__label" for="claim-code">Секретный код</label><input class="field__control" id="claim-code" name="claimCode" required autocomplete="off" disabled={!enabled}/></div>
+    <button class="request__btn" type="button" data-claim-check disabled={!enabled}>Проверить решение</button>
+    <p data-claim-status role="status" aria-live="polite"></p>
+    <fieldset data-claim-appeal hidden>
+      <legend>Оспорить отказ</legend>
+      <div class="field"><label class="field__label" for="claim-explanation">Почему ты не согласен?</label><textarea class="field__control" name="explanation" id="claim-explanation" minlength="10" maxlength="2000" required placeholder="Что редакция не учла и почему заявление стоит рассмотреть снова?"></textarea></div>
+      <div class="field"><label class="field__label" for="claim-proof">Ссылка на доказательство (необязательно)</label><input class="field__control" type="url" id="claim-proof" name="evidenceUrl"/></div>
+      <button class="request__btn" type="submit">Отправить обжалование</button>
+    </fieldset>
+  </form>
+  <script>
+    function bindClaimPage(){
+      const form=document.querySelector<HTMLFormElement>('[data-claim-form]');
+      if(!form||form.dataset.bound)return;form.dataset.bound='true';
+      const check=form.querySelector<HTMLButtonElement>('[data-claim-check]');
+      const status=form.querySelector<HTMLElement>('[data-claim-status]');
+      const fieldset=form.querySelector<HTMLFieldSetElement>('[data-claim-appeal]');
+      if(!check||!status||!fieldset)return;
+      const values=()=>{const data=new FormData(form);return Object.fromEntries(data.entries());};
+      async function request(url:string,data:object){
+        const response=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+        const result:{error?:string;case?:{status:string;response:string|null;appealStatus:string|null;appealResponse:string|null;articleStatus:string|null}}=await response.json();
+        if(!response.ok)throw new Error(result.error??'Не удалось проверить заявление.');
+        return result;
+      }
+      const code=form.querySelector<HTMLInputElement>('[name=claimCode]');
+      const id=form.querySelector<HTMLInputElement>('[name=requestId]');
+      for(const el of [code,id])el?.addEventListener('input',()=>{fieldset.hidden=true;status.textContent='';});
+      check.addEventListener('click',async()=>{
+        check.disabled=true;fieldset.hidden=true;status.textContent='Проверяем…';
+        try{
+          const data=await request('/api/removal/lookup',values());const item=data.case;
+          if(!item){status.textContent='Нет ответа.';return;}
+          const label=item.status==='rejected'?'Заявление отклонено':item.status==='fulfilled'?(item.articleStatus==='published'?'Скрытие пересмотрено, статья восстановлена':'Материал скрыт'):'Заявление на рассмотрении';
+          status.textContent=label+(item.response?'. Причина: '+item.response:'')+(item.appealStatus?' · Обжалование: '+(item.appealStatus==='pending'?'на рассмотрении':item.appealStatus==='upheld'?'удовлетворено':'отклонено')+(item.appealResponse?'. '+item.appealResponse:''):'');
+          if(item.status==='rejected'&&!item.appealStatus)fieldset.hidden=false;
+        }catch(err){status.textContent=err instanceof Error?err.message:'Соединение недоступно.';}
+        finally{check.disabled=false;}
+      });
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();if(fieldset.hidden)return;
+        const btn=form.querySelector<HTMLButtonElement>('button[type=submit]');
+        if(!btn||btn.disabled)return;btn.disabled=true;status.textContent='Отправляем обжалование…';
+        try{
+          await request('/api/removal/appeal',values());
+          status.textContent='Возражение принято. Вернись сюда с номером и кодом, чтобы узнать результат.';
+          fieldset.hidden=true;
+        }catch(err){status.textContent=err instanceof Error?err.message:'Соединение недоступно.';}
+        finally{btn.disabled=false;}
+      });
+    }
+    document.addEventListener('astro:page-load',bindClaimPage);bindClaimPage();
+  </script>
+</BaseLayout>

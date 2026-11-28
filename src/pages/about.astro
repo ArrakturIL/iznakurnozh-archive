@@ -13,14 +13,11 @@ import '../styles/about.css';
       <section class="clause"><div class="clause__num">§ 3</div><h2 class="clause__title">Что не публикуем</h2><p>Имена и профили комментаторов, личные данные, закрытые материалы. Комментарии к постам пока не показываются вовсе.</p></section>
       <section class="clause"><div class="clause__num">§ 4</div><h2 class="clause__title">Почему «Изнакурнож»</h2><p>Так называется группа, а название взято из «Понедельник начинается в субботу» братьев Стругацких — табличка на избушке на курьих ножках. Отсюда и НИИЧАВО, и картотека, и штампы.</p></section>
     </div>
-    <form class="request" aria-labelledby="req-h" onsubmit="return false">
+    <section class="request" aria-labelledby="req-h">
       <div class="request__head"><span>Форма № 7-И</span><span>Отдел хранения</span></div>
       <h2 class="request__title" id="req-h">Заявление об изъятии текста</h2>
-      <div class="field"><label class="field__label" for="r-link">Ссылка на текст в архиве или в группе</label><input class="field__control" id="r-link" type="url" placeholder="https://" disabled /></div>
-      <div class="field"><label class="field__label" for="r-contact">Как с вами связаться</label><input class="field__control" id="r-contact" type="text" placeholder="почта или имя в Facebook" disabled /></div>
-      <div class="field"><label class="field__label" for="r-note">Комментарий (необязательно)</label><textarea class="field__control" id="r-note" disabled></textarea></div>
-      <button class="request__btn" type="submit" disabled>Подать заявление</button>
-      <p class="request__note" role="status">Приём заявлений пока не подключён. Форма станет доступна после настройки адреса для обращений и порядка обработки запросов. Данные здесь не отправляются и не сохраняются.</p>
-    </form>
+      <p>Автор или правообладатель может обратиться с просьбой скрыть материал. Регистрация не требуется.</p>
+      <a class="request__btn" style="display:inline-flex;align-items:center;text-decoration:none" href="/removal">Открыть заявление</a>
+    </section>
   </div>
 </BaseLayout>

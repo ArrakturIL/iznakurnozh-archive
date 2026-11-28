@@ -16,6 +16,9 @@ test('about page is honest about unavailable takedown submission', async ({ page
   await page.goto('/about');
   await expect(page.getByRole('heading', { name: 'О проекте' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Заявление об изъятии текста' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Открыть заявление' })).toHaveAttribute('href', '/removal');
+  await page.getByRole('link', { name: 'Открыть заявление' }).click();
+  await expect(page).toHaveURL(/\/removal\/?$/);
   await expect(page.getByRole('button', { name: 'Подать заявление' })).toBeDisabled();
   await expect(page.getByRole('status')).toContainText('не подключён');
 });

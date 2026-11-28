@@ -25,23 +25,25 @@ test('sign-in and registration are accessible without pretending auth exists', a
   await expect(page.getByRole('link', { name: 'Ко входу' })).toBeVisible();
 });
 
-test('cabinet links to submission editor and communicates guest state', async ({ page }) => {
+test('guest cabinet link opens sign-in directly, with registration available', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('header a[href="/cabinet"]').click();
+  await expect(page).toHaveURL(/\/login\/?$/);
+  await expect(page.getByRole('heading', { name: 'Вход в архив' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Оформить пропуск' })).toBeVisible();
   await page.goto('/cabinet');
-  await expect(page.getByRole('heading', { name: 'Личный кабинет' })).toBeVisible();
-  await expect(page.getByText('Вы не вошли в аккаунт')).toBeVisible();
-  await page.getByRole('link', { name: 'Подготовить статью' }).click();
-  await expect(page).toHaveURL(/\/cabinet\/new\/?$/);
+  await expect(page).toHaveURL(/\/login\/?$/);
+  await expect(page.getByRole('link', { name: 'Новый материал' })).toHaveCount(0);
 });
 
-test('manual article form accepts draft inputs but never sends without backend', async ({ page }) => {
+test('disabled editor keeps private draft fields read-only', async ({ page }) => {
   await page.goto('/cabinet/new');
-  await expect(page.getByRole('heading', { name: 'Новая статья' })).toBeVisible();
-  await page.getByLabel('Заголовок').fill('Тестовая статья');
-  await page.getByLabel('Автор').fill('Пробный автор');
-  await page.getByLabel('Текст статьи').fill('Первый абзац текста.');
-  await expect(page.getByLabel('Заголовок')).toHaveValue('Тестовая статья');
+  await expect(page.getByRole('heading', { name: 'Новый материал' })).toBeVisible();
+  await expect(page.getByLabel('Заголовок')).toBeDisabled();
+  await expect(page.getByLabel('Текст статьи')).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Сохранить черновик' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Отправить на проверку' })).toBeDisabled();
-  await expect(page.getByText('Данные не отправляются и не сохраняются')).toBeVisible();
+  await expect(page.getByText('Редактор сейчас отключён.')).toBeVisible();
 });
 
 test('new frontend routes render on mobile in dark mode without horizontal overflow', async ({ page }) => {

@@ -1,0 +1,50 @@
+---
+import CabinetLayout from '../../layouts/CabinetLayout.astro';
+import { EVENT_LABELS } from '../../lib/strings.ru';
+import { listStaffAudit } from '../../server/staff-dashboard';
+import '../../styles/account.css';
+import { authEnabled,database } from '../../server/db';
+import { getCurrentAccount } from '../../server/account-service';
+import { sessionCookieValue } from '../../server/http';
+import { loadStaffOverview } from '../../server/staff-dashboard';
+import { can } from '../../server/roles';
+
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+let account=null;
+let overview=null as Awaited<ReturnType<typeof loadStaffOverview>>|null;
+let unavailable=false;
+if(authEnabled()){
+  try{
+    account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    if(account && can(account.role,'article:review'))
+      overview=await loadStaffOverview(database(),account.id);
+  }catch{unavailable=true;}
+}
+const allowed=!!account && can(account.role,'article:review');
+let recentEvents=[] as Awaited<ReturnType<typeof listStaffAudit>>;
+if(account && can(account.role,'user:manage') && !unavailable){
+  try{recentEvents=await listStaffAudit(database(),account.id,5);}catch{/* Audit is optional on summary. */}
+}
+---
+<CabinetLayout account={account} title="Сводка редакции — Изнакурнож">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Сводка</div>
+    <header class="account-head"><h1 class="account-title">Сводка редакции</h1><p class="account-intro">Задачи на проверке и состояние архива.</p></header>
+    {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Нужны права редакции.'}</p></section>:overview?<div>
+      <div class="cabinet-stats">
+        <a class="cabinet-stat" href="/cabinet/moderation"><strong>{overview.awaitingReview+overview.inReview}</strong><span>На проверке</span></a>
+        <a class="cabinet-stat" href="/cabinet/removals"><strong>{overview.pendingRemovals}</strong><span>Изъятия</span></a>
+        {overview.pendingArticleAppeals!==null&&overview.pendingRemovalAppeals!==null&&<a class="cabinet-stat" href="/cabinet/appeals"><strong>{overview.pendingArticleAppeals+overview.pendingRemovalAppeals}</strong><span>Обжалования на рассмотрении</span><small>Статей: {overview.pendingArticleAppeals} · Изъятий: {overview.pendingRemovalAppeals}</small></a>}
+        <a class="cabinet-stat" href="/archive"><strong>{overview.published}</strong><span>Опубликовано (скрыто {overview.hidden})</span></a>
+        {overview.users!==null&&<a class="cabinet-stat" href="/cabinet/users"><strong>{overview.users}</strong><span>Пользователи</span></a>}
+      </div>
+      {account&&can(account.role,'user:manage')&&<section class="account-panel">
+        <div class="cabinet-head"><h2 class="account-panel__title">Последние действия</h2><a class="account-inline-link" href="/cabinet/audit">Весь журнал</a></div>
+        {recentEvents.length?<ul class="cabinet-recent">{recentEvents.map(item=><li><time datetime={item.createdAt}>{item.createdAt.slice(0,16).replace('T',' ')}</time><span>{item.actorLogin??'Система'}: {EVENT_LABELS[item.eventType]??item.eventType}</span></li>)}</ul>:<p>Недавних действий нет.</p>}
+      </section>}
+      <p class="account-note" role="status">Заявления сохраняются в редакционной очереди. Почтовые уведомления пока не подключены.</p>
+    </div>:<section class="cabinet-empty"><h2>Данные пока недоступны</h2></section>}
+  </div>
+</CabinetLayout>

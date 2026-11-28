@@ -1,0 +1,62 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import RemovalEnhancer from '../components/RemovalEnhancer.astro';
+import { removalIntakeEnabled } from '../server/removal-service';
+import '../styles/about.css';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+const enabled=removalIntakeEnabled();
+const url=Astro.url.searchParams.get('url') ?? '';
+const suggestedUrl = /^https:\/\//.test(url) && url.length <= 2048 ? url : '';
+---
+<BaseLayout title="Заявление об изъятии текста — Изнакурнож" description="Обращение автора или правообладателя об изъятии текста из архива.">
+  <div class="crumbs"><a href="/">Главная</a> / <a href="/about">О проекте</a> / Изъятие текста</div>
+  <div class="kicker" style="margin-top:18px">Форма № 7-И · отдел хранения</div>
+  <h1 class="page-title">Заявление об изъятии текста</h1>
+  <div class="memo">
+    <div>
+      <section class="clause">
+        <div class="clause__num">§ 1</div>
+        <h2 class="clause__title">Кому предназначено</h2>
+        <p>Автору текста или правообладателю, который просит скрыть материал из архива. Для заявления не нужен аккаунт.</p>
+      </section>
+      <section class="clause">
+        <div class="clause__num">§ 2</div>
+        <h2 class="clause__title">Что произойдёт</h2>
+        <p>Заявление попадёт в закрытую очередь редакции. После проверки материал можно скрыть. До проверки он не исчезает автоматически.</p>
+      </section>
+      <section class="clause">
+        <div class="clause__num">§ 3</div>
+        <h2 class="clause__title">Конфиденциальность</h2>
+        <p>Контакт для ответа и комментарий не публикуются на сайте. Не отправляйте пароли, документы и иные лишние личные сведения.</p>
+      </section>
+    </div>
+    <form class="request" data-removal-form aria-labelledby="req-h">
+      <div class="request__head"><span>Форма № 7-И</span><span>Отдел хранения</span></div>
+      <h2 class="request__title" id="req-h">Подать заявление</h2>
+      <div class="field">
+        <label class="field__label" for="r-link">Ссылка на текст в архиве или в группе</label>
+        <input class="field__control" id="r-link" name="sourceUrl" type="url" placeholder="https://" maxlength="2048" value={suggestedUrl} required disabled={!enabled}/>
+      </div>
+      <div class="field">
+        <label class="field__label" for="r-contact">Как с вами связаться</label>
+        <input class="field__control" id="r-contact" name="contact" type="text" maxlength="254" placeholder="Почта или имя в Facebook" required disabled={!enabled}/>
+      </div>
+      <div class="field">
+        <label class="field__label" for="r-note">Комментарий (необязательно)</label>
+        <textarea class="field__control" id="r-note" name="comment" maxlength="2000" disabled={!enabled}></textarea>
+      </div>
+      <div style="position:absolute;left:-10000px" aria-hidden="true">
+        <label for="r-website">Не заполнять</label>
+        <input id="r-website" name="website" type="text" tabindex="-1" autocomplete="off"/>
+      </div>
+      <button class="request__btn" type="submit" disabled={!enabled}>Подать заявление</button>
+      <p class="request__note" data-removal-message role="status" aria-live="polite">
+        {enabled ? 'После отправки заявление получит редакция. Автоматического удаления без проверки нет.' : 'Приём заявлений пока не подключён к рабочей базе. Данные не отправляются и не сохраняются.'}
+      </p>
+    </form>
+  </div>
+  <p><a href="/removal/appeal">Проверить статус заявления или обжаловать отказ</a>. Для этого понадобятся номер заявления и секретный код, полученные при отправке.</p>
+  <RemovalEnhancer />
+</BaseLayout>

@@ -1,0 +1,42 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import '../../../styles/post.css';
+import { database } from '../../../server/db';
+import { getPublishedArticle, publicArchiveEnabled } from '../../../server/public-articles';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex');
+const id = Astro.params.id ?? '';
+let article = null;
+if (publicArchiveEnabled()) {
+  try { article = await getPublishedArticle(database(), id); }
+  catch { Astro.response.status = 503; }
+}
+if (!article && Astro.response.status !== 503) Astro.response.status = 404;
+if (article) Astro.response.headers.delete('X-Robots-Tag');
+---
+<BaseLayout title={article ? `${article.title} — Изнакурнож` : 'Материал недоступен — Изнакурнож'}>
+  <div class="crumbs"><a href="/">Главная</a> / <a href="/archive">Архив</a> / Материал</div>
+  {article ? (
+    <article class="case">
+      <div class="case__tab">Архивный материал</div>
+      <div class="case__folder"><div class="case__sheet">
+        <dl class="form">
+          <div class="form__cell"><dt class="form__label">Автор</dt><dd class="form__value">{article.author}</dd></div>
+          <div class="form__cell"><dt class="form__label">В архиве с</dt><dd class="form__value">{article.publishedAt.slice(0,10)}</dd></div>
+          {article.sourcePublishedAt && <div class="form__cell"><dt class="form__label">Дата источника</dt><dd class="form__value">{article.sourcePublishedAt}</dd></div>}
+          {article.sourceUrl && <div class="form__cell"><dt class="form__label">Источник</dt><dd class="form__value"><a href={article.sourceUrl} rel="noopener noreferrer">{article.sourceUrl}</a></dd></div>}
+        </dl>
+        <h1 class="post__title">{article.title}</h1>
+        <div class="prose" style="white-space:pre-wrap">{article.body}</div>
+        <p><a href={`/removal?url=${encodeURIComponent(Astro.url.origin + '/archive/p/' + article.id)}`}>Заявление об изъятии текста</a></p>
+      </div></div>
+    </article>
+  ) : (
+    <section class="case">
+      <h1 class="post__title">Материал недоступен</h1>
+      <p>Публикация не найдена либо была скрыта.</p>
+    </section>
+  )}
+</BaseLayout>

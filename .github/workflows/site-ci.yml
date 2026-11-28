@@ -14,6 +14,32 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - name: Test authentication primitives
+        run: node --experimental-strip-types --test tests/backend/auth.test.mjs
+      - name: Test account flows against local SQLite
+        run: node --experimental-strip-types --test tests/backend/accounts.test.mjs
+      - name: Test role permissions and owner isolation
+        run: node --experimental-strip-types --test tests/backend/roles.test.mjs
+      - name: Test draft lifecycle against local SQLite
+        run: node --experimental-strip-types --test tests/backend/articles.test.mjs
+      - name: Test moderation queue and role management
+        run: node --experimental-strip-types --test tests/backend/moderation.test.mjs
+      - name: Test appeals, reversals and permanent purge in offline SQLite
+        run: node --experimental-strip-types --test tests/backend/appeals.test.mjs
+      - name: Test anonymous removal claim and appeal lifecycle
+        run: node --experimental-strip-types --test tests/backend/removal-appeals.test.mjs
+      - name: Test public publication and takedown lifecycle
+        run: node --experimental-strip-types --test tests/backend/publishing.test.mjs
+      - name: Test staff dashboard counters and audit access
+        run: node --experimental-strip-types --test tests/backend/staff-dashboard.test.mjs
+      - name: Test distributed public-write rate limits
+        run: node --experimental-strip-types --test tests/backend/rate-limit.test.mjs
+      - name: Offline rate-limit burst load test
+        run: node --experimental-strip-types --test tests/backend/rate-load.test.mjs
+      - name: Test public visibility, sitemap and takedown exclusions
+        run: node --experimental-strip-types --test tests/backend/public-visibility.test.mjs
+      - name: Validate offline Turso schema
+        run: python3 -m unittest discover -s tests/backend -p 'test_*.py' -v
       - run: npm run check
       - run: npm run lint
       - run: npm run build

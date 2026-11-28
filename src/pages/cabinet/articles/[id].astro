@@ -1,0 +1,128 @@
+---
+import CabinetLayout from '../../../layouts/CabinetLayout.astro';
+import StatusChip from '../../../components/StatusChip.astro';
+import {authEnabled,database} from '../../../server/db';
+import {getCurrentAccount} from '../../../server/account-service';
+import {sessionCookieValue} from '../../../server/http';
+import {readArticleCase} from '../../../server/article-service';
+import {readArticleHistory} from '../../../server/article-history';
+import {listOwnAppeals,listAppealsForReview} from '../../../server/appeal-service';
+import {EVENT_LABELS} from '../../../lib/strings.ru';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+const id=Astro.params.id??'';
+let account=null;
+let article=null as Awaited<ReturnType<typeof readArticleCase>>;
+let events=[] as Awaited<ReturnType<typeof readArticleHistory>>;
+let appeals=[] as Awaited<ReturnType<typeof listOwnAppeals>>;
+let unavailable=false;
+if(authEnabled()){
+ try {
+   account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+   if(account&&/^[a-f0-9-]{36}$/i.test(id)){
+     article=await readArticleCase(database(),account.id,id);
+     if(article){
+       events=await readArticleHistory(database(),account.id,id);
+       try { appeals=(account.role==='admin'||account.role==='superuser'
+         ? await listAppealsForReview(database(),account.id)
+         : await listOwnAppeals(database(),account.id)).filter(item=>item.articleId===id); }
+       catch {/* Schema migration may not be applied in this Preview yet. */ }
+     }
+   }
+ }catch{unavailable=true;}
+}
+const isAuthor=!!account&&article?.submitterId===account.id;
+const isOwner=account?.role==='superuser';
+const canAppeal=isAuthor&&!!article&&['hidden','rejected','changes_requested'].includes(article.status)
+  &&!appeals.some(item=>item.status==='pending');
+const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+---
+<CabinetLayout account={account} title="Карточка материала — Изнакурнож">
+ <div class="account-shell">
+   <div class="account-crumbs"><a href="/cabinet">Мои материалы</a> / Карточка</div>
+   {!article||unavailable?<section class="account-panel"><h1 class="account-title">Материал недоступен</h1><p>{unavailable?'Сервис временно недоступен.':'Проверь вход и права доступа.'}</p></section>:<>
+     <header class="account-head"><h1 class="account-title">{article.title}</h1><p><StatusChip status={article.status}/> · Обновлено {date(article.updatedAt)}</p></header>
+     {article.status==='hidden'&&<p class="account-note account-note--important" role="status">Материал скрыт от посетителей, но сохранён в архиве. Автор и редакция могут ознакомиться с ним.</p>}
+     {article.status==='rejected'&&<p class="account-note" role="status">Редакция отклонила публикацию. Ты можешь оспорить решение.</p>}
+     <section class="account-panel">
+       <p>Автор: {article.attributedAuthor}</p>
+       {article.sourceUrl&&<p><a href={article.sourceUrl} target="_blank" rel="noopener noreferrer">Оригинальный источник</a></p>}
+       <div class="cabinet-prose">{article.body}</div>
+       {['draft','changes_requested'].includes(article.status)&&isAuthor&&<a class="account-action" href={'/cabinet/new?id='+encodeURIComponent(article.id)}>Редактировать</a>}
+       {article.status==='published'&&<a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(article.id)}>Посмотреть публичную страницу</a>}
+     </section>
+     {events.length>0&&<section class="account-panel">
+       <h2 class="account-panel__title">История решений</h2>
+       <ol class="cabinet-recent">{events.map(e=><li><time datetime={e.createdAt}>{date(e.createdAt)}</time><div><strong>{EVENT_LABELS[e.eventType]??e.eventType}</strong> · {e.actorLogin??'Система'}{e.description&&<p>{e.description}</p>}</div></li>)}</ol>
+     </section>}
+     <section class="account-panel">
+       <h2 class="account-panel__title">Обжалования</h2>
+       {appeals.map(a=><div class="cabinet-appeal-entry"><p><strong>{a.status==='pending'?'На рассмотрении':a.status==='upheld'?'Удовлетворено':'Отклонено'}</strong> · {date(a.createdAt)}</p><p>{a.explanation}</p>{a.response&&<p><strong>Ответ редакции:</strong> {a.response}</p>}</div>)}
+       {canAppeal&&<form class="account-fields" data-case-api={'/api/articles/'+encodeURIComponent(article.id)+'/appeal'}>
+         <label class="account-field__label" for="appeal-explanation">Почему ты не согласен с решением?</label>
+         <textarea class="account-field__input" name="explanation" id="appeal-explanation" rows="4" minlength="10" maxlength="2000" required placeholder="Укажи, какое решение оспариваешь и что редакция могла не учесть."></textarea>
+         <label class="account-field__label" for="appeal-evidence">Ссылка на подтверждение (необязательно)</label>
+         <input class="account-field__input" name="evidenceUrl" id="appeal-evidence" type="url" placeholder="https://"/>
+         <button type="submit" class="account-action">Оспорить решение</button>
+         <p data-case-status role="status" aria-live="polite"></p>
+       </form>}
+       {!canAppeal&&appeals.length===0&&<p>Для этого материала нет открытых обжалований.</p>}
+     </section>
+     {isOwner&&article.status==='hidden'&&<section class="account-panel">
+       <h2 class="account-panel__title">Пересмотреть скрытие</h2>
+       <p>Перед восстановлением повторно проверь права на публикацию.</p>
+       <form class="account-fields" data-case-api={'/api/admin/articles/'+encodeURIComponent(article.id)+'/restore'}>
+         <input type="hidden" name="version" value={article.version}/>
+         <label class="account-field__label" for="restore-reason">Основание восстановления</label>
+         <textarea id="restore-reason" class="account-field__input" name="reason" required minlength="10" maxlength="2000"></textarea>
+         <label><input name="rightsConfirmed" type="checkbox" value="true" required/> Права на публикацию проверены повторно</label>
+         <button class="account-action" type="submit">Восстановить публикацию</button>
+         <p data-case-status role="status" aria-live="polite"></p>
+       </form>
+     </section>}
+     {isOwner&&<section class="account-panel">
+       <details>
+         <summary><strong>Безвозвратное удаление</strong></summary>
+         <p>Это удалит статью, редакции, историю рецензирования и обжалования из рабочей базы. Заявления об изъятии и минимальная запись в журнале останутся для учёта. Отменить действие нельзя.</p>
+         <form class="account-fields" data-case-api={'/api/admin/articles/'+encodeURIComponent(article.id)+'/purge'} data-dangerous>
+           <input type="hidden" name="version" value={article.version}/>
+           <label class="account-field__label" for="purge-reason">Причина полного удаления</label>
+           <textarea name="reason" id="purge-reason" class="account-field__input" required minlength="10" maxlength="2000"></textarea>
+           <label class="account-field__label" for="purge-confirm">Введи УДАЛИТЬ</label>
+           <input name="confirmation" id="purge-confirm" class="account-field__input" required pattern="УДАЛИТЬ" autocomplete="off"/>
+           <button type="submit" class="account-action">Удалить навсегда</button>
+           <p data-case-status role="status" aria-live="polite"></p>
+         </form>
+       </details>
+     </section>}
+   </>}
+ </div>
+ <script>
+   function bindCases(){
+     document.querySelectorAll<HTMLFormElement>('[data-case-api]').forEach(form=>{
+       if(form.dataset.bound)return;form.dataset.bound='true';
+       form.addEventListener('submit',async event=>{
+         event.preventDefault();
+         const status=form.querySelector<HTMLElement>('[data-case-status]');
+         const button=form.querySelector<HTMLButtonElement>('button[type=submit]');
+         if(!status||!button||button.disabled)return;
+         const data=Object.fromEntries(new FormData(form));
+         if(form.dataset.dangerous!==undefined&&!window.confirm('Безвозвратно удалить материал из базы? Это действие нельзя отменить.'))return;
+         button.disabled=true;status.textContent='Сохраняем…';
+         try{
+           const response=await fetch(form.dataset.caseApi??'',{
+             method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+             body:JSON.stringify({ ...data,version:data.version?Number(data.version):undefined,rightsConfirmed:data.rightsConfirmed==='true'})
+           });
+           const result:{error?:string}=await response.json();
+           if(!response.ok){status.textContent=result.error??'Действие не выполнено.';return;}
+           window.location.assign(form.dataset.dangerous!==undefined?'/cabinet':'/cabinet/articles/'+encodeURIComponent(location.pathname.split('/').pop()??''));
+         }catch{status.textContent='Не удалось связаться с сервером.';}
+         finally{button.disabled=false;}
+       });
+     });
+   }
+   document.addEventListener('astro:page-load',bindCases);bindCases();
+ </script>
+</CabinetLayout>

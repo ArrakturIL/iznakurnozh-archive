@@ -1,0 +1,55 @@
+---
+import type { PublicAccount } from '../server/account-service';
+import {can} from '../server/roles';
+import {ROLE_LABELS_UI} from '../lib/strings.ru';
+interface Props { account: PublicAccount | null; currentPath: string; }
+const {account,currentPath} = Astro.props;
+const editor = !!account && can(account.role,'article:review');
+const admin = !!account && can(account.role,'user:manage');
+const sections = [
+  {heading:'Моё',links:[{url:'/cabinet',text:'Мои материалы'},{url:'/cabinet/new',text:'Новый материал'}]},
+  ...(editor ? [{heading:'Редакция',links:[{url:'/cabinet/admin',text:'Сводка'},{url:'/cabinet/moderation',text:'На проверке'},{url:'/cabinet/removals',text:'Изъятия'}]}] : []),
+  ...(admin ? [{heading:'Пересмотр',links:[{url:'/cabinet/appeals',text:'Обжалования'}]}] : []),
+  ...(admin ? [{heading:'Управление',links:[{url:'/cabinet/users',text:'Пользователи'},{url:'/cabinet/audit',text:'Журнал действий'}]}] : [])
+];
+const mobileCurrent = sections.flatMap(section => section.links).find(link => link.url === currentPath)?.url
+  ?? (currentPath.startsWith('/cabinet/articles/') ? '/cabinet' : '/cabinet');
+---
+{account && <nav class="cabinet-nav" aria-label="Разделы кабинета">
+  <div class="cabinet-nav__mobile">
+    <div class="cabinet-nav__mobile-meta"><strong>Личный кабинет</strong><span>{account.username} · {ROLE_LABELS_UI[account.role]}</span></div>
+    <label class="cabinet-nav__mobile-label" for="cabinet-section-select">Перейти в раздел</label>
+    <select class="cabinet-nav__select" id="cabinet-section-select" data-cabinet-switch value={mobileCurrent}>
+      {sections.map(section=><optgroup label={section.heading}>
+        {section.links.map(link=><option value={link.url} selected={link.url===mobileCurrent}>{link.text}</option>)}
+      </optgroup>)}
+    </select>
+  </div>
+  <div class="cabinet-nav__body">
+    {sections.map(section=><div class="cabinet-nav__group">
+      <div class="cabinet-nav__heading">{section.heading}</div>
+      <div class="cabinet-nav__links">{section.links.map(link=><a href={link.url} aria-current={currentPath===link.url?'page':undefined} class="cabinet-nav__link">{link.text}</a>)}</div>
+    </div>)}
+  </div>
+  <div class="cabinet-nav__identity">
+    <strong>{account.username}</strong>
+    <span>{ROLE_LABELS_UI[account.role]}</span>
+    <form data-auth-api="/api/auth/logout"><button class="cabinet-nav__logout" type="submit">Выйти</button><span data-auth-status role="status" aria-live="polite"></span></form>
+  </div>
+</nav>}
+<script>
+  function bindCabinetSectionSelector() {
+    document.querySelectorAll<HTMLSelectElement>('[data-cabinet-switch]').forEach(select => {
+      if (select.dataset.bound === 'true') return;
+      select.dataset.bound = 'true';
+      select.addEventListener('change', () => {
+        const target = select.value;
+        if (target.startsWith('/cabinet') && target !== window.location.pathname) {
+          window.location.assign(target);
+        }
+      });
+    });
+  }
+  document.addEventListener('astro:page-load', bindCabinetSectionSelector);
+  bindCabinetSectionSelector();
+</script>

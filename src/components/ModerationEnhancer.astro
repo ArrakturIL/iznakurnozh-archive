@@ -1,0 +1,58 @@
+---
+// Client enhancement for staff-only moderation actions.
+---
+<script>
+  function bindModeration() {
+    document.querySelectorAll<HTMLFormElement>('[data-review-form]').forEach(form => {
+      if (form.dataset.bound === 'true') return;
+      form.dataset.bound = 'true';
+      const status = form.querySelector<HTMLElement>('[data-review-status]');
+      const buttons = Array.from(form.querySelectorAll<HTMLButtonElement>('button[type=submit]'));
+      let pending = false;
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (!status || pending || !(event.submitter instanceof HTMLButtonElement)) return;
+        const articleId = form.dataset.articleId;
+        const version = Number(form.dataset.version);
+        const action = event.submitter.value;
+        const reason = form.querySelector<HTMLTextAreaElement>('textarea[name=reason]')?.value ?? '';
+        const rightsConfirmed = form.querySelector<HTMLInputElement>('input[name=rightsConfirmed]')?.checked === true;
+        if (!articleId || !action) return;
+        if (action === 'rejected') {
+          const dialog = document.getElementById('moderation-confirm');
+          if (!(dialog instanceof HTMLDialogElement)) return;
+          const confirmed = await new Promise<boolean>(resolve => {
+            dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), {once:true});
+            dialog.showModal();
+          });
+          if (!confirmed) return;
+        }
+        if (action === 'approved' && !rightsConfirmed) {
+          status.textContent = 'Подтверди, что права на публикацию проверены.';
+          return;
+        }
+        pending = true;
+        buttons.forEach(button => { button.disabled = true; });
+        status.textContent = 'Сохранение решения…';
+        try {
+          const response = await fetch('/api/moderation/' + encodeURIComponent(articleId) + '/decision', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({version,action,reason,rightsConfirmed}),
+          });
+          const result: { error?: string } = await response.json();
+          if (!response.ok) {
+            status.textContent = result.error ?? 'Решение отклонено.';
+            return;
+          }
+          window.location.assign('/cabinet/moderation?done=' + encodeURIComponent(action));
+        } catch {
+          status.textContent = 'Соединение недоступно.';
+        } finally { pending = false; buttons.forEach(button => { button.disabled = false; }); }
+      });
+    });
+  }
+  document.addEventListener('astro:page-load', bindModeration);
+  bindModeration();
+</script>

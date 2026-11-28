@@ -1,0 +1,95 @@
+---
+import CabinetLayout from '../../layouts/CabinetLayout.astro';
+import StatusChip from '../../components/StatusChip.astro';
+import { ROLE_LABELS_UI } from '../../lib/strings.ru';
+import '../../styles/account.css';
+import RoleManagementEnhancer from '../../components/RoleManagementEnhancer.astro';
+import { authEnabled, database } from '../../server/db';
+import { getCurrentAccount } from '../../server/account-service';
+import { listManageableUsers } from '../../server/role-service';
+import { sessionCookieValue } from '../../server/http';
+import { canAssignRole, type Role } from '../../server/roles';
+
+export const prerender = false;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+let account = null;
+let users = [] as Awaited<ReturnType<typeof listManageableUsers>>;
+let unavailable = false;
+if (authEnabled()) {
+  try {
+    account = await getCurrentAccount(database(), sessionCookieValue(Astro.request));
+    if (account && ['admin','superuser'].includes(account.role))
+      users = await listManageableUsers(database(), account);
+  } catch { unavailable = true; }
+}
+const allowed = !!account && ['admin','superuser'].includes(account.role);
+const assignable: Role[] = ['user','moderator','admin'];
+---
+<CabinetLayout account={account} title="Пользователи — Изнакурнож" description="Роли и доступ к архиву.">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Пользователи</div>
+    <header class="account-head"><h1 class="account-title">Пользователи</h1><p class="account-intro">Здесь можно изменить роли и доступ. Все действия записываются в журнал.</p></header>
+    {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Управление доступно администратору и владельцу.'}</p></section>:<>
+      <label class="account-field" for="users-search"><span class="account-field__label">Найти по логину</span><input class="account-field__input" id="users-search" type="search" placeholder="Имя пользователя" autocomplete="off"/></label>
+      {users.length?<div class="account-panel cabinet-table-wrap">
+        <table class="cabinet-table"><thead><tr><th scope="col">Логин</th><th scope="col">Роль</th><th scope="col">Статус</th><th scope="col">Регистрация</th><th scope="col">Действия</th></tr></thead><tbody>
+          {users.map(user=><tr data-user-row data-login={user.username.toLocaleLowerCase('ru-RU')}>
+            <td data-label="Логин">{user.username}{user.id===account?.id?' (ты)':''}</td>
+            <td data-label="Роль">{ROLE_LABELS_UI[user.role]}</td>
+            <td data-label="Статус"><StatusChip status={user.status}/></td>
+            <td data-label="Регистрация"><time datetime={user.createdAt}>{new Date(user.createdAt).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'})}</time></td>
+            <td data-label="Действия">
+              {user.role==='superuser'||user.id===account?.id?<span class="account-field__hint">{user.role==='superuser'?'Владелец защищён от изменения роли и блокировки':'Свои права и доступ изменять нельзя'}</span>:<div class="cabinet-user-actions">
+                <details><summary>Изменить роль</summary>
+                  <form class="account-fields" data-role-form data-user-id={user.id} data-current-role={user.role}>
+                    <label class="account-field__label" for={'role-'+user.id}>Новая роль</label>
+                    <select class="account-field__input" id={'role-'+user.id} name="role" required>
+                      <option value="" selected>Выбери роль</option>
+                      {assignable.filter(role=>role!==user.role&&canAssignRole(account?.role??'user',role)).map(role=><option value={role}>{ROLE_LABELS_UI[role]}</option>)}
+                    </select>
+                    <button class="account-action" type="submit" disabled={user.status!=='active'}>Сохранить</button>
+                    <button class="account-action account-action--secondary" type="button" data-role-cancel>Отмена</button>
+                    <p class="account-field__hint" data-role-status role="status" aria-live="polite"></p>
+                  </form>
+                </details>
+                {(user.status==='active'||user.status==='suspended')&&<form data-user-status-form data-user-id={user.id} data-current-status={user.status}>
+                  <button class="account-action account-action--secondary" type="submit">{user.status==='active'?'Приостановить':'Восстановить'}</button>
+                  <span class="account-field__hint" data-user-status-message role="status" aria-live="polite"></span>
+                </form>}
+              </div>}
+            </td>
+          </tr>)}
+        </tbody></table>
+      </div>:<section class="cabinet-empty"><h2>Пользователей нет</h2></section>}
+    </>}
+  </div>
+  <dialog id="user-status-confirm" class="cabinet-dialog" aria-labelledby="user-status-confirm-title">
+    <h2 id="user-status-confirm-title">Приостановить доступ?</h2>
+    <p>Активные сессии пользователя будут завершены.</p>
+    <form method="dialog" class="cabinet-decision__actions">
+      <button class="account-action account-action--secondary" value="cancel">Отмена</button>
+      <button class="account-action" value="confirm">Приостановить</button>
+    </form>
+  </dialog>
+  <RoleManagementEnhancer/>
+  <script>
+    function bindUsersUI(){
+      const input=document.getElementById('users-search');
+      if(input instanceof HTMLInputElement && !input.dataset.bound){
+        input.dataset.bound='true';
+        input.addEventListener('input',()=>{
+          const query=input.value.trim().toLocaleLowerCase('ru-RU');
+          document.querySelectorAll<HTMLElement>('[data-user-row]').forEach(row=>{
+            row.hidden=!(row.dataset.login??'').includes(query);
+          });
+        });
+      }
+      document.querySelectorAll<HTMLButtonElement>('[data-role-cancel]').forEach(button=>{
+        if(button.dataset.bound)return;button.dataset.bound='true';
+        button.addEventListener('click',()=>{const details=button.closest('details');if(details)details.open=false;});
+      });
+    }
+    document.addEventListener('astro:page-load',bindUsersUI);
+    bindUsersUI();
+  </script>
+</CabinetLayout>

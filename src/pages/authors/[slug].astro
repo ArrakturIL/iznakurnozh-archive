@@ -2,22 +2,25 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PostCard from '../../components/PostCard/PostCard.astro';
 import { demoPosts } from '../../lib/demo-posts';
-import type { DemoPost } from '../../lib/demo-posts';
 import '../../styles/author.css';
 
-export function getStaticPaths() {
-  const names = [...new Set(demoPosts.map(post => post.author))];
-  return names.map(name => ({
-    params: { slug: name.toLocaleLowerCase('ru').replace(/\s+/g,'-') },
-    props: { name, posts: demoPosts.filter(post => post.author === name).reverse() },
-  }));
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','no-store');
+import { publicArchiveEnabled } from '../../server/public-articles';
+const live=publicArchiveEnabled();
+const slug=Astro.params.slug??'';
+const name=[...new Set(demoPosts.map(post=>post.author))]
+  .find(author=>author.toLocaleLowerCase('ru').replace(/\s+/g,'-')===slug)??'';
+const posts=demoPosts.filter(post=>post.author===name).reverse();
+if(live || !name){
+  Astro.response.status=404;
+  Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
 }
-interface Props { name: string; posts: DemoPost[]; }
-const { name, posts } = Astro.props;
-const years = [...new Set(posts.map(post => post.year))].sort();
-const initials = name.split(' ').map(word=>word[0]).join('');
+const years=[...new Set(posts.map(post=>post.year))].sort();
+const initials=name.split(' ').map(word=>word[0]).join('');
 ---
-<BaseLayout title={`${name} — Изнакурнож`}>
+<BaseLayout title={name && !live ? `${name} — Изнакурнож` : 'Автор недоступен — Изнакурнож'}>
+  {!live && name ? (<>
   <div class="crumbs"><a href="/">Главная</a> / <a href="/authors">Авторы</a> / {name}</div>
   <section class="dossier" aria-labelledby="who">
     <span class="dossier__mono" aria-hidden="true">{initials}</span>
@@ -37,4 +40,5 @@ const initials = name.split(' ').map(word=>word[0]).join('');
   <div class="grid">
     {posts.map((post,index)=><PostCard post={post} index={index} headingLevel={3} />)}
   </div>
+  </>) : <h1 class="page-title">Автор недоступен</h1>}
 </BaseLayout>

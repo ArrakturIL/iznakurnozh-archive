@@ -1,27 +1,56 @@
 # Изнакурнож архив
 
-A free, non-commercial, reading-first archive **site** for public writing from the Facebook group [«Изнакурнож»](https://www.facebook.com/groups/iznakurnozh).
+Бесплатный некоммерческий сайт-архив публичных авторских публикаций из FB-группы «Изнакурнож». Исходные публикации важнее комментариев. Facebook автоматически **не скрейпим**.
 
-**Public demo:** https://iznakurnozh-archive.vercel.app  
-**Current project status:** [STATUS.md](STATUS.md)  
-**Agent/contributor rules:** [AGENTS.md](AGENTS.md)
+- **Публичная демоверсия:** https://iznakurnozh-archive.vercel.app
+- **Текущее состояние:** [STATUS.md](STATUS.md)
+- **Правила разработки и согласований:** [AGENTS.md](AGENTS.md)
+- **Реестр будущих задач:** [BACKLOG.md](BACKLOG.md)
 
-## What is live
+## Что доступно публично
 
-The approved visual site, built with Astro 6, TypeScript and CSS. It includes a homepage, archive catalogue, article pages, author directory and dossiers, project information and 404 page, responsive layout, light/dark themes, and working demo search and filters. The account frontend also includes sign-in, registration, a personal cabinet and manual article entry.
+Одобренный адаптивный фронтенд Astro 6 с каталогом, страницами статей/авторов, поиском по демонстрационным материалам, темами и страницами аккаунтов.
 
-**All three posts and authors are fictional demonstration data.** The site does not currently publish real Facebook material or collect it automatically. **Sign-in, registration and article submission are frontend-only:** their submit buttons are disabled and no credentials, email addresses or articles are saved. Do not mistake the visual demo for a functioning ingestion or authentication pipeline.
+**Все три публикации вымышлены.** Публичные формы регистрации, входа и подачи статьи отключены: существующий сайт не принимает реальные логины, пароли, письма и статьи. Это не работающий архив Facebook.
 
-## Running locally
+## Что подготовлено в PR #10 (не production)
 
-Requires Node.js 22.12+.
+В черновой ветке `feat/backend-schema-foundation` реализованы:
+
+- Astro SSR для Vercel, server-only libSQL/Turso-клиент; миграции `0001–0003` применены **только к изолированной Preview Turso**, не к production;
+- серверная регистрация, аутентификация, сессии и кабинет (по умолчанию `AUTH_ENABLED=false`);
+- создание и редактирование **только своих** черновиков, версия записи и отправка на проверку;
+- отдельные роли `user`, `moderator`, `admin`, `superuser` и защищённые интерфейсы управления ролями/модерации с аудитом;
+- панель `/cabinet/admin` со сводкой очередей и статистики, журнал `/cabinet/audit` для администраторов, приостановка/восстановление пользователя с отзывом сессий и аудитом;
+- атомарные ограничения запросов к регистрации, входу и заявлениям об изъятии (Turso/SQLite, без хранения IP в открытом виде); [описание защиты](docs/abuse-protection.md);
+- ограниченная без расписаний очистка просроченных счётчиков, офлайн-нагрузочный тест 400 параллельных операций (не на production);
+- live-главная и каталог авторов только по проверенным опубликованным текстам; старые демо-ссылки в live возвращают 404, публичные SSR-ответы не кешируются; [проверка видимости](docs/public-visibility.md);
+- тесты прав, локальной SQLite, безопасности API, TypeScript, сборки и UI.
+
+[PR #10](https://github.com/ArrakturIL/iznakurnozh-archive/pull/10) — проектная реализация, протестированная с отдельной `iznakurnozh-preview-test`, **не слита в `main` и не запущена в production**. [Постоянный Preview ветки](https://iznakurnozh-archive-git-feat-backend-schema-fo-4bc0ed-nemo-3e05.vercel.app/).
+
+**Автопубликация в PR #10 реализована:** окончательное одобрение с подтверждением прав сразу устанавливает `published` в транзакции. Публичный каталог `/archive`, `/archive/p/[id]` и серверный поиск работают только при отдельном `PUBLIC_ARCHIVE_ENABLED=true`; закрытые/непроверенные статьи не выдаются. В production этот флаг не включён. Автоматическая отправка email ещё не настроена: заявления сохраняются в базе и отображаются сотрудникам, а выбор провайдера и подключение требуют отдельного согласования. План: [docs/admin-and-email-plan.md](docs/admin-and-email-plan.md). Публичная форма изъятия переехала с `/about` на `/removal` и подключена к API и закрытой очереди `/cabinet/removals` при отдельном `TAKEDOWN_ENABLED=true` (по умолчанию выключен). План: [docs/backend-plan-parked.md](docs/backend-plan-parked.md); права: [docs/roles.md](docs/roles.md).
+
+## Текущий рабочий процесс
+
+Редизайн кабинета, обжалования и восстановление из прежних PR #11–13 уже консолидированы в **PR #10**; остальные PR закрыты без merge. Для мобильных экранов используется компактный выбор раздела, а не раскрываемая большая панель; гостя `/cabinet` перенаправляет на `/login`. Тема сохраняется между страницами. Состояние CI, ограничения тестирования и список незакрытых задач поддерживаются в [STATUS.md](STATUS.md). Удалять старые ветки без согласования точного списка нельзя.
+
+## Бесплатный домен и почта: ожидаем EU.org
+
+Владелец подготовил DNS-зону `iznakurnozh.eu.org` в бесплатном deSEC (`ns1.desec.io`, `ns2.desec.org`) и **23.11.2026 подал заявку** в EU.org. Проверки SOA/NS прошли, запрос сохранён под номером `20261123204433-arf-7192`, **но одобрение и делегирование ещё не подтверждены**. [Подробный handoff](docs/domain-eu-org.md).
+
+Покупка домена исключена. После одобрения отдельно оцениваются привязка к Vercel Hobby и бесплатная транзакционная почта (Resend пока не подтверждён и не подключён). **Тестовые** серверные секреты Turso/auth настроены в Preview ветке #10, **почтовых** секретов нет. На сайте предусматриваются **только необходимые технические cookie** для входа и безопасности; до production нужны описание cookie и проверка правил хранения.
+
+## Локальная разработка
+
+Node.js 22.12+:
 
 ```bash
 npm install --no-audit --no-fund
 npm run dev
 ```
 
-Build and quality checks:
+Проверки:
 
 ```bash
 npm run check
@@ -30,29 +59,26 @@ npm run build
 npx playwright install --with-deps chromium
 npm run test:e2e
 npm run check:contrast
+node --experimental-strip-types --test tests/backend/*.test.mjs
+python3 -m unittest discover -s tests/backend -p 'test_*.py' -v
 ```
 
-Playwright starts an Astro **preview of the built `dist/`**. Run `npm run build` before `npm run test:e2e`. The visual suite saves route screenshots to `test-results/visual/` (7 routes × 3 widths × 2 themes). GitHub Actions also uploads screenshots as run artifacts.
+Браузерные проверки ветки PR #10 используют `astro dev`, потому что Vercel adapter не поддерживает `astro preview`. Production build отдельно проверяется `npm run build`. CI на PR и push `feat/**`, но не независимо на отдельном push в `main`.
 
-The CI workflow currently triggers on `feat/**` pushes and pull requests. It does **not** independently run on pushes to `main`; see [STATUS.md](STATUS.md).
+## Структура
 
-## Repository map
+- `src/pages/` — сайт, аккаунты, редактор, закрытые API и интерфейсы редакции;
+- `src/server/` — аутентификация, роли, работа с Turso, черновики и решения модерации;
+- `db/migrations/` — SQL-миграции, уже применённые к тестовой Preview Turso; применять к production без отдельного разрешения запрещено;
+- `tests/` — SQLite, Playwright, безопасность, визуальные и контрастные проверки;
+- `src/lib/demo-posts.ts` — три вымышленные записи;
+- `design/mockup-v1/` — неизменяемый одобренный исходный макет;
+- `docs/turso.md` и `docs/preview-infrastructure.md` — production и отдельная подключённая Preview Turso;
 
-- `src/pages/` — static site routes, including `archive/[inv].astro` and `authors/[slug].astro`.
-- `src/components/`, `src/styles/`, `src/tokens/` — approved UI implementation.
-- `src/pages/login.astro`, `register.astro`, `cabinet/` — guest-safe account and manual entry interfaces; no functioning backend yet.
-- `src/lib/demo-posts.ts` — three fictional sample records, **not Facebook data**.
-- `src/lib/site.config.ts` — reserved contact settings; removal-request handling is **not yet operational**.
-- `design/mockup-v1/` — original design export, retained unchanged.
-- `tests/` — browser, accessibility, behavior and visual smoke tests.
-- `.github/workflows/site-ci.yml` — site CI.
+## Выпуск и ограничения
 
-## Scope and safeguards
+Для реального запуска нужны отдельное разрешение на production-миграции, проверка инфраструктурной нагрузки, email-верификация и восстановление аккаунтов, процесс проверки прав, защита анонимной формы от спама, политика хранения заявлений/копий, публичные индексы и полная ролевая приёмка на тестовой Turso. Медиа в [BL-001](BACKLOG.md) отложено.
 
-The owner approved the existing public visual site and the subsequent account/frontend release. The owner has selected **Turso Free** and approved creation of the initial empty libSQL database. Backend/API integration is not yet implemented. See [Turso runbook](docs/turso.md). Importing WACZ, processing real posts, author-consent handling, Pagefind indexing and any working backend remain future work. See [the parked backend plan](docs/backend-plan-parked.md) and [skill/rule index](docs/skills-index.md).
+Только одобренные бесплатные GitHub, Vercel и Turso. Без автоматизированного Facebook-браузинга; для разрешённых материалов предусмотрены ручные WACZ-записи через ArchiveWeb.page с отдельно проверяемым офлайн-импортом.
 
-Automated browsing or scraping of Facebook is **out of scope and prohibited** without Meta authorization. An eventual capture process must comply with the project's original architecture and the owner's approval.
-
-The site runs on the existing free GitHub + Vercel Hobby stack. Changes to `main`, production deploys, production data, secrets, schedules, paid quotas, service additions and deletions require **fresh, action-specific owner approval**. Past release approval is not blanket permission. Work in a feature branch and PR by default.
-
-See [STATUS.md](STATUS.md) for the current deployment and data state, and [docs/turso.md](docs/turso.md) for database infrastructure and security boundaries.
+**Любое слияние в `main`, удаление веток, production deployment, запись в Turso или изменение секретов требуют свежего предметного «ок» владельца.** Изменения PR не дают такого разрешения.

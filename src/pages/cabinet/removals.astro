@@ -1,0 +1,108 @@
+---
+import CabinetLayout from '../../layouts/CabinetLayout.astro';
+import StatusChip from '../../components/StatusChip.astro';
+import '../../styles/account.css';
+import {authEnabled,database} from '../../server/db';
+import {getCurrentAccount} from '../../server/account-service';
+import {listRemovalRequests} from '../../server/removal-service';
+import {sessionCookieValue} from '../../server/http';
+import {can} from '../../server/roles';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+let account=null;
+let requests=[] as Awaited<ReturnType<typeof listRemovalRequests>>;
+let unavailable=false;
+if(authEnabled()){
+  try{
+    account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    if(account && can(account.role,'article:hide')) requests=await listRemovalRequests(database(),account.id);
+  }catch{unavailable=true;}
+}
+const allowed=!!account && can(account.role,'article:hide');
+const requestId=Astro.url.searchParams.get('item');
+const selected=requests.find(r=>r.id===requestId)??requests[0];
+const mobileDetail=!!requestId;
+---
+<CabinetLayout account={account} title="Изъятия — Изнакурнож" description="Обработка заявлений об изъятии материалов.">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Изъятия</div>
+    <header class="account-head"><h1 class="account-title">Изъятия</h1><p class="account-intro">Проверь заявление и права заявителя перед решением. Контакты доступны только редакции.</p></header>
+    {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Нужны права редакции.'}</p></section>:requests.length?<div class={'cabinet-master-detail'+(mobileDetail?' cabinet-master-detail--selected':'')}>
+      <nav class="cabinet-master-detail__list" aria-label="Заявления"><h2>Заявления · {requests.length}</h2>
+        {requests.map(item=><a class="cabinet-master-detail__item" href={'/cabinet/removals?item='+encodeURIComponent(item.id)} aria-current={selected?.id===item.id?'true':undefined}>
+          <strong>{item.articleId?'Заявление по материалу':'Материал не найден'}</strong>
+          <span>{item.createdAt.slice(0,10)}</span><StatusChip status={item.status}/>
+        </a>)}
+      </nav>
+      {selected&&<section class="cabinet-master-detail__detail">
+        <a class="cabinet-master-detail__back" href="/cabinet/removals">← Все заявления</a>
+        <h2>Заявление об изъятии</h2>
+        <p>Дата: {selected.createdAt.slice(0,10)}</p>
+        <p>{selected.articleId?<a class="account-inline-link" href={'/cabinet/articles/'+encodeURIComponent(selected.articleId)}>Открыть материал</a>:<a class="account-inline-link" href="/archive">Найти материал в архиве</a>}</p>
+        {selected.sourceUrl&&<p><a class="account-inline-link" href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Ссылка заявителя</a></p>}
+        <p class="account-note">Контакт: {selected.contact??'Не указан'}</p>
+        <div class="cabinet-prose">{selected.reason}</div>
+        {selected.resolvedAt&&<p class="account-note"><strong>Решение:</strong> {selected.status==='fulfilled'?(selected.articleStatus==='published'?'Ранее скрыт, затем восстановлен':'Материал скрыт'):'Заявление отклонено'} · {selected.resolverLogin??'Редакция'} · {selected.resolvedAt.slice(0,10)}. {selected.resolutionReason}</p>}
+        {['pending','reviewing'].includes(selected.status)&&<form class="account-fields cabinet-decision" data-removal-review data-request-id={selected.id}>
+          <div class="account-field"><label class="account-field__label" for={'explanation-'+selected.id}>Обоснование решения</label>
+            <textarea class="account-field__input" id={'explanation-'+selected.id} name="explanation" rows="3" maxlength="2000" required></textarea>
+          </div>
+          <div class="cabinet-decision__actions">
+            {selected.articleId&&<button class="account-action" type="submit" name="decision" value="hide">Скрыть материал</button>}
+            <button class="account-action account-action--secondary" type="submit" name="decision" value="reject">Отклонить заявление</button>
+          </div>
+          <p class="account-field__hint" data-removal-review-status role="status" aria-live="polite"></p>
+        </form>}
+      </section>}
+    </div>:<section class="cabinet-empty"><h2>Новых заявлений нет</h2></section>}
+  </div>
+  <dialog id="removal-confirm" class="cabinet-dialog" aria-labelledby="removal-confirm-title">
+    <h2 id="removal-confirm-title">Скрыть материал?</h2>
+    <p>Он сразу исчезнет из публичного архива. Проверь, что заявление обосновано.</p>
+    <form method="dialog" class="cabinet-decision__actions">
+      <button class="account-action account-action--secondary" value="cancel">Отмена</button>
+      <button class="account-action" value="confirm">Скрыть материал</button>
+    </form>
+  </dialog>
+  <script>
+    function bindRemovals(){
+      document.querySelectorAll<HTMLFormElement>('[data-removal-review]').forEach(form=>{
+        if(form.dataset.bound==='true')return;
+        form.dataset.bound='true';
+        const status=form.querySelector<HTMLElement>('[data-removal-review-status]');
+        const buttons=Array.from(form.querySelectorAll<HTMLButtonElement>('button[type=submit]'));
+        form.addEventListener('submit',async event=>{
+          event.preventDefault();
+          if(!(event.submitter instanceof HTMLButtonElement) || !status || buttons.some(button=>button.disabled))return;
+          const decision=event.submitter.value;
+          const explanation=form.querySelector<HTMLTextAreaElement>('textarea[name=explanation]')?.value??'';
+          if(explanation.trim().length<5){status.textContent='Напиши причину решения (не меньше 5 символов).';return;}
+          if(decision==='hide'){
+            const dialog=document.getElementById('removal-confirm');
+            if(!(dialog instanceof HTMLDialogElement))return;
+            const confirmed=await new Promise<boolean>(resolve=>{
+              dialog.addEventListener('close',()=>resolve(dialog.returnValue==='confirm'),{once:true});
+              dialog.showModal();
+            });
+            if(!confirmed)return;
+          }
+          buttons.forEach(b=>{b.disabled=true;});
+          status.textContent='Сохраняем решение…';
+          try{
+            const response=await fetch('/api/moderation/removals/'+encodeURIComponent(form.dataset.requestId??''),{
+              method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},
+              body:JSON.stringify({decision,explanation})
+            });
+            const result:{error?:string}=await response.json();
+            if(!response.ok){status.textContent=result.error??'Не удалось сохранить решение.';return;}
+            window.location.assign('/cabinet/removals');
+          }catch{status.textContent='Соединение недоступно.';}
+          finally{buttons.forEach(b=>{b.disabled=false;});}
+        });
+      });
+    }
+    document.addEventListener('astro:page-load',bindRemovals);
+    bindRemovals();
+  </script>
+</CabinetLayout>

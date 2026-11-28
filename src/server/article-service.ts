@@ -1,0 +1,191 @@
+/** Private draft lifecycle. No publication action is exposed to submitters. */
+import { randomUUID } from 'node:crypto';
+import type { Client, Row } from '@libsql/client';
+
+export interface DraftInput {
+  title: string;
+  author: string;
+  body: string;
+  sourceUrl?: string | null;
+  publishedAt?: string | null;
+  rightsStatus: string;
+}
+
+export interface OwnArticle {
+  id: string;
+  submitterId: string;
+  title: string;
+  attributedAuthor: string;
+  body: string;
+  sourceUrl: string | null;
+  publishedAtSource: string | null;
+  rightsStatus: 'own' | 'permission' | 'review';
+  status: string;
+  version: number;
+  submittedAt: string | null;
+  publishedAt: string | null;
+  updatedAt: string;
+  changeRequestComment: string | null;
+}
+
+export class ArticleValidationError extends Error {
+  constructor(message = 'Проверь поля публикации.') { super(message); this.name = 'ArticleValidationError'; }
+}
+export class DraftNotEditableError extends Error {
+  constructor() { super('Черновик недоступен для изменения или устарела версия.'); this.name = 'DraftNotEditableError'; }
+}
+
+function boundedText(value: unknown, min: number, max: number): string {
+  if (typeof value !== 'string') throw new ArticleValidationError();
+  const text = value.trim().normalize('NFC');
+  if (text.length < min || text.length > max || text.includes('\0')) throw new ArticleValidationError();
+  return text;
+}
+
+function validateOptionalDate(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new ArticleValidationError('Неверная дата публикации.');
+  const parsed = new Date(value + 'T00:00:00Z');
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) throw new ArticleValidationError('Неверная дата публикации.');
+  return value;
+}
+
+function validateOptionalUrl(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  if (typeof value !== 'string' || value.length > 2048) throw new ArticleValidationError('Неверная ссылка.');
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' || url.username || url.password || url.hash) throw new Error('Invalid URL');
+    return url.toString();
+  } catch { throw new ArticleValidationError('Ссылка должна использовать HTTPS.'); }
+}
+
+export function validateDraft(input: DraftInput) {
+  if (!input || typeof input !== 'object') throw new ArticleValidationError();
+  if (!['own', 'permission', 'review'].includes(input.rightsStatus)) throw new ArticleValidationError('Укажи основание для публикации.');
+  return {
+    title: boundedText(input.title, 1, 250),
+    author: boundedText(input.author, 1, 150),
+    body: boundedText(input.body, 1, 200_000),
+    sourceUrl: validateOptionalUrl(input.sourceUrl),
+    publishedAt: validateOptionalDate(input.publishedAt),
+    rightsStatus: input.rightsStatus as OwnArticle['rightsStatus'],
+  };
+}
+
+function mapArticle(row: Row): OwnArticle {
+  return {
+    id: String(row.id),
+    submitterId: String(row.submitter_id),
+    title: String(row.title),
+    attributedAuthor: String(row.attributed_author_name),
+    body: String(row.body),
+    sourceUrl: row.source_url === null ? null : String(row.source_url),
+    publishedAtSource: row.source_published_at === null ? null : String(row.source_published_at),
+    rightsStatus: row.rights_status as OwnArticle['rightsStatus'],
+    status: String(row.status),
+    version: Number(row.version),
+    submittedAt: row.submitted_at === null ? null : String(row.submitted_at),
+    publishedAt: row.published_at === null ? null : String(row.published_at),
+    updatedAt: String(row.updated_at),
+    changeRequestComment: row.status === 'changes_requested' && row.change_request_comment !== null ? String(row.change_request_comment) : null,
+  };
+}
+const FIELDS = `id, submitter_id, title, attributed_author_name, body, source_url,
+                source_published_at, rights_status, status, version, submitted_at, published_at, updated_at,
+                (SELECT reason FROM reviews WHERE article_id = articles.id
+                  AND decision = 'changes_requested' ORDER BY created_at DESC, id DESC LIMIT 1) AS change_request_comment`;
+
+export async function createDraft(db: Pick<Client, 'execute'>, userId: string, input: DraftInput): Promise<OwnArticle> {
+  const data = validateDraft(input);
+  const id = randomUUID();
+  await db.execute({
+    sql: `INSERT INTO articles(id, submitter_id, title, attributed_author_name,
+         body, source_url, source_published_at, rights_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [id, userId, data.title, data.author, data.body,
+      data.sourceUrl, data.publishedAt, data.rightsStatus],
+  });
+  const result = await getOwnArticle(db, userId, id);
+  if (!result) throw new Error('Created draft not found');
+  return result;
+}
+
+export async function getOwnArticle(db: Pick<Client, 'execute'>, userId: string, id: string): Promise<OwnArticle | null> {
+  const result = await db.execute({
+    sql: `SELECT ${FIELDS} FROM articles WHERE id = ? AND submitter_id = ? LIMIT 1`,
+    args: [id, userId],
+  });
+  return result.rows[0] ? mapArticle(result.rows[0]) : null;
+}
+
+export async function listOwnArticles(db: Pick<Client, 'execute'>, userId: string): Promise<OwnArticle[]> {
+  const result = await db.execute({
+    sql: `SELECT ${FIELDS} FROM articles WHERE submitter_id = ?
+      ORDER BY updated_at DESC, id DESC LIMIT 100`,
+    args: [userId],
+  });
+  return result.rows.map(mapArticle);
+}
+
+export async function updateDraft(
+  db: Pick<Client, 'transaction' | 'execute'>, userId: string, id: string,
+  version: number, input: DraftInput,
+): Promise<OwnArticle> {
+  if (!Number.isSafeInteger(version) || version < 1) throw new DraftNotEditableError();
+  const data = validateDraft(input);
+  const tx = await db.transaction('write');
+  try {
+    const result = await tx.execute({
+      sql: `UPDATE articles SET title = ?, attributed_author_name = ?, body = ?,
+        source_url = ?, source_published_at = ?, rights_status = ?, version = version + 1,
+        updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
+        WHERE id = ? AND submitter_id = ? AND version = ?
+        AND status IN ('draft','changes_requested')`,
+      args: [data.title, data.author, data.body, data.sourceUrl, data.publishedAt,
+        data.rightsStatus, id, userId, version],
+    });
+    if (result.rowsAffected !== 1) throw new DraftNotEditableError();
+    await tx.execute({
+      sql: `INSERT INTO article_revisions(id, article_id, version, editor_id, title, body)
+        VALUES (?, ?, ?, ?, ?, ?)`,
+      args: [randomUUID(), id, version + 1, userId, data.title, data.body],
+    });
+    await tx.commit();
+  } catch (error) {
+    await tx.rollback().catch(() => {});
+    throw error;
+  }
+  const updated = await getOwnArticle(db, userId, id);
+  if (!updated) throw new Error('Updated draft not found');
+  return updated;
+}
+
+export async function submitArticle(
+  db: Pick<Client, 'execute'>, userId: string, id: string, version: number,
+): Promise<OwnArticle> {
+  if (!Number.isSafeInteger(version) || version < 1) throw new DraftNotEditableError();
+  const result = await db.execute({
+    sql: `UPDATE articles SET status = 'submitted', submitted_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+      updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), version = version + 1
+      WHERE id = ? AND submitter_id = ? AND version = ?
+      AND status IN ('draft','changes_requested')`,
+    args: [id, userId, version],
+  });
+  if (result.rowsAffected !== 1) throw new DraftNotEditableError();
+  const submitted = await getOwnArticle(db, userId, id);
+  if (!submitted) throw new Error('Submitted article not found');
+  return submitted;
+}
+
+/** Article case is private to its submitter or a currently active staff member. */
+export async function readArticleCase(db:Pick<Client,'execute'>,actorId:string,articleId:string):Promise<OwnArticle|null>{
+  const actor=await db.execute({sql:"SELECT role,status FROM users WHERE id=? LIMIT 1",args:[actorId]});
+  if(actor.rows[0]?.status!=='active')return null;
+  const staff=['moderator','admin','superuser'].includes(String(actor.rows[0]?.role));
+  const result=await db.execute({
+    sql:`SELECT ${FIELDS} FROM articles WHERE id=? AND (submitter_id=? OR ?=1) LIMIT 1`,
+    args:[articleId,actorId,staff?1:0]
+  });
+  return result.rows[0]?mapArticle(result.rows[0]):null;
+}
