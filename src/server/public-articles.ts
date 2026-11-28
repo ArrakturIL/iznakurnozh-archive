@@ -1,4 +1,4 @@
-/** Public-only article reads. Never select private author contact, drafts or review notes. */
+/** Public article queries; author signatures follow explicitly linked profiles only. */
 import type { Client } from '@libsql/client';
 
 export interface PublishedArticle {
@@ -10,9 +10,16 @@ export interface PublishedArticle {
   sourcePublishedAt: string | null;
   publishedAt: string;
 }
-
-const columns = 'id, title, attributed_author_name, body, source_url, source_published_at, published_at';
-const publicPredicate = "status = 'published' AND rights_verified_at IS NOT NULL AND rights_verified_by IS NOT NULL AND published_at IS NOT NULL";
+const authorName = "CASE WHEN au.linked_user_id IS NOT NULL AND u.status='active' " +
+  "AND p.hidden_by_staff_at IS NULL THEN coalesce(nullif(p.display_name,''),u.login) " +
+  "ELSE a.attributed_author_name END";
+const columns = 'a.id AS id,a.title AS title,' + authorName + ' AS attributed_author_name,' +
+  'a.body AS body,a.source_url AS source_url,a.source_published_at AS source_published_at,a.published_at AS published_at';
+const source = ' FROM articles a LEFT JOIN authors au ON au.id=a.author_id ' +
+  'LEFT JOIN users u ON u.id=au.linked_user_id ' +
+  'LEFT JOIN profiles p ON p.user_id=u.id ';
+const publicPredicate = "a.status = 'published' AND a.rights_verified_at IS NOT NULL " +
+  'AND a.rights_verified_by IS NOT NULL AND a.published_at IS NOT NULL';
 
 function project(row: Record<string, unknown>): PublishedArticle {
   return {
@@ -23,58 +30,58 @@ function project(row: Record<string, unknown>): PublishedArticle {
     publishedAt: String(row.published_at),
   };
 }
-
 export async function listPublishedArticles(
   db: Pick<Client,'execute'>, limit = 100,
 ): Promise<PublishedArticle[]> {
   const count = Number.isSafeInteger(limit) ? Math.min(Math.max(limit,1),100) : 100;
   const res = await db.execute({
-    sql: `SELECT ${columns} FROM articles WHERE ${publicPredicate} ORDER BY published_at DESC, id DESC LIMIT ?`,
+    sql: 'SELECT ' + columns + source + ' WHERE ' + publicPredicate +
+      ' ORDER BY a.published_at DESC, a.id DESC LIMIT ?',
     args: [count],
   });
   return res.rows.map(project);
 }
-
 export async function getPublishedArticle(
   db: Pick<Client,'execute'>, id: string,
 ): Promise<PublishedArticle | null> {
   if (!/^[a-f0-9-]{36}$/i.test(id)) return null;
   const res = await db.execute({
-    sql: `SELECT ${columns} FROM articles WHERE id = ? AND ${publicPredicate} LIMIT 1`,
+    sql: 'SELECT ' + columns + source + ' WHERE a.id=? AND ' + publicPredicate + ' LIMIT 1',
     args: [id],
   });
   return res.rows[0] ? project(res.rows[0]) : null;
 }
-
-/** Server-side catalogue search, scoped to verified public records. */
 export async function searchPublishedArticles(
   db: Pick<Client,'execute'>,
-  options: { query?: string; year?: string; order?: 'new' | 'old' },
+  options: {query?: string; year?: string; order?: 'new' | 'old'},
 ): Promise<PublishedArticle[]> {
   const query = options.query?.trim().slice(0,100) ?? '';
   const year = options.year && /^\d{4}$/.test(options.year) ? options.year : '';
   const args: string[] = [];
   let where = publicPredicate;
   if (query) {
-    const safeQuery = query.toLocaleLowerCase('ru')
-      .replaceAll('\\', '\\\\').replaceAll('%','\\%').replaceAll('_','\\_');
-    const term = '%' + safeQuery + '%';
-    where += " AND (lower(title) LIKE ? ESCAPE '\\' OR lower(body) LIKE ? ESCAPE '\\' OR lower(attributed_author_name) LIKE ? ESCAPE '\\')";
-    args.push(term,term,term);
+    const escapeLike = (text: string) => text.replaceAll('\\','\\\\')
+      .replaceAll('%','\\%').replaceAll('_','\\_');
+    const raw = '%' + escapeLike(query) + '%';
+    const lower = '%' + escapeLike(query.toLocaleLowerCase('ru')) + '%';
+    // libSQL lower() only folds ASCII; preserve exact-case Unicode matches too.
+    where += " AND ((lower(a.title) LIKE ? ESCAPE '\\' OR a.title LIKE ? ESCAPE '\\') OR " +
+      "(lower(a.body) LIKE ? ESCAPE '\\' OR a.body LIKE ? ESCAPE '\\') OR " +
+      "(lower(" + authorName + ") LIKE ? ESCAPE '\\' OR (" + authorName + ") LIKE ? ESCAPE '\\'))";
+    args.push(lower,raw,lower,raw,lower,raw);
   }
   if (year) {
-    where += ' AND substr(coalesce(source_published_at,published_at),1,4)=?';
+    where += ' AND substr(coalesce(a.source_published_at,a.published_at),1,4)=?';
     args.push(year);
   }
   const order = options.order === 'old' ? 'ASC' : 'DESC';
   const res = await db.execute({
-    sql: 'SELECT ' + columns + ' FROM articles WHERE ' + where +
-      ' ORDER BY published_at ' + order + ', id ' + order + ' LIMIT 100',
+    sql: 'SELECT ' + columns + source + ' WHERE ' + where +
+      ' ORDER BY a.published_at ' + order + ', a.id ' + order + ' LIMIT 100',
     args,
   });
   return res.rows.map(project);
 }
-
 export function publicArchiveEnabled(): boolean {
   return process.env.PUBLIC_ARCHIVE_ENABLED === 'true' &&
     process.env.TAKEDOWN_ENABLED === 'true' &&

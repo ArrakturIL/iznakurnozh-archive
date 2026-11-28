@@ -1,36 +1,36 @@
 import { test, expect } from '@playwright/test';
 
-test('approved homepage contains terminal and links to working archive', async ({ page }) => {
+test('unconfigured public archive renders a real empty state, not fictional authors', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Тексты группы «Изнакурнож»/ })).toBeVisible();
+  await expect(page.getByText('Опубликованных материалов пока нет.')).toBeVisible();
   await expect(page.getByRole('searchbox', { name: /АЛДАН/ })).toBeVisible();
   await page.getByRole('searchbox', { name: /АЛДАН/ }).fill('радиоприёмник');
   await page.getByRole('button', { name: 'Искать' }).click();
   await expect(page).toHaveURL(/\/archive\/?\?q=/);
-  await expect(page.locator('[data-card]:visible')).toHaveCount(1);
+  await expect(page.getByText('Пока нет опубликованных материалов.')).toBeVisible();
 });
 
-test('catalogue filters operate and case links resolve', async ({ page }) => {
+test('archive server-side filters work with no local Turso credentials', async ({ page }) => {
   await page.goto('/archive');
-  await expect(page.locator('[data-card]:visible')).toHaveCount(3);
-  await page.locator('button[data-year="2019"]').click();
-  await expect(page.locator('[data-card]:visible')).toHaveCount(1);
-  await page.locator('button[data-year="all"]').click();
-  await page.locator('#author').selectOption('Лев Дорохов');
-  await expect(page.locator('[data-card]:visible')).toHaveCount(1);
-  await page.locator('[data-card]:visible a').click();
-  await expect(page).toHaveURL(/\/archive\/0002/);
-  await expect(page.getByRole('heading', { name: 'Как мы чинили радиоприёмник' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Архив', exact: true })).toBeVisible();
+  await expect(page.getByText('Публикаций найдено: 0')).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Поиск' }).fill('трамвай');
+  await page.getByRole('button', { name: 'Найти' }).click();
+  await expect(page).toHaveURL(/\/archive\/?\?q=/);
+  await expect(page.getByText('Публикаций найдено: 0')).toBeVisible();
 });
 
-test('catalogue empty state and links without JavaScript', async ({ browser, page }) => {
-  await page.goto('/archive');
-  await page.locator('#search').fill('этого точно нет в макете');
-  await expect(page.getByRole('heading', { name: 'В картотеке пусто' })).toBeVisible();
+test('old demo-only article and author routes are gone; archive works without JavaScript', async ({ browser, page }) => {
+  const oldPost = await page.request.get('/archive/0002');
+  const oldAuthor = await page.request.get('/authors/лев-дорохов');
+  expect(oldPost.status()).toBe(404);
+  expect(oldAuthor.status()).toBe(404);
   const context = await browser.newContext({ javaScriptEnabled: false });
   const plain = await context.newPage();
-  await plain.goto('/archive/0002');
-  await expect(plain.getByRole('heading', { name: 'Как мы чинили радиоприёмник' })).toBeVisible();
+  await plain.goto('/archive');
+  await expect(plain.getByRole('heading', { name: 'Архив', exact: true })).toBeVisible();
+  await expect(plain.getByText('Пока нет опубликованных материалов.')).toBeVisible();
   await context.close();
 });
 

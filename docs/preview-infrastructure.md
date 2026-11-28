@@ -1,5 +1,8 @@
 # Проверка Vercel Preview ↔ Turso Free (без production)
 
+> **Актуализация 28.11.2026:** ниже сохранён исторический план, его прежние утверждения о неразвёрнутой production больше не актуальны. Production Turso имеет миграции 0001–0003; регистрация восстановлена после разделения database access tokens и redeploy, опубликованы три вымышленные статьи с автором `немо`. Текущие факты — в [STATUS](../STATUS.md), история инцидента — в [отчёте](production-auth-incident-2026-11-28.md). Не смешивать исторические ограничения с текущим состоянием.
+
+
 **Статус 23.11.2026:** по явному поручению владельца создана отдельная бесплатная libSQL-база **`iznakurnozh-preview-test`**, группа `default`, регион `aws-eu-west-1`. Она **не является production**. Создание успешно подтверждено через Turso API, миграция `db/migrations/0001_initial.sql` применена **только к этой базе**. Чтение `schema_migrations` вернуло `0001_initial`; список `sqlite_master` подтвердил таблицы `users`, `sessions`, `articles`, `rate_limit_buckets`, `removal_requests`, `reviews`, `audit_events` и индексы. Независимая read-only проверка production `iznakurnozh-archive` по-прежнему показала **0 пользовательских таблиц**.
 
 ## Сведения о базе (несекретные)

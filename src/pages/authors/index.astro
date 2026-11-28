@@ -1,72 +1,37 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { demoPosts } from '../../lib/demo-posts';
+import StampAvatar from '../../components/StampAvatar.astro';
 import '../../styles/authors.css';
+import '../../styles/profile.css';
 import { database } from '../../server/db';
-import { listPublishedArticles,publicArchiveEnabled } from '../../server/public-articles';
+import { listPublicAuthorCards } from '../../server/profile-service';
+import { publicArchiveEnabled } from '../../server/public-articles';
 export const prerender=false;
 Astro.response.headers.set('Cache-Control','no-store');
-const live=publicArchiveEnabled();
-let articles=[] as Awaited<ReturnType<typeof listPublishedArticles>>;
+const enabled=publicArchiveEnabled();
+let authors=[] as Awaited<ReturnType<typeof listPublicAuthorCards>>;
 let unavailable=false;
-if(live){try{articles=await listPublishedArticles(database(),100);}
+if(enabled){try{authors=await listPublicAuthorCards(database());}
 catch{unavailable=true;Astro.response.status=503;}}
-const authors = [...new Set(demoPosts.map(post => post.author))].map(name => ({
-  name,
-  posts: demoPosts.filter(post => post.author === name),
-  lastName: name.split(' ').slice(-1)[0],
-})).sort((a,b) => a.lastName.localeCompare(b.lastName,'ru'));
-const initials = (name: string) => name.split(' ').map(part => part[0]).join('');
-const url = (name: string) => '/authors/' + encodeURIComponent(name.toLocaleLowerCase('ru').replace(/\s+/g,'-'));
-const letters = [...new Set(authors.map(a => a.lastName[0]))].sort((a,b) => a.localeCompare(b,'ru'));
 ---
 <BaseLayout title="Авторы — Изнакурнож">
   <div class="crumbs"><a href="/">Главная</a> / Авторы</div>
   <div class="kicker" style="margin-top:18px">Личный состав фондов</div>
   <h1 class="page-title">Авторы</h1>
-  <p class="page-lead">Все, чьи тексты сданы на хранение. Карточка ведёт в личное дело автора — там все его публикации по порядку.</p>
-  {live ? (
-    unavailable ? <p role="status">Список авторов временно недоступен.</p> : (
-      <>
-        {articles.length===100 && <p class="page-lead">Показаны авторы первых 100 опубликованных материалов.</p>}
-        <div class="grid">
-          {[...new Set(articles.map(article=>article.author))].sort((a,b)=>a.localeCompare(b,'ru')).map(author=>(
-            <a class="author-card" href={`/archive?q=${encodeURIComponent(author)}`}>
-              <span class="author-card__mono" aria-hidden="true">{author.split(' ').map(part=>part[0]).join('')}</span>
-              <span class="author-card__name">{author}</span>
-            </a>
-          ))}
-        </div>
-        {!articles.length && <p>Опубликованных авторских материалов пока нет.</p>}
-      </>
-    )
-  ) : (<>
-  <div class="letters" role="group" aria-label="Первая буква фамилии" data-letters>
-    <button class="letters__btn letters__btn--active" type="button" data-letter="all" aria-pressed="true">Все</button>
-    {letters.map(letter=><button class="letters__btn" type="button" data-letter={letter} aria-pressed="false">{letter}</button>)}
-  </div>
-  <div class="grid">
-    {authors.map((author,index)=><a class="author-card" href={url(author.name)} style={`--i:${index}`} data-author-card data-initial={author.lastName[0]}>
-      <span class="author-card__mono" aria-hidden="true">{initials(author.name)}</span>
-      <span><span class="author-card__name" style="display:block">{author.name}</span>
-      <span class="author-card__meta" style="display:block">{author.posts.length} дело · {author.posts.map(p=>p.year).join(', ')}<br/>Отдел {author.posts[0]?.dept.toLocaleLowerCase('ru')}</span></span>
-    </a>)}
-  </div>
-  <div style="margin-top:24px"><span class="stamp stamp--small">Пример</span></div>
-  </>)}
-  <script>
-    function initLetterFilter() {
-      const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-letter]'));
-      const cards = Array.from(document.querySelectorAll<HTMLElement>('[data-author-card]'));
-      buttons.forEach(button => {
-        button.onclick = () => {
-          const selected = button.dataset.letter || 'all';
-          buttons.forEach(b => {const on=b===button;b.classList.toggle('letters__btn--active',on);b.setAttribute('aria-pressed',String(on));});
-          cards.forEach(card => {card.hidden= selected!=='all' && card.dataset.initial!==selected;});
-        };
-      });
-    }
-    document.addEventListener('astro:page-load',initLetterFilter);
-    initLetterFilter();
-  </script>
+  <p class="page-lead">Участники архива и авторы опубликованных материалов. Профили участников доступны, если авторство связано с аккаунтом.</p>
+  {unavailable?<p role="status">Список авторов временно недоступен.</p>:(
+    <>
+      <div class="grid">{authors.map(author=>
+        <a class="author-card" href={author.slug?'/authors/'+encodeURIComponent(author.slug):'/archive?q='+encodeURIComponent(author.name)}>
+          <StampAvatar name={author.name} initials={author.initials} size={56}/>
+          <span>
+            <span class="author-card__name" style="display:block">{author.name}</span>
+            {author.position&&<span class="author-card__meta" style="display:block">{author.position}</span>}
+            <span class="author-card__meta" style="display:block">{author.count} публикаций{!author.linked?' · Архивный автор':''}</span>
+          </span>
+        </a>
+      )}</div>
+      {!authors.length&&<p>Опубликованных авторских материалов пока нет.</p>}
+    </>
+  )}
 </BaseLayout>

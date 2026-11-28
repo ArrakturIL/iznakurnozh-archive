@@ -40,6 +40,10 @@ export const EVENT_LABELS: Record<string,string> = {
   'appeal.denied':'отклонил обжалование',
   'removal.appeal.submitted':'заявитель оспорил отказ',
   'removal.appeal.upheld':'вернул заявление на рассмотрение',
+  'profile.updated':'обновил личное дело',
+  'profile.slug_changed':'изменил адрес личного дела',
+  'profile.hidden':'скрыл личное дело',
+  'profile.restored':'восстановил личное дело',
   'removal.appeal.denied':'отклонил обжалование отказа'
 };
 export const APPEAL_LABELS: Record<string,string> = {pending:'На рассмотрении',upheld:'Удовлетворено',denied:'Отклонено'};

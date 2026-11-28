@@ -1,0 +1,159 @@
+---
+/** Progressive browser-only enhancement: no profile information is put in storage. */
+---
+<script>
+  type Entry={label:string;url:string};
+  type Stamp={initials:string;color:string;emblem:string};
+  type Draft={displayName:string;slug:string;position:string;occupation:string;location:string;
+    bio:string;links:Entry[];avatar:Stamp;showEmail:boolean;version:number};
+  function bindProfileEditor() {
+    const candidate=document.querySelector<HTMLFormElement>('[data-profile-form]');
+    if(!candidate||candidate.dataset.bound==='true')return;
+    const form: HTMLFormElement = candidate;
+    form.dataset.bound='true';
+    const field=(name:string)=>form.elements.namedItem(name) as HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement|null;
+    const value=(name:string)=>field(name)?.value??'';
+    const status=form.querySelector<HTMLElement>('[data-profile-status]');
+    const preview=form.querySelector<HTMLElement>('[data-profile-preview]');
+    const submit=form.querySelector<HTMLButtonElement>('[data-profile-save]');
+    const link=form.querySelector<HTMLAnchorElement>('[data-profile-public-link]');
+    const username=form.dataset.profileLogin??'';
+    function read():Draft {
+      const links:Entry[]=[];
+      for(let i=0;i<3;i++){
+        const label=value('link_label_'+i).trim(),url=value('link_url_'+i).trim();
+        if(label||url)links.push({label,url});
+      }
+      return {
+        displayName:value('display_name'),slug:value('slug'),position:value('position'),
+        occupation:value('occupation'),location:value('location'),bio:value('bio'),
+        links,avatar:{initials:value('avatar_initials'),color:value('avatar_color'),emblem:value('avatar_emblem')},
+        showEmail:(field('show_email') as HTMLInputElement|null)?.checked===true,
+        version:Number(form.dataset.profileVersion??0),
+      };
+    }
+    let baseline=JSON.stringify(read());
+    function setText(selector:string,text:string,hideEmpty=false){
+      const el=preview?.querySelector<HTMLElement>(selector);
+      if(!el)return;
+      el.textContent=text;
+      if(hideEmpty)el.hidden=!text.trim();
+    }
+    function safeLink(text:string):string|null {
+      try{const url=new URL(text);return url.protocol==='https:'?url.href:null;}catch{return null;}
+    }
+    function renderBio(text:string){
+      const el=preview?.querySelector<HTMLElement>('[data-profile-bio]');
+      if(!el)return;
+      el.hidden=!text.trim();
+      const nodes:Node[]=[];
+      for(const part of text.split(/(https:\/\/[^\s<>]+)/gu).filter(Boolean)){
+        const href=safeLink(part);
+        if(href){
+          const a=document.createElement('a');
+          a.href=href;a.rel='nofollow ugc noopener';a.target='_blank';a.textContent=part;
+          nodes.push(a);
+        }else nodes.push(document.createTextNode(part));
+      }
+      el.replaceChildren(...nodes);
+    }
+    function renderLinks(links:Entry[]){
+      const list=preview?.querySelector<HTMLElement>('[data-profile-links]');
+      if(!list)return;
+      const nodes:HTMLElement[]=[];
+      for(const item of links){
+        const href=safeLink(item.url);
+        if(!href||!item.label)continue;
+        const li=document.createElement('li'),a=document.createElement('a'),domain=document.createElement('span');
+        a.href=href;a.rel='nofollow ugc noopener';a.target='_blank';a.textContent=item.label;
+        domain.textContent=new URL(href).hostname;
+        li.append(a,document.createTextNode(' '),domain);nodes.push(li);
+      }
+      list.replaceChildren(...nodes);list.hidden=!nodes.length;
+    }
+    function sync(){
+      const draft=read(),name=draft.displayName.trim()||username;
+      setText('[data-profile-name]',name);
+      setText('[data-profile-position]',draft.position,true);
+      setText('[data-profile-occupation]',draft.occupation,true);
+      setText('[data-profile-location]',draft.location,true);
+      renderBio(draft.bio);renderLinks(draft.links);
+      const avatar=preview?.querySelector<HTMLElement>('[data-profile-stamp]');
+      if(avatar){
+        avatar.classList.remove('profile-stamp--stamp','profile-stamp--accent','profile-stamp--signal','profile-stamp--ink');
+        if(['stamp','accent','signal','ink'].includes(draft.avatar.color))avatar.classList.add('profile-stamp--'+draft.avatar.color);
+        const letters=(draft.avatar.initials.trim()||name.split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('')).toUpperCase();
+        const initials=avatar.querySelector<HTMLElement>('[data-profile-stamp-letters]');
+        if(initials)initials.textContent=letters.slice(0,2);
+        const svg=avatar.querySelector<SVGElement>('[data-profile-stamp-emblem]');
+        if(svg){
+          svg.style.display=draft.avatar.emblem==='none'?'none':'';
+          svg.querySelectorAll<SVGElement>('[data-emblem]').forEach(g=>{g.style.display=g.dataset.emblem===draft.avatar.emblem?'':'none';});
+        }
+      }
+      const email=preview?.querySelector<HTMLButtonElement>('[data-reveal-email]');
+      if(email)email.hidden=!draft.showEmail;
+      const bioCount=form.querySelector<HTMLElement>('[data-profile-bio-count]');
+      if(bioCount)bioCount.textContent=String(draft.bio.length);
+      const completeness=[draft.displayName,draft.position,draft.occupation,draft.location,draft.bio,
+        draft.links.length?draft.links[0].url:'',draft.avatar.emblem==='none'?'':draft.avatar.emblem]
+        .filter(v=>v.trim().length>0).length;
+      const hint=form.querySelector<HTMLElement>('[data-profile-completeness]');
+      if(hint)hint.textContent='Личное дело заполнено на '+Math.round(completeness/7*100)+'% — добавь о себе.';
+      if(link)link.href='/authors/'+encodeURIComponent(draft.slug);
+      const dirty=JSON.stringify(draft)!==baseline;
+      form.dataset.dirty=dirty?'true':'false';
+      if(dirty&&status)status.textContent='Есть несохранённые изменения';
+      else if(status&&status.textContent==='Есть несохранённые изменения')status.textContent='Сохранено';
+    }
+    form.addEventListener('input',sync);
+    form.addEventListener('change',sync);
+    form.querySelectorAll<HTMLButtonElement>('[data-profile-view]').forEach(button=>{
+      button.addEventListener('click',()=>{
+        const view=button.dataset.profileView??'edit';
+        form.dataset.view=view;
+        form.querySelectorAll<HTMLButtonElement>('[data-profile-view]').forEach(tab=>tab.setAttribute('aria-pressed',String(tab===button)));
+      });
+    });
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      if(!submit||submit.disabled||!form.reportValidity())return;
+      form.querySelectorAll<HTMLElement>('[aria-invalid=true]').forEach(el=>el.removeAttribute('aria-invalid'));
+      submit.disabled=true;
+      if(status)status.textContent='Сохраняем…';
+      try{
+        const response=await fetch('/api/profile',{method:'PUT',credentials:'same-origin',
+          headers:{'Content-Type':'application/json'},body:JSON.stringify(read())});
+        const result:{error?:string;field?:string;profile?:{version:number;slug:string;updatedAt:string}}=await response.json();
+        if(!response.ok){
+          if(status)status.textContent=result.error??'Не удалось сохранить.';
+          if(result.field){
+            const key:Record<string,string>={displayName:'display_name',showEmail:'show_email'};
+            const target=field(key[result.field]??result.field);
+            target?.setAttribute('aria-invalid','true');
+            target?.focus();
+          }
+          return;
+        }
+        if(result.profile){
+          form.dataset.profileVersion=String(result.profile.version);
+          const slugInput=field('slug');
+          if(slugInput)slugInput.value=result.profile.slug;
+          baseline=JSON.stringify(read());
+          if(status)status.textContent='Сохранено в '+new Date(result.profile.updatedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+          sync();
+        }
+      }catch{if(status)status.textContent='Сервис недоступен. Попробуй ещё раз.';}
+      finally{submit.disabled=false;}
+    });
+    sync();
+  }
+  window.addEventListener('beforeunload',event=>{
+    if(document.querySelector<HTMLFormElement>('[data-profile-form]')?.dataset.dirty==='true'){
+      event.preventDefault();
+      event.returnValue='';
+    }
+  });
+  document.addEventListener('astro:page-load',bindProfileEditor);
+  bindProfileEditor();
+</script>

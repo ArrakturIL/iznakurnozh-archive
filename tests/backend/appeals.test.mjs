@@ -18,6 +18,7 @@ async function fixture(t){
   const db=createClient({url:'file:'+join(dir,'db.sqlite')});
   t.after(()=>{db.close();rmSync(dir,{force:true,recursive:true});});
   await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql','utf8'));
+  await db.executeMultiple(readFileSync('db/migrations/0004_author_profiles.sql','utf8'));
   await db.executeMultiple(readFileSync('db/migrations/0002_article_appeals.sql','utf8'));
   for(const [uid,role] of [['u','user'],['m','moderator'],['a','admin'],['s','superuser']]){
     await db.execute({sql:'INSERT INTO users(id,login,email,password_hash,role) VALUES(?,?,?,?,?)',

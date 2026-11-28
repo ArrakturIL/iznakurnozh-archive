@@ -1,14 +1,14 @@
 import { test, expect } from '@playwright/test';
 
-// Seven pages × three widths × two themes, including screenshot capture.
+// Seven pages × three widths × two themes; retired fictional routes intentionally return 404.
 test.setTimeout(180_000);
 
 const pages = [
   { path: '/', name: 'home', heading: /Тексты группы «Изнакурнож»/ },
   { path: '/archive', name: 'archive', heading: 'Архив' },
-  { path: '/archive/0002', name: 'case', heading: 'Как мы чинили радиоприёмник' },
+  { path: '/archive/0002', name: 'retired-case', heading: 'Такого дела в фондах нет' },
   { path: '/authors', name: 'authors', heading: 'Авторы' },
-  { path: '/authors/лев-дорохов', name: 'author', heading: 'Лев Дорохов' },
+  { path: '/authors/лев-дорохов', name: 'retired-author', heading: 'Такого дела в фондах нет' },
   { path: '/about', name: 'about', heading: 'О проекте' },
   { path: '/404', name: 'not-found', heading: 'Такого дела в фондах нет' },
 ] as const;

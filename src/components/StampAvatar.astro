@@ -1,0 +1,23 @@
+---
+import type { StampColor, StampEmblem } from '../server/profile-validation';
+interface Props {
+  name: string;
+  initials?: string;
+  color?: StampColor;
+  emblem?: StampEmblem;
+  size?: 40 | 56 | 96;
+}
+const {name,initials='',color='stamp',emblem='none',size=96}=Astro.props;
+const letters=initials || name.trim().split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('').toUpperCase();
+---
+<span class:list={['profile-stamp','profile-stamp--'+color]} style={`--profile-stamp-size:${size}px`} aria-label={`Штамп автора ${name}`} data-profile-stamp>
+  <span class="profile-stamp__letters" data-profile-stamp-letters>{letters}</span>
+  <svg class="profile-stamp__emblem" data-profile-stamp-emblem viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style={emblem==='none'?'display:none':undefined}>
+    <g data-emblem="feather" style={emblem==='feather'?undefined:'display:none'}><path d="M4 20c3-8 8-14 16-16-1 8-7 14-16 16Zm0 0 9-9"/></g>
+    <g data-emblem="lamp" style={emblem==='lamp'?undefined:'display:none'}><path d="M8 14a5 5 0 1 1 8 0l-1 2H9l-1-2Zm1 5h6m-5 2h4"/></g>
+    <g data-emblem="key" style={emblem==='key'?undefined:'display:none'}><circle cx="8" cy="9" r="4"/><path d="m11 12 9 9m-3-3 3-3"/></g>
+    <g data-emblem="book" style={emblem==='book'?undefined:'display:none'}><path d="M12 5c-3-2-6-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-3-1-6-1-9 1Zm0 0v15"/></g>
+    <g data-emblem="owl" style={emblem==='owl'?undefined:'display:none'}><path d="M5 9V4l4 3a8 8 0 0 1 6 0l4-3v5a8 8 0 0 1-14 7Z"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><path d="m11 15 1 2 1-2"/></g>
+    <g data-emblem="hut" style={emblem==='hut'?undefined:'display:none'}><path d="m2 12 10-9 10 9M5 10v11h14V10M10 21v-7h4v7M6 5l2-3 2 3M4 23h16"/></g>
+  </svg>
+</span>
