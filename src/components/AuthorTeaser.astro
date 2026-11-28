@@ -1,0 +1,18 @@
+---
+import type { PublicProfile } from '../server/profile-service';
+import StampAvatar from './StampAvatar.astro';
+interface Props { profile:PublicProfile }
+const {profile}=Astro.props;
+---
+<aside class="author-teaser" aria-label="Об авторе">
+  <div class="kicker">Об авторе</div>
+  <div class="author-teaser__row">
+    <StampAvatar name={profile.name} initials={profile.avatar.initials} color={profile.avatar.color} emblem={profile.avatar.emblem} size={56}/>
+    <div>
+      <strong>{profile.name}</strong>
+      {profile.position && <p>{profile.position}</p>}
+      {profile.bio && <p class="author-teaser__bio">{profile.bio}</p>}
+      <a href={`/authors/${encodeURIComponent(profile.slug)}`}>Всё личное дело →</a>
+    </div>
+  </div>
+</aside>

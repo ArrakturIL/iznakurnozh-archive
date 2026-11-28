@@ -1,0 +1,71 @@
+---
+import StampAvatar from './StampAvatar.astro';
+import type { PublicProfile } from '../server/profile-service';
+interface Props { profile:PublicProfile; preview?:boolean }
+const {profile,preview=false}=Astro.props;
+const chunks=(profile.bio??'').split(/(https:\/\/[^\s<>]+)/gu).filter(Boolean).map(part=>{
+  try { const link=new URL(part); return link.protocol==='https:' ? {text:part,href:link.href} : {text:part,href:null}; }
+  catch { return {text:part,href:null}; }
+});
+---
+<section class="profile-dossier" data-profile-preview={preview?'true':undefined} aria-label="Личное дело автора">
+  <div class="profile-dossier__masthead">
+    <StampAvatar name={profile.name} initials={profile.avatar.initials} color={profile.avatar.color} emblem={profile.avatar.emblem} size={96}/>
+    <div class="profile-dossier__identity">
+      <div class="kicker">Личное дело · НИИЧАВО</div>
+      <h1 class="profile-dossier__name" data-profile-name>{profile.name}</h1>
+      {profile.hidden ? <p role="status">Профиль скрыт редакцией.</p> : (
+        <>
+          <p class="profile-dossier__position" data-profile-position hidden={!profile.position}>{profile.position}</p>
+          <p class="profile-dossier__occupation" data-profile-occupation hidden={!profile.occupation}>{profile.occupation}</p>
+          <p class="profile-dossier__location" data-profile-location hidden={!profile.location}>{profile.location}</p>
+          {['moderator','admin','superuser'].includes(profile.role) && <span class="cabinet-chip">Сотрудник редакции</span>}
+        </>
+      )}
+    </div>
+  </div>
+  {!profile.hidden && <>
+    <p class="profile-dossier__bio" data-profile-bio hidden={!profile.bio}>{chunks.map(part=>part.href ? <a href={part.href} rel="nofollow ugc noopener" target="_blank">{part.text}</a> : part.text)}</p>
+    <ul class="profile-dossier__links" data-profile-links hidden={!profile.links.length}>
+      {profile.links.map(link => <li><a href={link.url} rel="nofollow ugc noopener" target="_blank">{link.label}</a> <span>{new URL(link.url).hostname}</span></li>)}
+    </ul>
+    <button class="profile-dossier__email" type="button" data-reveal-email data-slug={profile.slug} disabled={preview} hidden={!profile.showEmail}>Показать почту</button>
+    <p class="profile-dossier__email-result" data-email-result role="status" aria-live="polite"></p>
+    <dl class="profile-dossier__stats">
+      <div><dt>В фондах</dt><dd>{profile.count} публикаций</dd></div>
+      <div><dt>Годы</dt><dd>{profile.years.join(', ')||'—'}</dd></div>
+      <div><dt>Первая публикация</dt><dd>{profile.firstPublication?.slice(0,10)??'—'}</dd></div>
+      <div><dt>В отделе с</dt><dd>{profile.joinedAt.slice(0,10)}</dd></div>
+    </dl>
+  </>}
+</section>
+<script>
+  function bindPublicEmail() {
+    document.querySelectorAll<HTMLButtonElement>('[data-reveal-email]').forEach(button=>{
+      if(button.dataset.bound==='true'||button.disabled)return;
+      button.dataset.bound='true';
+      button.addEventListener('click',async()=>{
+        const slug=button.dataset.slug;
+        if(!slug)return;
+        button.disabled=true;
+        const status=button.parentElement?.querySelector<HTMLElement>('[data-email-result]');
+        try {
+          const response=await fetch('/api/profile/email/'+encodeURIComponent(slug),{credentials:'omit',cache:'no-store'});
+          if(!response.ok)throw new Error('unavailable');
+          const data: {email?:string}=await response.json();
+          if(!data.email)throw new Error('unavailable');
+          const anchor=document.createElement('a');
+          anchor.href='mailto:'+encodeURIComponent(data.email).replace(/%40/gi,'@');
+          anchor.textContent=data.email;
+          if(status)status.replaceChildren(anchor);
+          button.hidden=true;
+        } catch {
+          if(status)status.textContent='Почта временно недоступна.';
+          button.disabled=false;
+        }
+      });
+    });
+  }
+  document.addEventListener('astro:page-load',bindPublicEmail);
+  bindPublicEmail();
+</script>
