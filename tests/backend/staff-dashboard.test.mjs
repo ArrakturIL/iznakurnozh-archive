@@ -48,6 +48,10 @@ test('audit accessible only to administrators and omits emails and request conta
   assert.equal(events.length,1);
   assert.equal(events[0].actorLogin,'a');
   assert.equal(events[0].eventType,'article.hidden');
+  assert.equal(events[0].targetLabel,'Title');
+  assert.equal(events[0].targetPublished,false);
+  await db.execute("UPDATE articles SET status='published' WHERE id='hid'");
+  assert.equal((await listStaffAudit(db,'a'))[0].targetPublished,true);
   assert.equal(JSON.stringify(events).includes('private@example.org'),false);
   assert.deepEqual((await listStaffAudit(db,'s',0)).length,1);
 });

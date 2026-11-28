@@ -58,11 +58,11 @@ const dateLabel = (value:string|null) => value ? new Date(value).toLocaleDateStr
       </nav>
       {filtered.length ? <div class="account-panel cabinet-table-wrap">
         <table class="cabinet-table">
-          <thead><tr><th scope="col">Название</th><th scope="col">Статус</th><th scope="col">Дата</th><th scope="col">Действие</th></tr></thead>
+          <thead><tr><th scope="col">Название</th><th scope="col">Статус</th><th scope="col">Изменено</th><th scope="col">Действие</th></tr></thead>
           <tbody>{filtered.map(item=><tr>
-            <td data-label="Название">{item.title}</td>
+            <td data-label="Название">{item.title}{item.status==='changes_requested' && item.changeRequestComment && <p class="account-field__hint">Замечание редакции: {item.changeRequestComment}</p>}</td>
             <td data-label="Статус"><StatusChip status={item.status}/></td>
-            <td data-label="Дата">{dateLabel(item.publishedAt??item.submittedAt)}</td>
+            <td data-label="Изменено"><time datetime={item.updatedAt}>{dateLabel(item.updatedAt)}</time></td>
             <td data-label="Действие">{['draft','changes_requested'].includes(item.status) ? <a class="account-inline-link" href={'/cabinet/new?id='+encodeURIComponent(item.id)}>Редактировать</a> : item.status==='published' ? <a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(item.id)}>Открыть на сайте</a> : 'Ожидает решения'}</td>
           </tr>)}</tbody>
         </table>

@@ -43,6 +43,8 @@ test('role changes are audited, forbid self-escalation and never touch owner', a
   assert.equal(ownerList.length,5);
   assert.equal(ownerList[0].id,'s');
   assert.equal(ownerList[0].role,'superuser');
+  assert.ok(ownerList[0].createdAt);
+  assert.equal('email' in ownerList[0],false);
   await assert.rejects(()=>listManageableUsers(db,{id:'u',username:'u',role:'user'}),RoleChangeDenied);
   assert.equal(await changeUserRole(db,'a','second','user','moderator'),'moderator');
   assert.equal(await role(db,'second'),'moderator');

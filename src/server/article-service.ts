@@ -24,6 +24,8 @@ export interface OwnArticle {
   version: number;
   submittedAt: string | null;
   publishedAt: string | null;
+  updatedAt: string;
+  changeRequestComment: string | null;
 }
 
 export class ArticleValidationError extends Error {
@@ -85,10 +87,14 @@ function mapArticle(row: Row): OwnArticle {
     version: Number(row.version),
     submittedAt: row.submitted_at === null ? null : String(row.submitted_at),
     publishedAt: row.published_at === null ? null : String(row.published_at),
+    updatedAt: String(row.updated_at),
+    changeRequestComment: row.status === 'changes_requested' && row.change_request_comment !== null ? String(row.change_request_comment) : null,
   };
 }
 const FIELDS = `id, submitter_id, title, attributed_author_name, body, source_url,
-                source_published_at, rights_status, status, version, submitted_at, published_at`;
+                source_published_at, rights_status, status, version, submitted_at, published_at, updated_at,
+                (SELECT reason FROM reviews WHERE article_id = articles.id
+                  AND decision = 'changes_requested' ORDER BY created_at DESC, id DESC LIMIT 1) AS change_request_comment`;
 
 export async function createDraft(db: Pick<Client, 'execute'>, userId: string, input: DraftInput): Promise<OwnArticle> {
   const data = validateDraft(input);

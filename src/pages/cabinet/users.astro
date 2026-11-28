@@ -37,9 +37,9 @@ const assignable: Role[] = ['user','moderator','admin'];
             <td data-label="Логин">{user.username}{user.id===account?.id?' (ты)':''}</td>
             <td data-label="Роль">{ROLE_LABELS_UI[user.role]}</td>
             <td data-label="Статус"><StatusChip status={user.status}/></td>
-            <td data-label="Регистрация" title="Сервер пока не возвращает дату регистрации">—</td>
+            <td data-label="Регистрация"><time datetime={user.createdAt}>{new Date(user.createdAt).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'})}</time></td>
             <td data-label="Действия">
-              {user.role==='superuser'||user.id===account?.id?<span class="account-field__hint">Владелец защищён от изменения своих прав и блокировки</span>:<div class="cabinet-user-actions">
+              {user.role==='superuser'||user.id===account?.id?<span class="account-field__hint">{user.role==='superuser'?'Владелец защищён от изменения роли и блокировки':'Свои права и доступ изменять нельзя'}</span>:<div class="cabinet-user-actions">
                 <details><summary>Изменить роль</summary>
                   <form class="account-fields" data-role-form data-user-id={user.id} data-current-role={user.role}>
                     <label class="account-field__label" for={'role-'+user.id}>Новая роль</label>

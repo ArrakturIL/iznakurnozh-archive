@@ -1,6 +1,6 @@
 /** Read-only staff dashboard. All numbers derive from the current database, never the browser. */
 import type { Client } from '@libsql/client';
-import { can, isRole, type Role } from './roles.ts';
+import { can, isRole } from './roles.ts';
 
 export class StaffAccessDenied extends Error {
   constructor() { super('Доступ к панели управления запрещён.'); this.name='StaffAccessDenied'; }
@@ -23,6 +23,8 @@ export interface AuditEntry {
   targetId: string;
   description: string | null;
   actorLogin: string | null;
+  targetLabel: string | null;
+  targetPublished: boolean;
   createdAt: string;
 }
 
@@ -78,8 +80,12 @@ export async function listStaffAudit(
   const size=Number.isSafeInteger(limit)?Math.max(1,Math.min(limit,100)):50;
   const result=await db.execute({
     sql:`SELECT e.id,e.event_type,e.target_type,e.target_id,e.description,
-      e.created_at,u.login AS actor_login
+      e.created_at,u.login AS actor_login,
+      CASE WHEN e.target_type = 'article' THEN a.title WHEN e.target_type = 'user' THEN tu.login ELSE NULL END AS target_label,
+      CASE WHEN e.target_type = 'article' AND a.status = 'published' THEN 1 ELSE 0 END AS target_published
       FROM audit_events e LEFT JOIN users u ON u.id = e.actor_id
+      LEFT JOIN articles a ON e.target_type = 'article' AND a.id = e.target_id
+      LEFT JOIN users tu ON e.target_type = 'user' AND tu.id = e.target_id
       ORDER BY e.created_at DESC,e.id DESC LIMIT ?`,
     args:[size],
   });
@@ -90,6 +96,8 @@ export async function listStaffAudit(
     targetId:String(row.target_id),
     description:row.description===null?null:String(row.description),
     actorLogin:row.actor_login===null?null:String(row.actor_login),
+    targetLabel:row.target_label===null?null:String(row.target_label),
+    targetPublished:Number(row.target_published)===1,
     createdAt:String(row.created_at),
   }));
 }

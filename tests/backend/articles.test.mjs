@@ -38,6 +38,8 @@ test('draft creation records attribution without publishing or exposing a privat
   const created = await createDraft(db, 'owner', draft());
   assert.equal(created.status, 'draft');
   assert.equal(created.version, 1);
+  assert.ok(created.updatedAt);
+  assert.equal(created.changeRequestComment,null);
   assert.equal(created.title, 'Архивная история');
   assert.equal(created.attributedAuthor, 'Независимый автор');
   assert.equal(created.rightsStatus, 'review');
@@ -93,4 +95,19 @@ test('invalid data does not create an article', async t => {
     await assert.rejects(() => createDraft(db, 'owner', input), ArticleValidationError);
   }
   assert.equal((await listOwnArticles(db, 'owner')).length, 0);
+});
+
+test('last change request is readable only by its submitter, with actual updated time',async t=>{
+  const db=await fixture(t);
+  const article=await createDraft(db,'owner',draft());
+  await db.execute({sql:"UPDATE articles SET status='changes_requested', updated_at='2026-11-28T12:34:56.000Z' WHERE id=?",args:[article.id]});
+  await db.execute({sql:"INSERT INTO reviews(id,article_id,moderator_id,decision,reason) VALUES('review-1',?,'other','changes_requested','Добавь ссылку на источник')",args:[article.id]});
+  const mine=await getOwnArticle(db,'owner',article.id);
+  assert.equal(mine.updatedAt,'2026-11-28T12:34:56.000Z');
+  assert.equal(mine.changeRequestComment,'Добавь ссылку на источник');
+  assert.equal((await listOwnArticles(db,'owner'))[0].changeRequestComment,'Добавь ссылку на источник');
+  assert.equal(await getOwnArticle(db,'other',article.id),null);
+  assert.equal((await listOwnArticles(db,'other')).length,0);
+  await db.execute({sql:"UPDATE articles SET status='submitted' WHERE id=?",args:[article.id]});
+  assert.equal((await getOwnArticle(db,'owner',article.id)).changeRequestComment,null);
 });
