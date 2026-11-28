@@ -88,3 +88,21 @@ test('hard delete can only be performed by owner with typed confirmation, on off
   assert.equal(String(audit.rows[0].target_id).length,16);
   assert.equal(JSON.stringify(audit.rows).includes('Very private'),false);
 });
+
+test('admin cannot overrule the unique owner; owner can reconsider owner decision',async t=>{
+ const db=await fixture(t);
+ await reviewArticle(db,'s',id,1,'rejected','Insufficient permission');
+ const aid=await appealArticle(db,'u',id,'Owner ruling should be rechecked',null);
+ await assert.rejects(()=>decideAppeal(db,'a',aid,'upheld','Regular administrator overrule',true),AppealDenied);
+ await decideAppeal(db,'s',aid,'upheld','Reconsidered with new supporting information');
+ assert.equal((await getOwnArticle(db,'u',id)).status,'changes_requested');
+});
+test('direct owner restore resolves pending appeal atomically',async t=>{
+ const db=await fixture(t);
+ await reviewArticle(db,'a',id,1,'approved','Rights verified',true);
+ await reviewArticle(db,'m',id,2,'hidden','Claim made');
+ await appealArticle(db,'u',id,'Wrong removal based on old info',null);
+ await restoreHiddenArticle(db,'s',id,3,'Rights checked and claim rejected',true);
+ assert.equal((await listOwnAppeals(db,'u'))[0].status,'upheld');
+ assert.equal((await listAppealsForReview(db,'a')).length,0);
+});

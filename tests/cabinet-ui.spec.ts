@@ -12,6 +12,8 @@ const routes=[
   {path:'/cabinet/removals',name:'removals',heading:'Изъятия'},
   {path:'/cabinet/users',name:'users',heading:'Пользователи'},
   {path:'/cabinet/audit',name:'audit',heading:'Журнал действий'},
+  {path:'/cabinet/appeals',name:'appeals',heading:'Обжалования'},
+  {path:'/cabinet/articles/11111111-1111-4111-8111-111111111111',name:'article-case',heading:'Материал недоступен'},
 ] as const;
 
 for (const width of [375,768,1280]) {

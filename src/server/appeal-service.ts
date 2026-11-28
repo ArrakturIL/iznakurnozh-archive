@@ -138,6 +138,12 @@ export async function restoreHiddenArticle(db:Pick<Client,'transaction'>,actorId
      updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND version=? AND status='hidden'`,
      args:[actorId,articleId,expectedVersion]});
     if(changed.rowsAffected!==1)throw new AppealConflict();
+    const pending=await tx.execute({sql:"UPDATE article_appeals SET status='upheld',reviewer_id=?,response=?,resolved_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE article_id=? AND status='pending'",
+      args:[actorId,reason,articleId]});
+    if(pending.rowsAffected){
+      await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,?,?,?,?)",
+        args:[randomUUID(),actorId,'appeal.upheld','article',articleId,reason]});
+    }
     await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,?,?,?,?)",
       args:[randomUUID(),actorId,'article.restored','article',articleId,reason]});
     await tx.commit();

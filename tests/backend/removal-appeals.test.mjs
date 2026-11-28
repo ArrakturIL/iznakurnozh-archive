@@ -54,3 +54,14 @@ test('original decision maker may not judge removal appeal, and unverified old c
  const legacy=await requestRemoval(db,{sourceUrl:'https://example.net/post',contact:'someone'},'https://example.org');
  await assert.rejects(()=>lookupRemoval(db,legacy,code),RemovalDeniedError);
 });
+
+test('ordinary admin cannot reverse owner rejection of removal',async t=>{
+ const db=await fixture(t);const code=createRemovalClaimCode();
+ const id=await requestRemoval(db,{sourceUrl:'https://example.org/post',contact:'claimant'},'https://example.org',code);
+ await resolveRemoval(db,'s',id,'reject','Owner reviewed legal basis');
+ await appealRemoval(db,id,code,'New facts about ownership',null);
+ const ap=(await listRemovalAppealsForReview(db,'a'))[0];
+ await assert.rejects(()=>decideRemovalAppeal(db,'a',ap.id,'upheld','Overruling owner'),RemovalDeniedError);
+ await decideRemovalAppeal(db,'s',ap.id,'upheld','I reconsidered the prior ruling');
+ assert.equal((await lookupRemoval(db,id,code)).status,'pending');
+});

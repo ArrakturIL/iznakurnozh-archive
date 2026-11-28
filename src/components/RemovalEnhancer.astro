@@ -26,8 +26,8 @@
           const result:{error?:string;claimCode?:string;id?:string}=await response.json();
           if(!response.ok){note.textContent=result.error??'Не удалось подать заявление.';return;}
           note.replaceChildren();
-          const summary=document.createElement('p');summary.textContent='Заявление получено. Сохрани номер и секретный код, чтобы узнать результат или оспорить отказ:';
-          const code=document.createElement('code');code.textContent=(result.id??'')+' / '+(result.claimCode??'');
+          const summary=document.createElement('span');summary.textContent='Заявление получено. Сохрани номер и секретный код, чтобы узнать результат или оспорить отказ:';
+          const code=document.createElement('code');code.style.cssText='display:block;overflow-wrap:anywhere;margin:10px 0';code.textContent=(result.id??'')+' / '+(result.claimCode??'');
           const link=document.createElement('a');link.href='/removal/appeal';link.textContent='Проверить статус или обжаловать отказ';
           note.append(summary,code,document.createElement('br'),link);
           form.reset();
