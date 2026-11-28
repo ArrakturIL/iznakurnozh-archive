@@ -18,6 +18,7 @@
         const reason = form.querySelector<HTMLTextAreaElement>('textarea[name=reason]')?.value ?? '';
         const rightsConfirmed = form.querySelector<HTMLInputElement>('input[name=rightsConfirmed]')?.checked === true;
         if (!articleId || !action) return;
+        if (action === 'rejected' && !window.confirm('Отклонить этот материал?')) return;
         if (action === 'approved' && !rightsConfirmed) {
           status.textContent = 'Подтверди, что права на публикацию проверены.';
           return;
@@ -37,11 +38,7 @@
             status.textContent = result.error ?? 'Решение отклонено.';
             return;
           }
-          if (action === 'approved') {
-            window.location.assign('/archive/p/' + encodeURIComponent(articleId));
-          } else {
-            window.location.reload();
-          }
+          window.location.assign('/cabinet/moderation?done=' + encodeURIComponent(action));
         } catch {
           status.textContent = 'Соединение недоступно.';
         } finally { pending = false; buttons.forEach(button => { button.disabled = false; }); }

@@ -40,3 +40,19 @@
 .cabinet-editor__fields{border:0;padding:0;margin:0;min-width:0;display:grid;gap:18px}
 .cabinet-editor__fields:disabled{opacity:.75}
 .cabinet-editor__actions [data-article-status]{flex:1 1 170px}
+
+.cabinet-master-detail{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:18px}
+.cabinet-master-detail__list{border:1px solid var(--line);background:var(--surface);min-width:0}
+.cabinet-master-detail__list h2{margin:0;padding:16px;font:600 15px var(--f-body);border-bottom:1px solid var(--line)}
+.cabinet-master-detail__item{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:14px 16px;border-bottom:1px solid var(--line);text-decoration:none;color:var(--ink);overflow-wrap:anywhere}
+.cabinet-master-detail__item span:not(.cabinet-chip){font:13px var(--f-body);color:var(--muted)}
+.cabinet-master-detail__item[aria-current=true]{border-left:3px solid var(--accent);background:color-mix(in srgb,var(--kraft) 15%,var(--surface))}
+.cabinet-master-detail__item:hover{background:color-mix(in srgb,var(--kraft) 20%,var(--surface))}
+.cabinet-master-detail__detail{border:1px solid var(--line);background:var(--surface);padding:22px;min-width:0;overflow-wrap:anywhere}
+.cabinet-master-detail__detail h2{font:500 clamp(22px,3vw,32px) var(--f-sign);margin:0 0 12px}
+.cabinet-master-detail__back{display:none;margin-bottom:16px;color:var(--accent)}
+.cabinet-prose{white-space:pre-wrap;line-height:1.7;max-width:68ch;overflow-wrap:anywhere;margin:22px 0;border-top:1px solid var(--line);padding-top:20px}
+.cabinet-decision{position:sticky;bottom:0;background:var(--surface);padding:18px 0;border-top:2px solid var(--line)}
+.cabinet-decision__actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:1023px){.cabinet-master-detail{display:block}.cabinet-master-detail__detail{display:none}.cabinet-master-detail--selected .cabinet-master-detail__list{display:none}.cabinet-master-detail--selected .cabinet-master-detail__detail{display:block}.cabinet-master-detail__back{display:inline-block}}
+@media(min-width:1024px){.cabinet-master-detail__detail{display:block}}

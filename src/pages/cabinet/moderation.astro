@@ -1,5 +1,6 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import CabinetLayout from '../../layouts/CabinetLayout.astro';
+import StatusChip from '../../components/StatusChip.astro';
 import '../../styles/account.css';
 import ModerationEnhancer from '../../components/ModerationEnhancer.astro';
 import { authEnabled, database } from '../../server/db';
@@ -21,49 +22,47 @@ if (authEnabled()) {
   } catch { unavailable = true; }
 }
 const allowed = !!account && can(account.role,'article:review');
+const requestId = Astro.url.searchParams.get('item');
+const selected = articles.find(a=>a.id===requestId) ?? articles[0];
+const mobileDetail = !!requestId;
+const done = Astro.url.searchParams.get('done');
 ---
-<BaseLayout title="Модерация — Изнакурнож" description="Очередь проверки поступивших материалов.">
+<CabinetLayout account={account} title="На проверке — Изнакурнож" description="Очередь редакционных решений.">
   <div class="account-shell">
-    <div class="account-crumbs"><a href="/">Главная</a> / <a href="/cabinet">Кабинет</a> / Модерация</div>
-    <header class="account-head">
-      <div class="account-kicker">Редакционный отдел</div>
-      <h1 class="account-title">Очередь модерации</h1>
-      <p><a class="account-inline-link" href="/cabinet/removals">Заявления об изъятии</a></p>
-      <p class="account-intro">Проверка поступивших материалов. Окончательное одобрение с подтверждением прав сразу публикует статью.</p>
-    </header>
-    {!allowed || unavailable ? (
-      <section class="account-panel">
-        <h2 class="account-panel__title">Доступ ограничен</h2>
-        <p class="account-note" role="status">{unavailable ? 'Сервис временно недоступен.' : 'Раздел доступен только модераторам и администраторам после входа.'}</p>
-        <a class="account-inline-link" href="/cabinet">Вернуться в кабинет</a>
-      </section>
-    ) : articles.length ? (
-      <div class="account-card-grid">
-        {articles.map(item => (
-          <section class="account-panel" aria-label={item.title}>
-            <h2 class="account-panel__title">{item.title}</h2>
-            <p class="account-note">Автор: {item.attributedAuthor}. Права: {item.rightsStatus === 'own' ? 'Собственный текст автора' : item.rightsStatus === 'permission' ? 'Есть разрешение автора' : 'Требуют уточнения'}.</p>
-            {item.sourceUrl && <p class="account-note">Источник: {item.sourceUrl}</p>}
-            <div class="review-text">{item.body}</div>
-            <form class="account-fields" data-review-form data-article-id={item.id} data-version={item.version}>
-              <div class="account-field">
-                <label class="account-field__label" for={'reason-' + item.id}>Причина решения</label>
-                <textarea class="account-field__input" name="reason" id={'reason-' + item.id} rows="4" minlength="5" maxlength="2000" required placeholder="Напиши коротко, почему текст можно публиковать и как проверены права. Если нужны правки или текст отклонён, объясни автору причину."></textarea>
-              </div>
-              {canModerate(account?.role ?? 'user','approved') && <label class="account-field__label"><input type="checkbox" name="rightsConfirmed" value="yes" /> Я проверил, что автор разрешил публикацию или это его собственный текст.</label>}
-              {canModerate(account?.role ?? 'user','approved') && <button class="account-action" type="submit" name="action" value="approved">Одобрить и опубликовать</button>}
-              <button class="account-action account-action--secondary" type="submit" name="action" value="changes_requested">Вернуть на доработку</button>
-              <button class="account-action account-action--secondary" type="submit" name="action" value="rejected">Отклонить</button>
-              <p class="account-field__hint" data-review-status role="status" aria-live="polite"></p>
-            </form>
-          </section>
-        ))}
-      </div>
-    ) : <section class="account-panel"><h2 class="account-panel__title">Очередь пуста</h2><p>Материалов, ожидающих решения, сейчас нет.</p></section>}
+    <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / На проверке</div>
+    <header class="account-head"><h1 class="account-title">На проверке</h1><p class="account-intro">Прочитай материал, проверь права и выбери решение.</p></header>
+    {!allowed || unavailable ? <section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Раздел доступен сотрудникам редакции.'}</p></section> : <>
+      {done && ['approved','changes_requested','rejected'].includes(done) && <p class="account-note" role="status">Решение сохранено. Следующий материал уже в очереди.</p>}
+      {articles.length ? <div class={'cabinet-master-detail'+(mobileDetail?' cabinet-master-detail--selected':'')}>
+        <nav class="cabinet-master-detail__list" aria-label="Материалы в очереди">
+          <h2>Ожидают решения · {articles.length}</h2>
+          {articles.map(item=><a class="cabinet-master-detail__item" href={'/cabinet/moderation?item='+encodeURIComponent(item.id)} aria-current={item.id===selected?.id?'true':undefined}>
+            <strong>{item.title}</strong><span>{item.attributedAuthor}</span><StatusChip status={item.status}/>
+          </a>)}
+        </nav>
+        {selected && <section class="cabinet-master-detail__detail" aria-labelledby="review-title">
+          <a class="cabinet-master-detail__back" href="/cabinet/moderation">← Вся очередь</a>
+          <h2 id="review-title">{selected.title}</h2>
+          <p class="account-note">Автор: {selected.attributedAuthor}</p>
+          {selected.sourceUrl && <p><a class="account-inline-link" href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Открыть источник</a></p>}
+          <p><StatusChip status={selected.status}/> · {selected.rightsStatus==='own'?'Заявлено авторство':selected.rightsStatus==='permission'?'Заявлено разрешение':'Права требуют проверки'}</p>
+          <div class="cabinet-prose">{selected.body}</div>
+          <form class="account-fields cabinet-decision" data-review-form data-article-id={selected.id} data-version={selected.version}>
+            <div class="account-field">
+              <label class="account-field__label" for={'reason-'+selected.id}>Комментарий автору</label>
+              <textarea class="account-field__input" id={'reason-'+selected.id} name="reason" required minlength="5" maxlength="2000" rows="3" placeholder="Напиши коротко, почему текст можно публиковать и как проверены права. Если нужны правки или текст отклонён, объясни автору причину."></textarea>
+            </div>
+            {canModerate(account?.role??'user','approved') && <label><input name="rightsConfirmed" type="checkbox" value="yes"/> Я проверил права на публикацию.</label>}
+            <div class="cabinet-decision__actions">
+              {canModerate(account?.role??'user','approved') && <button class="account-action" type="submit" name="action" value="approved">Опубликовать</button>}
+              <button class="account-action account-action--secondary" type="submit" name="action" value="changes_requested">Вернуть на правки</button>
+              <button class="account-action account-action--secondary" type="submit" name="action" value="rejected" data-confirm="Отклонить этот материал?">Отклонить</button>
+            </div>
+            <p class="account-field__hint" data-review-status role="status" aria-live="polite"></p>
+          </form>
+        </section>}
+      </div> : <section class="cabinet-empty"><h2>Очередь пуста</h2><p>Сейчас нечего проверять.</p></section>}
+    </>}
   </div>
-  <ModerationEnhancer />
-</BaseLayout>
-
-<style>
-  .review-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin-block: 16px; }
-</style>
+  <ModerationEnhancer/>
+</CabinetLayout>
