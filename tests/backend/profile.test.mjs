@@ -89,16 +89,21 @@ test('public dossier needs explicit archive-author link; hidden content and opte
   assert.equal(cards.find(x=>x.name==='немо').slug,'nemo');
   await saveProfile(db,'owner',{...form('nemo',1),showEmail:true},new Date('2026-01-02'));
   assert.equal(await revealPublicEmail(db,'nemo'),'owner@example.org');
-  await moderateProfile(db,'editor','owner','hide','Нарушение правил');
-  p=await publicDossierForUser(db,'owner');
+  // A link is explicit: archive-only authors must not get someone else's profile.
+  await db.execute({sql:"UPDATE authors SET linked_user_id='member' WHERE id='author-2'"});
+  await saveProfile(db,'member',{...form('avtor'),bio:'Не показывать при скрытии',showEmail:true});
+  assert.equal((await publicDossierForUser(db,'member')).count,1);
+  await assert.rejects(()=>moderateProfile(db,'editor','owner','hide','Нарушение'),ProfileDenied);
+  await moderateProfile(db,'editor','member','hide','Нарушение правил');
+  p=await publicDossierForUser(db,'member');
   assert.equal(p.hidden,true);
   assert.equal(p.bio,'');
   assert.equal(p.count,0);
-  assert.equal(await revealPublicEmail(db,'nemo'),null);
-  assert.equal(await authorForPublishedArticle(db,'00000000-0000-4000-8000-000000000001'),null);
-  assert.match((await getOwnProfile(db,'owner')).hiddenReason,/Нарушение/);
-  await moderateProfile(db,'editor','owner','restore','Проверено');
-  assert.equal((await publicDossierForUser(db,'owner')).hidden,false);
+  assert.equal(await revealPublicEmail(db,'avtor'),null);
+  assert.equal(await authorForPublishedArticle(db,'00000000-0000-4000-8000-000000000002'),null);
+  assert.match((await getOwnProfile(db,'member')).hiddenReason,/Нарушение/);
+  await moderateProfile(db,'editor','member','restore','Проверено');
+  assert.equal((await publicDossierForUser(db,'member')).hidden,false);
   assert.equal((await db.execute("SELECT COUNT(*) AS n FROM audit_events WHERE event_type IN ('profile.hidden','profile.restored')")).rows[0].n,2);
 });
 test('profile moderation rejects ordinary users, self-hide and invalid reason',async t=>{
@@ -107,5 +112,7 @@ test('profile moderation rejects ordinary users, self-hide and invalid reason',a
   await assert.rejects(()=>moderateProfile(db,'member','owner','hide','Нарушение'),ProfileDenied);
   await assert.rejects(()=>moderateProfile(db,'owner','owner','hide','Нарушение'),ProfileDenied);
   await assert.rejects(()=>moderateProfile(db,'editor','owner','hide','x'),ProfileValidationError);
-  await moderateProfile(db,'editor','owner','hide','Проверка профиля');
+  await saveProfile(db,'member',form('avtor'));
+  await assert.rejects(()=>moderateProfile(db,'editor','owner','hide','Проверка профиля'),ProfileDenied);
+  await moderateProfile(db,'owner','member','hide','Проверка профиля');
 });
