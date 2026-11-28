@@ -11,7 +11,7 @@ export interface PublishedArticle {
   publishedAt: string;
 }
 const authorName = "CASE WHEN au.linked_user_id IS NOT NULL AND u.status='active' " +
-  "THEN coalesce(nullif(p.display_name,''),u.login) ELSE a.attributed_author_name END";
+  "THEN coalesce(nullif(CASE WHEN p.hidden_by_staff_at IS NULL THEN p.display_name END,''),u.login) ELSE a.attributed_author_name END";
 const columns = 'a.id AS id,a.title AS title,' + authorName + ' AS attributed_author_name,' +
   'a.body AS body,a.source_url AS source_url,a.source_published_at AS source_published_at,a.published_at AS published_at';
 const source = ' FROM articles a LEFT JOIN authors au ON au.id=a.author_id ' +
