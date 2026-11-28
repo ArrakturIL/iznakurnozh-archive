@@ -9,6 +9,7 @@ export const POST: APIRoute=async({request,params})=>{
   if(!validWriteOrigin(request)) return jsonResult(403,{error:'Запрос отклонён.'});
   const account=await requireAccount(request);
   if(account instanceof Response)return account;
+  if(!params.userId || !/^[a-f0-9-]{36}$/i.test(params.userId))return jsonResult(404,{error:'Профиль не найден.'});
   const body=await readJsonObject(request,1400);
   if(!body || typeof body.reason!=='string')return jsonResult(400,{error:'Укажи причину.'});
   try {
