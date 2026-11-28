@@ -1,6 +1,8 @@
 /* Service wing: same tokens as the public archive, denser composition. */
 .cabinet-frame{display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;align-items:start;padding:26px 0 48px}
 .cabinet-main{min-width:0}
+.cabinet-frame--guest{display:block}
+.cabinet-frame--guest .cabinet-main{width:100%;max-width:800px;margin-inline:auto}
 .cabinet-frame .account-shell{padding:0}
 .cabinet-frame .account-panel{border-top-width:2px;padding:22px}
 .cabinet-frame .account-kicker{display:none}
