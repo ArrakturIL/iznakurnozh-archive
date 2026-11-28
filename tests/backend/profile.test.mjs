@@ -149,4 +149,12 @@ test('linked display name is shown in article signatures and catalogue search; u
  assert.equal(linked.author,'Немо Архивариус');
  assert.equal(unlinked.author,'Неизвестный');
  assert.equal((await searchPublishedArticles(db,{query:'Немо Архивариус'})).length,1);
+ // Only a confirmed linked author can change a public signature.
+ await db.execute({sql:"UPDATE authors SET linked_user_id='member' WHERE id='author-2'"});
+ await saveProfile(db,'member',{...form('avtor'),displayName:'Тайная подпись'});
+ assert.equal((await getPublishedArticle(db,'00000000-0000-4000-8000-000000000002')).author,'Тайная подпись');
+ await moderateProfile(db,'editor','member','hide','Проверка подписи');
+ assert.equal((await getPublishedArticle(db,'00000000-0000-4000-8000-000000000002')).author,'автор');
+ assert.equal((await searchPublishedArticles(db,{query:'Тайная подпись'})).length,0);
+
 });
