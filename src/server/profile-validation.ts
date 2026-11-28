@@ -9,7 +9,8 @@ export interface ProfileInput {
   avatar: ProfileAvatar; showEmail: boolean; version: number;
 }
 export class ProfileValidationError extends Error {
-  constructor(message: string, readonly field: string) { super(message); this.name = 'ProfileValidationError'; }
+  readonly field: string;
+  constructor(message: string, field: string) { super(message); this.field = field; this.name = 'ProfileValidationError'; }
 }
 const forbidden = /[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/u;
 const controls = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/gu;
