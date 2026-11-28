@@ -1,41 +1,41 @@
 # Изнакурнож архив — актуальный статус
 
-**Сверка: 28.11.2026.** Единственная активная заявка на изменение сайта — [draft PR #10](https://github.com/ArrakturIL/iznakurnozh-archive/pull/10), ветка `feat/backend-schema-foundation`. Этапы [#11](https://github.com/ArrakturIL/iznakurnozh-archive/pull/11), [#12](https://github.com/ArrakturIL/iznakurnozh-archive/pull/12), [#13](https://github.com/ArrakturIL/iznakurnozh-archive/pull/13) и документационный [#9](https://github.com/ArrakturIL/iznakurnozh-archive/pull/9) закрыты без merge: их содержимое перенесено в #10, а история сохранена в Git. В `main` PR #10 не вливался.
+**Сверка: 28.11.2026. КРИТИЧЕСКИ: регистрация production НЕ работает.** Главная точка передачи задачи Claude: [разбор инцидента и подтверждённые факты](docs/production-auth-incident-2026-11-28.md).
 
-## Среды
+## Ветки, PR, выпуск
 
-- **Production:** https://iznakurnozh-archive.vercel.app — прежний публичный демосайт с тремя вымышленными материалами. Регистрация и работающий архив для посетителей **не запущены**.
-- **Turso production:** `iznakurnozh-archive` — никаких изменений данных или схемы в ходе этой работы.
-- **Turso Preview:** `iznakurnozh-preview-test`, отдельная Free-база; миграции `0001_initial`, `0002_article_appeals`, `0003_removal_appeals` применены **только здесь**. Сохранены аккаунт владельца и тестовые материалы.
-- **Vercel Preview:** постоянный URL ветки [открыть тестовый сайт](https://iznakurnozh-archive-git-feat-backend-schema-fo-4bc0ed-nemo-3e05.vercel.app/). Защищён Vercel Authentication. `AUTH_ENABLED`, `PUBLIC_ARCHIVE_ENABLED`, `TAKEDOWN_ENABLED` и branch-scoped `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `ABUSE_HASH_KEY` настроены в **PR #10**, не в production. Значения секретов не раскрывались.
+- `main`: PR [#10](https://github.com/ArrakturIL/iznakurnozh-archive/pull/10) слит squash, commit `cfd180fb2ea391576d5e13e969ff1337ef103786`, реализован backend + кабинет + публичный сайт. PR [#14](https://github.com/ArrakturIL/iznakurnozh-archive/pull/14) слит squash, commit **`90145b5b62012de5c118d0b1ab9c7501cd0e8e96`**, добавлены безопасные auth-логи и **временный публичный диагностический endpoint** `/api/health/auth`. CI PR #14 [#46171728891](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/46171728891) = **success** (не проверяет облачную базу).
+- Production [iznakurnozh-archive.vercel.app](https://iznakurnozh-archive.vercel.app) на коммите `90145b5`, Vercel **READY**. Главная/каталог работают с тремя вымышленными демоматериалами, `/cabinet` для гостя перенаправляет на `/login`.
+- Публичный сайт **не является функционально завершённым**. Формы регистрации и входа отображаются активными, но пользователь получил **«Защита от частых запросов временно недоступна.»** при регистрации: HTTP 503 из `guardPublicWrite`. Успешная реальная регистрация на production не подтверждена.
+- Старые PR #11/#12/#13 и #9 закрыты без merge. Пользователь сообщил, что **сам** позже почистит оставшиеся ветки; не удалять их автоматически. Текущая документальная ветка: `docs/production-auth-incident-handoff-20261128`; изменения не слиты в main.
 
-## Реализовано в PR #10 (не production)
+## Реальные окружения
 
-- Astro SSR, сессии, регистрация, вход, собственные статьи и черновики; роли `user`, `moderator`, `admin`, единственный `superuser`, защищённое управление правами и аудит.
-- Редактор, проверка прав и атомарная публикация после окончательного одобрения; публичное чтение, поиск и sitemap только подтверждённых опубликованных статей. Заявления об изъятии и редакционная очередь.
-- Скрытые и отклонённые материалы доступны своему автору, поддерживаются обжалования и независимый пересмотр; анонимному заявителю выдаются номер и секретный код для проверки исхода/обжалования отказа.
-- Восстановление скрытой публикации после повторной проверки прав; **только superuser** может выполнить подтверждённое полное удаление с аудитом. Реальное удаление в Preview не проводилось.
-- Ограничение частоты публичных запросов на Turso/SQLite с HMAC-хешем IP; без расписаний, платных сервисов и открытых токенов.
+| | Production | Preview |
+|---|---|---|
+| Turso database | `iznakurnozh-archive` | `iznakurnozh-preview-test` |
+| Схема | `0001_initial`, `0002_article_appeals`, `0003_removal_appeals`, всего 14 таблиц | Те же миграции |
+| Данные | По последней проверке 0 users, 0 articles, 0 rate buckets | Существуют тестовые аккаунты/статьи, не копировались |
+| Приложение | Развёрнуто, но **нет успешного SELECT 1 с его credentials** | В прежнем Preview работали аккаунты/публикации |
+| Vercel AUTH_ENABLED | `true` | `true` на исторических feature-ветках |
+| Vercel PUBLIC_ARCHIVE_ENABLED / TAKEDOWN_ENABLED | оба `false` | оба `true` на feature-ветках |
 
-## Кабинет и темы: последний этап
+В Vercel production присутствуют `TURSO_DATABASE_URL` (encrypted), `ABUSE_HASH_KEY` (sensitive); **единственный `TURSO_AUTH_TOKEN` — shared Sensitive env var на targets `[production, preview]`**, без привязки к ветке. Отдельный тестовый токен не создавать/не заменять предположениями, не выводить секреты. Production Turso и Preview Turso находятся в группе `default`, но это само по себе не подтверждает database token scope.
 
-- После отзыва владельца по мобильной компоновке громоздкое меню-бургер заменено на **компактный выбор раздела** для экранов до 1023 px, с отдельным выходом и сохранением десктопного сайдбара. Кнопки и таблицы адаптированы для узких экранов.
-- Неавторизованный посетитель `/cabinet` сразу направляется на `/login`; оттуда доступна регистрация. Промежуточная гостевая страница больше не нужна.
-- Выбранная тема хранится в `localStorage` и переносится в новый документ до смены страницы Astro ClientRouter; есть автотест переключения, перезагрузки и маршрутов.
-- **QA:** После изменения гостевого маршрута старый тест темы в [CI #46167448865](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/46167448865) ожидал `/cabinet` вместо `/login`. Следующий запуск выявил повреждение тестового файла; тест полностью восстановлен (`515ab84`). [CI #46168110046](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/46168110046) и последующий [CI #46168187855](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/46168187855) завершились **SUCCESS**: backend SQLite, Astro check, lint/build, Playwright и контраст. Это не заменяет живую ролевую приёмку Preview.
-- Vercel Preview новой мобильной навигации ранее был READY. Скриншоты владельца показывали проблемы прежнего бургера; **визуальная приёмка нового селектора под каждой ролью пока не подтверждена**.
+## Диагностика сбоя (подтверждено)
 
-## Следующие проверки до выпуска
+На production `GET /api/health/auth` после PR #14 ответил **503**:
+```json
+{"db":"unavailable","errorCode":"SERVER_ERROR","clientAddressValid":true,"rateSecretValid":true}
+```
 
-1. Получить успешный CI актуального коммита и удостовериться в работоспособности селектора, перенаправления гостя и темы.
-2. Выполнить живую ролевую матрицу `user/moderator/admin/superuser` в Preview, размеры 375/768/1280, обе темы, клавиатура, отсутствие горизонтального переполнения.
-3. Проверить сквозные циклы статьи и заявлений в тестовой среде: авторское обжалование, независимый ответ, анонимный код заявителя, скрытие/восстановление, отсутствие утечек при чужой сессии и повторном запросе. Не выполнять реальное удаление.
-4. До production решить хранение заявлений, копий и следов удаления, проверку прав, эксплуатационную защиту и публичную индексацию. Медиа и почта отложены: [BACKLOG.md](BACKLOG.md). EU.org не подтверждён; публичную регистрацию не открывать.
+Это доказало: конкретный production runtime корректно получает clientAddress, секрет для лимитов выглядит корректным, но `database().execute('SELECT 1')` **завершился ошибкой**. `SERVER_ERROR` не устанавливает её точную причину. Подключённый Turso MCP независимо видит таблицы и версии миграций, но использует собственный доступ, а не токен runtime Vercel. **Гипотезу о неверных правах токена НЕ считать доказанной.**
 
-## Порядок в репозитории
+Код для ревью: `src/server/db.ts`, `src/server/rate-limit.ts`, `src/pages/api/auth/register.ts`, `src/pages/api/auth/login.ts`, `src/pages/api/health/auth.ts`. Подробные ссылки, история и следующая проверка: [docs/production-auth-incident-2026-11-28.md](docs/production-auth-incident-2026-11-28.md). Временный endpoint нужно удалить/защитить после диагностики.
 
-- Рабочая ветка: **`feat/backend-schema-foundation`**; `main` сохраняется.
-- Старые PR #11/#12/#13 закрыты как перенесённые, без merge. Владелец дал отдельное разрешение на удаление ровно семи веток: `docs/post-release-handoff-2026-11-23`, `docs/status-sync-2026-11-23`, `docs/turso-adoption-and-database-2026-11-23`, `feat/site-pr-a-foundation`, `feat/site-pr-b-pages`, `feat/site-pr-c-completion`, `feat/account-submission-frontend`. **Фактически не удалены:** доступный GitHub-коннектор не предоставляет операцию удаления refs. Остальные ветки и история сохраняются.
-- Сверять этот файл с GitHub Actions, коммитами и Vercel: артефакты приоритетнее документации. Инженерные правила — [AGENTS.md](AGENTS.md), ограничения и испытания — [docs/appeals-and-purge.md](docs/appeals-and-purge.md), [docs/preview-infrastructure.md](docs/preview-infrastructure.md).
+## Правила и границы
 
-**Без нового предметного разрешения:** не merge в `main`, не deploy в production, не писать в production Turso, не удалять данные или ветки (кроме отдельно одобренного списка выше, если операция станет доступна), не менять секреты, расписания, сервисы и платные квоты.
+- Владелец принимает ограниченную браузерную QA-матрицу как завершённую на данном этапе. Это не отменяет необходимость исправить фактический сбой backend.
+- Не делать новую регистрацию/тестовые записи в production без ясной цели и согласия владельца. Никакого автоматического импорта FB, платных квот и новых сервисов. Почта и домен остаются отложенными и **не являются объяснением текущей ошибки подключения**.
+- На данный момент поручено **только обновить документацию для независимого ревью Claude**. Без нового конкретного разрешения не делать merge/push в main, production deploy, изменение секретов или production data.
+- Канон: `AGENTS.md` (процесс), `STATUS.md` (операционный статус) и этот [отчёт об инциденте](docs/production-auth-incident-2026-11-28.md). Свежие GitHub, Vercel и Turso артефакты всегда приоритетнее документов.
