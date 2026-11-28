@@ -4,6 +4,7 @@ import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createClient} from '@libsql/client';
+import {validateRegistration, RegistrationValidationError} from '../../src/server/auth.ts';
 import {
  consumeRateLimit,cleanupExpiredRateLimits,guardPublicWrite,hashedRateSubject,validClientAddress,
  RateLimitConfigurationError,RATE_POLICIES,throttledResponse,
@@ -89,4 +90,36 @@ test('bounded expiry cleanup leaves active buckets intact and deletes only expir
  assert.equal((await db.execute('SELECT COUNT(*) AS n FROM rate_limit_buckets')).rows[0].n,1);
  assert.equal((await consumeRateLimit(db,'auth-login',active,later)).remaining,18);
  await assert.rejects(()=>cleanupExpiredRateLimits(db,later,501),RateLimitConfigurationError);
+});
+
+test('malformed registration forms do not exhaust the per-IP quota; valid-shaped attempts still do',async t=>{
+ const db=await fixture(t);
+ const ip='203.0.113.43';
+ const now=new Date('2026-11-28T20:10:00Z');
+ const invalid={username:'ab',email:'bad',password:'short',passwordConfirm:'different'};
+ const valid={username:'автор-77',email:'author77@example.org',password:'correct horse battery',passwordConfirm:'correct horse battery'};
+ for(let i=0;i<6;i++){
+   assert.throws(()=>validateRegistration(invalid),RegistrationValidationError);
+ }
+ assert.equal((await db.execute('SELECT COUNT(*) AS n FROM rate_limit_buckets')).rows[0].n,0);
+ for(let i=0;i<RATE_POLICIES['auth-register'].limit;i++){
+   const normalized=validateRegistration(valid);
+   assert.equal(normalized.username,'автор-77');
+   const rate=await guardPublicWrite(db,'auth-register',ip,secret,now);
+   assert.equal(rate.allowed,true);
+ }
+ const normalized=validateRegistration(valid);
+ assert.equal(normalized.email,'author77@example.org');
+ const blocked=await guardPublicWrite(db,'auth-register',ip,secret,now);
+ assert.equal(blocked.allowed,false);
+ assert.equal(blocked.retryAfter,3000);
+ assert.equal(throttledResponse(blocked.retryAfter).headers.get('Retry-After'),'3000');
+ assert.equal((await db.execute('SELECT hits FROM rate_limit_buckets')).rows[0].hits,6);
+});
+
+test('register API validates before calling guardPublicWrite (regression)',()=>{
+ const code=readFileSync('src/pages/api/auth/register.ts','utf8');
+ assert.ok(code.indexOf('validateRegistration({')>0);
+ assert.ok(code.indexOf('guardPublicWrite(database()')>code.indexOf('validateRegistration({'));
+ assert.ok(code.indexOf('registerAccount(database()')>code.indexOf('guardPublicWrite(database()'));
 });
