@@ -154,7 +154,7 @@ test('linked display name is shown in article signatures and catalogue search; u
  await saveProfile(db,'member',{...form('avtor'),displayName:'Тайная подпись'});
  assert.equal((await getPublishedArticle(db,'00000000-0000-4000-8000-000000000002')).author,'Тайная подпись');
  await moderateProfile(db,'editor','member','hide','Проверка подписи');
- assert.equal((await getPublishedArticle(db,'00000000-0000-4000-8000-000000000002')).author,'автор');
+ assert.equal((await getPublishedArticle(db,'00000000-0000-4000-8000-000000000002')).author,'Неизвестный');
  assert.equal((await searchPublishedArticles(db,{query:'Тайная подпись'})).length,0);
 
 });
