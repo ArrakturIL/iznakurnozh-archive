@@ -51,3 +51,7 @@ node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
 ⏳ Попытка создать новый GitHub-based Preview deploy 23.11.2026 завершилась ошибкой **HTTP 402**: бесплатный лимит Vercel `api-deployments-free-per-day` (более 100 деплоев) исчерпан, `Retry-After: 86400`. **Новый деплой не создан, HTTP-проверка не выполнялась**, production не затрагивался. Не покупать квоты и не обходить лимит; повторить после сброса счётчика.
 
 Связано: [STATUS.md](../STATUS.md), [docs/abuse-protection.md](abuse-protection.md), [docs/public-visibility.md](public-visibility.md).
+
+## Актуализация 28.11.2026
+
+Предыдущие этапы этого документа — исторический план, **не текущий статус**. Изолированное Preview-соединение с Turso подтверждено работой регистрации/сессий, созданием и публикацией тестовой статьи. `TURSO_AUTH_TOKEN`, `ABUSE_HASH_KEY` и адрес базы были настроены на Preview только для ветки PR #10; тестовые функциональные флаги включены. Vercel Authentication ограничивает Preview. Коммит `ef19111` развёрнут в READY Preview: https://iznakurnozh-archive-f45041jw5-nemo-3e05.vercel.app/ ; [CI #46157361894](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/46157361894) завершился успешно. Тестовая статья опубликована и доступна в архиве и sitemap. Полный end-to-end тест изъятия ещё отсутствует. Production и основная Turso не изменялись. Дизайн кабинета ожидает замечаний владельца; работу по UI до них не начинать.
