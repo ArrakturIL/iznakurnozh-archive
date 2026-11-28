@@ -1,5 +1,8 @@
 # Turso: evaluation and access setup
 
+> **Актуализация 28.11.2026:** ниже сохранён исторический план, его прежние утверждения о неразвёрнутой production больше не актуальны. Production Turso имеет миграции 0001–0003; регистрация восстановлена после разделения database access tokens и redeploy, опубликованы три вымышленные статьи с автором `немо`. Текущие факты — в [STATUS](../STATUS.md), история инцидента — в [отчёте](production-auth-incident-2026-11-28.md). Не смешивать исторические ограничения с текущим состоянием.
+
+
 Status: **Turso selected and initial database provisioned; backend integration not yet implemented**.
 Last reviewed: **2026-11-23**.
 The owner explicitly approved first database creation and documentation synchronization on 2026-11-23. Future SQL schema migrations, production data writes, app credentials, schedules or paid services still need specific approval.

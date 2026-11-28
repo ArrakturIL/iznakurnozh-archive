@@ -47,3 +47,50 @@ test('reduced motion removes hut transform animation', async ({ page }) => {
   await page.locator('.brand').hover();
   await expect.poll(() => page.locator('.brand__hut').evaluate(el => getComputedStyle(el).transform)).toBe('none');
 });
+
+test('shared header retains logo dimensions and top padding across routes and themes', async ({page}) => {
+  test.setTimeout(180_000);
+  const routes=['/','/archive','/authors','/about','/login','/cabinet'];
+  for(const width of [375,768,1180,1280]){
+    await page.setViewportSize({width,height:900});
+    for(const theme of ['light','dark']){
+      const measured=[];
+      for(const route of routes){
+        await page.goto(route);
+        await page.evaluate(t=>{
+          document.documentElement.setAttribute('data-theme',t);
+          localStorage.setItem('iznakurnozh-theme',t);
+        },theme);
+        await page.evaluate(()=>document.fonts.ready);
+        const m=await page.evaluate(()=>{
+          const h=document.querySelector<HTMLElement>('.site-header')!;
+          const row=document.querySelector<HTMLElement>('.site-header__row')!;
+          const hut=document.querySelector<SVGElement>('.brand__hut')!;
+          const title=document.querySelector<HTMLElement>('.brand__name')!;
+          const nav=document.querySelector<HTMLElement>('.nav')!;
+          const logo=hut.getBoundingClientRect();
+          const word=title.getBoundingClientRect();
+          const header=h.getBoundingClientRect();
+          const r=row.getBoundingClientRect();
+          return {
+            scrollY:window.scrollY,headerY:header.top,headerBottom:header.bottom,
+            rowTop:r.top,rowBottom:r.bottom,logoX:logo.left,logoWidth:logo.width,
+            logoTop:logo.top,wordTop:word.top,wordBottom:word.bottom,
+            padding:getComputedStyle(row).paddingTop,navTop:nav.getBoundingClientRect().top,
+            overflow:document.documentElement.scrollWidth>innerWidth,
+          };
+        });
+        expect(m.scrollY,route+' scroll is reset').toBe(0);
+        expect(m.headerY,route+' header starts at viewport top').toBe(0);
+        expect(m.logoWidth,route+' logo width').toBe(width<=640?40:52);
+        expect(m.logoTop,route+' logo not cut off').toBeGreaterThanOrEqual(12);
+        expect(m.wordTop,route+' title not cut off').toBeGreaterThan(0);
+        expect(m.wordBottom,route+' title stays inside header').toBeLessThan(m.headerBottom);
+        expect(m.navTop,route+' nav not cut off').toBeGreaterThanOrEqual(0);
+        expect(m.overflow,route+' no horizontal overflow').toBe(false);
+        measured.push({route,padding:m.padding,logoWidth:m.logoWidth});
+      }
+      expect(new Set(measured.map(x=>x.padding)).size, 'consistent header padding').toBe(1);
+    }
+  }
+});
