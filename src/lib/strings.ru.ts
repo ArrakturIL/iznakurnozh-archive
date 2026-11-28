@@ -34,3 +34,4 @@ export const EVENT_LABELS: Record<string,string> = {
   'removal.hide':'скрыл материал по заявлению',
   'removal.reject':'отклонил заявление'
 };
+export const APPEAL_LABELS: Record<string,string> = {pending:'На рассмотрении',upheld:'Удовлетворено',denied:'Отклонено'};

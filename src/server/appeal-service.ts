@@ -59,7 +59,7 @@ export async function appealArticle(db:Pick<Client,'transaction'>,actorId:string
        SELECT resolved_by AS actor_id,resolved_at AS created_at FROM removal_requests
          WHERE article_id=? AND status='fulfilled'
        ) ORDER BY created_at DESC LIMIT 1`,args:[articleId,articleId]});
-    const pending=await tx.execute({sql:"SELECT id FROM article_appeals WHERE article_id=? AND status='pending' LIMIT 1",args:[articleId]});
+    const pending=await tx.execute({sql:"SELECT id FROM article_appeals WHERE article_id=? AND (status='pending' OR article_version=?) LIMIT 1",args:[articleId,Number(row.version)]});
     if(pending.rows.length)throw new AppealConflict();
     const id=randomUUID();
     await tx.execute({sql:`INSERT INTO article_appeals

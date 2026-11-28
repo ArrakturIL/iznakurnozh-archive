@@ -81,11 +81,14 @@ export async function listStaffAudit(
   const result=await db.execute({
     sql:`SELECT e.id,e.event_type,e.target_type,e.target_id,e.description,
       e.created_at,u.login AS actor_login,
-      CASE WHEN e.target_type = 'article' THEN a.title WHEN e.target_type = 'user' THEN tu.login ELSE NULL END AS target_label,
+      CASE WHEN e.target_type = 'article' THEN a.title WHEN e.target_type = 'user' THEN tu.login
+      WHEN e.target_type = 'removal_request' THEN coalesce(ra.title,'Заявление об изъятии') ELSE NULL END AS target_label,
       CASE WHEN e.target_type = 'article' AND a.status = 'published' THEN 1 ELSE 0 END AS target_published
       FROM audit_events e LEFT JOIN users u ON u.id = e.actor_id
       LEFT JOIN articles a ON e.target_type = 'article' AND a.id = e.target_id
       LEFT JOIN users tu ON e.target_type = 'user' AND tu.id = e.target_id
+      LEFT JOIN removal_requests rr ON e.target_type='removal_request' AND rr.id=e.target_id
+      LEFT JOIN articles ra ON ra.id=rr.article_id
       ORDER BY e.created_at DESC,e.id DESC LIMIT ?`,
     args:[size],
   });

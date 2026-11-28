@@ -76,15 +76,20 @@ export async function listRemovalRequests(
   const role = actor.rows[0]?.role;
   if (!isRole(role) || !can(role,'article:hide')) throw new RemovalDeniedError();
   const rows = await db.execute({
-    sql: `SELECT id,article_id,source_url,reason,requester_contact,status,created_at
-          FROM removal_requests WHERE status IN ('pending','reviewing')
-          ORDER BY created_at ASC LIMIT 100`,
+    sql: `SELECT rr.id,rr.article_id,rr.source_url,rr.reason,rr.requester_contact,rr.status,rr.created_at,rr.resolved_at,
+          u.login AS resolver_login, e.description AS resolution_reason
+          FROM removal_requests rr LEFT JOIN users u ON u.id=rr.resolved_by
+          LEFT JOIN audit_events e ON e.target_type='removal_request' AND e.target_id=rr.id AND e.event_type IN ('removal.hide','removal.reject')
+          ORDER BY CASE WHEN rr.status IN ('pending','reviewing') THEN 0 ELSE 1 END,rr.created_at DESC LIMIT 100`,
   });
   return rows.rows.map(row=>({
     id:String(row.id), articleId:row.article_id === null ? null : String(row.article_id),
     sourceUrl:row.source_url === null ? null : String(row.source_url),
     reason:String(row.reason), contact:row.requester_contact === null ? null : String(row.requester_contact),
     status:String(row.status), createdAt:String(row.created_at),
+    resolvedAt:row.resolved_at===null?null:String(row.resolved_at),
+    resolverLogin:row.resolver_login===null?null:String(row.resolver_login),
+    resolutionReason:row.resolution_reason===null?null:String(row.resolution_reason),
   }));
 }
 

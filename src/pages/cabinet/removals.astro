@@ -29,7 +29,7 @@ const mobileDetail=!!requestId;
     <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Изъятия</div>
     <header class="account-head"><h1 class="account-title">Изъятия</h1><p class="account-intro">Проверь заявление и права заявителя перед решением. Контакты доступны только редакции.</p></header>
     {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Нужны права редакции.'}</p></section>:requests.length?<div class={'cabinet-master-detail'+(mobileDetail?' cabinet-master-detail--selected':'')}>
-      <nav class="cabinet-master-detail__list" aria-label="Заявления"><h2>Ожидают решения · {requests.length}</h2>
+      <nav class="cabinet-master-detail__list" aria-label="Заявления"><h2>Заявления · {requests.length}</h2>
         {requests.map(item=><a class="cabinet-master-detail__item" href={'/cabinet/removals?item='+encodeURIComponent(item.id)} aria-current={selected?.id===item.id?'true':undefined}>
           <strong>{item.articleId?'Заявление по материалу':'Материал не найден'}</strong>
           <span>{item.createdAt.slice(0,10)}</span><StatusChip status={item.status}/>
@@ -39,11 +39,12 @@ const mobileDetail=!!requestId;
         <a class="cabinet-master-detail__back" href="/cabinet/removals">← Все заявления</a>
         <h2>Заявление об изъятии</h2>
         <p>Дата: {selected.createdAt.slice(0,10)}</p>
-        <p>{selected.articleId?<a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(selected.articleId)}>Открыть материал</a>:<a class="account-inline-link" href="/archive">Найти материал в архиве</a>}</p>
+        <p>{selected.articleId?<a class="account-inline-link" href={'/cabinet/articles/'+encodeURIComponent(selected.articleId)}>Открыть материал</a>:<a class="account-inline-link" href="/archive">Найти материал в архиве</a>}</p>
         {selected.sourceUrl&&<p><a class="account-inline-link" href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Ссылка заявителя</a></p>}
         <p class="account-note">Контакт: {selected.contact??'Не указан'}</p>
         <div class="cabinet-prose">{selected.reason}</div>
-        <form class="account-fields cabinet-decision" data-removal-review data-request-id={selected.id}>
+        {selected.resolvedAt&&<p class="account-note"><strong>Решение:</strong> {selected.status==='fulfilled'?'Материал скрыт':'Заявление отклонено'} · {selected.resolverLogin??'Редакция'} · {selected.resolvedAt.slice(0,10)}. {selected.resolutionReason}</p>}
+        {['pending','reviewing'].includes(selected.status)&&<form class="account-fields cabinet-decision" data-removal-review data-request-id={selected.id}>
           <div class="account-field"><label class="account-field__label" for={'explanation-'+selected.id}>Обоснование решения</label>
             <textarea class="account-field__input" id={'explanation-'+selected.id} name="explanation" rows="3" maxlength="2000" required></textarea>
           </div>
@@ -52,7 +53,7 @@ const mobileDetail=!!requestId;
             <button class="account-action account-action--secondary" type="submit" name="decision" value="reject">Отклонить заявление</button>
           </div>
           <p class="account-field__hint" data-removal-review-status role="status" aria-live="polite"></p>
-        </form>
+        </form>}
       </section>}
     </div>:<section class="cabinet-empty"><h2>Новых заявлений нет</h2></section>}
   </div>
