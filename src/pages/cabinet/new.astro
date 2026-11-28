@@ -38,6 +38,7 @@ const editable = !!account && !unavailable && (!requestedId || !!article && ['dr
         <h2 id="new-article-heading" class="account-panel__title">Текст и сведения</h2>
         <p class="account-note account-note--important" role="status">{!enabled ? 'Редактор сейчас отключён.' : unavailable ? 'Редактор временно недоступен.' : !account ? 'Чтобы сохранить статью, войди в аккаунт.' : requestedId && !article ? 'Черновик не найден или недоступен.' : article && !editable ? 'Материал уже отправлен на проверку или опубликован. Редактировать его сейчас нельзя.' : 'Сохрани черновик, затем отправь его на проверку. Публикация без модерации невозможна.'}</p>
         <form class="account-fields" data-article-editor data-article-id={article?.id ?? ''} data-article-version={article?.version ?? ''} onsubmit="return false">
+          <fieldset class="cabinet-editor__fields" disabled={!editable}>
           <div class="account-field">
             <label class="account-field__label" for="article-title">Заголовок</label>
             <input class="account-field__input" id="article-title" name="title" type="text" maxlength="250" value={article?.title ?? ''} required />
@@ -71,13 +72,14 @@ const editable = !!account && !unavailable && (!requestedId || !!article && ['dr
             </select>
             <p class="account-field__hint">Выбор не заменяет проверку разрешений перед публикацией.</p>
           </div>
+          </fieldset>
           <div class="cabinet-editor__actions">
             <button class="account-action account-action--secondary" data-save-draft type="submit" disabled={!editable}>Сохранить черновик</button>
-            <button class="account-action account-action--secondary" data-submit-article type="button" disabled>Отправить на проверку</button>
-            
+            <button class="account-action" data-submit-article type="button" disabled>Отправить на проверку</button>
+            <span class="account-field__hint" data-article-status role="status" aria-live="polite">{article ? "Черновик открыт" : "Ещё не сохранено"}</span>
           </div>
         </form>
-        <p class="account-field__hint" data-article-status role="status" aria-live="polite"></p>
+
       </section>
       <aside class="account-side cabinet-editor__side" aria-label="Проверка редакцией">
         <h2>Карточка</h2>
