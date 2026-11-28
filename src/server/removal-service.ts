@@ -1,5 +1,5 @@
 /** Public removal intake and editorial resolution. Never expose requester contact publicly. */
-import { randomUUID } from 'node:crypto';
+import { randomUUID, randomBytes, createHash } from 'node:crypto';
 import type { Client } from '@libsql/client';
 import { can, isRole } from './roles.ts';
 
@@ -28,6 +28,8 @@ function validateContact(value: unknown): string {
   return value.trim();
 }
 export interface RemovalInput { sourceUrl: string; contact: string; comment?: string; }
+/** Issued once; never persisted in plaintext. */
+export const createRemovalClaimCode = () => randomBytes(32).toString('base64url');
 
 export function validateRemoval(input: RemovalInput) {
   if (!input || typeof input !== 'object') throw new RemovalValidationError();
@@ -41,7 +43,7 @@ export function validateRemoval(input: RemovalInput) {
 }
 
 export async function requestRemoval(
-  db: Pick<Client,'execute'>, input: RemovalInput, siteOrigin: string,
+  db: Pick<Client,'execute'|'transaction'>, input: RemovalInput, siteOrigin: string, claimCode?: string,
 ): Promise<string> {
   const values = validateRemoval(input);
   const id = randomUUID();
@@ -60,10 +62,17 @@ export async function requestRemoval(
     });
     if (matchSource.rows[0]) articleId = String(matchSource.rows[0].id);
   }
-  await db.execute({
-    sql: 'INSERT INTO removal_requests(id,article_id,source_url,reason,requester_contact) VALUES(?,?,?,?,?)',
-    args: [id,articleId,values.url,values.reason,values.contact],
-  });
+  const insertion={sql:'INSERT INTO removal_requests(id,article_id,source_url,reason,requester_contact) VALUES(?,?,?,?,?)',
+    args:[id,articleId,values.url,values.reason,values.contact]};
+  if(claimCode){
+    const tx=await db.transaction('write');
+    try{
+      await tx.execute(insertion);
+      await tx.execute({sql:'INSERT INTO removal_claims(request_id,token_hash) VALUES(?,?)',
+        args:[id,createHash('sha256').update(claimCode).digest('hex')]});
+      await tx.commit();
+    }catch(err){await tx.rollback().catch(()=>{});throw err;}
+  }else await db.execute(insertion);
   return id;
 }
 
