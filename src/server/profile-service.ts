@@ -35,6 +35,7 @@ export interface PublicProfile {
   role: Role;
   joinedAt: string;
   hidden: boolean;
+  showEmail: boolean;
   count: number;
   years: string[];
   firstPublication: string | null;
@@ -147,7 +148,7 @@ function articleVisiblePredicate(alias='a'): string {
 export async function publicDossierForUser(db: Pick<Client,'execute'>,userId:string):Promise<PublicProfile|null> {
   const user=await db.execute({
     sql:"SELECT u.id,u.login,u.role,u.created_at,p.slug,p.display_name,p.position,p.occupation,p.location,p.bio,"+
-      "p.links_json,p.avatar_json,p.hidden_by_staff_at FROM users u "+
+      "p.links_json,p.avatar_json,p.hidden_by_staff_at,p.show_email FROM users u "+
       "JOIN authors au ON au.linked_user_id=u.id LEFT JOIN profiles p ON p.user_id=u.id "+
       "WHERE u.id=? AND u.status='active' LIMIT 1",args:[userId],
   });
@@ -166,7 +167,7 @@ export async function publicDossierForUser(db: Pick<Client,'execute'>,userId:str
   const dates=articles.rows.map(a=>String(a.dated)).sort();
   return {
     userId,slug:row.slug?String(row.slug):defaultProfileSlug(String(row.login)),
-    name,role:row.role,joinedAt:String(row.created_at),hidden,
+    name,role:row.role,joinedAt:String(row.created_at),hidden,showEmail:!hidden && Number(row.show_email)===1,
     position:hidden?'':String(row.position??''),occupation:hidden?'':String(row.occupation??''),
     location:hidden?'':String(row.location??''),bio:hidden?'':String(row.bio??''),
     links:hidden?[]:decodeLinks(row.links_json??'[]'),
@@ -213,25 +214,53 @@ export async function authorForPublishedArticle(db:Pick<Client,'execute'>, artic
   const profile=await publicDossierForUser(db,String(result.rows[0].linked_user_id));
   return profile && !profile.hidden?profile:null;
 }
-export interface PublicAuthorCard { name:string;slug:string|null;position:string;initials:string;count:number }
+export interface PublicAuthorCard { name:string;slug:string|null;position:string;initials:string;count:number;linked:boolean;hidden:boolean }
+export interface ArchiveAuthorDossier {
+  name:string; slug:string; articles:{id:string;title:string;publishedAt:string}[];
+}
+export function archiveAuthorSlug(name:string,id:string):string {
+  const suffix=id.replace(/[^a-z0-9]/gi,'').slice(-6).toLowerCase() || 'archive';
+  return 'archive-'+defaultProfileSlug(name).slice(0,26).replace(/-+$/,'')+'-'+suffix;
+}
+export async function getArchiveOnlyDossier(db:Pick<Client,'execute'>,slug:string):Promise<ArchiveAuthorDossier|null> {
+  if (!/^[a-z0-9-]{3,65}$/.test(slug) || !slug.startsWith('archive-')) return null;
+  const authors=await db.execute({
+    sql:'SELECT id,display_name FROM authors WHERE linked_user_id IS NULL LIMIT 200',
+  });
+  for(const row of authors.rows) {
+    const id=String(row.id),name=String(row.display_name);
+    if (archiveAuthorSlug(name,id)!==slug) continue;
+    const articles=await db.execute({
+      sql:'SELECT a.id,a.title,a.published_at FROM articles a WHERE a.author_id=? AND '+
+        articleVisiblePredicate('a')+' ORDER BY a.published_at DESC LIMIT 100',args:[id],
+    });
+    if (!articles.rows.length) return null;
+    return {name,slug,articles:articles.rows.map(a=>({
+      id:String(a.id),title:String(a.title),publishedAt:String(a.published_at),
+    }))};
+  }
+  return null;
+}
+
 export async function listPublicAuthorCards(db:Pick<Client,'execute'>):Promise<PublicAuthorCard[]> {
   const res=await db.execute({
-    sql:'SELECT a.attributed_author_name AS archive_name,au.linked_user_id,u.login,u.status AS user_status,'+
+    sql:'SELECT a.attributed_author_name AS archive_name,au.id AS archive_author_id,au.display_name AS archive_display_name,au.linked_user_id,u.login,u.status AS user_status,'+
       'p.slug,p.display_name,p.position,p.avatar_json,p.hidden_by_staff_at,COUNT(*) AS n FROM articles a '+
       'LEFT JOIN authors au ON au.id=a.author_id '+
       'LEFT JOIN users u ON u.id=au.linked_user_id '+
       'LEFT JOIN profiles p ON p.user_id=u.id WHERE '+articleVisiblePredicate('a')+
-      ' GROUP BY a.attributed_author_name,au.linked_user_id,u.login,p.slug,p.display_name,p.position,p.avatar_json,p.hidden_by_staff_at LIMIT 100',
+      ' GROUP BY a.attributed_author_name,au.id,au.display_name,au.linked_user_id,u.login,p.slug,p.display_name,p.position,p.avatar_json,p.hidden_by_staff_at LIMIT 100',
   });
   return res.rows.map(row=>{
     const linked=!!row.linked_user_id && row.user_status==='active';
     const hidden=!!row.hidden_by_staff_at;
     const name=linked?(row.display_name?String(row.display_name):String(row.login)):String(row.archive_name);
-    const slug=linked?(row.slug?String(row.slug):defaultProfileSlug(String(row.login))):null;
+    const slug=linked?(row.slug?String(row.slug):defaultProfileSlug(String(row.login))):
+      (row.archive_author_id?archiveAuthorSlug(String(row.archive_display_name),String(row.archive_author_id)):null);
     const avatar=linked&&!hidden?decodeAvatar(row.avatar_json??'{}'):avatarDefault;
     return {name,slug,position:linked&&!hidden?String(row.position??''):'',
       initials:avatar.initials||name.split(/\s+/u).map(p=>p[0]??'').slice(0,2).join('').toUpperCase(),
-      count:Number(row.n)};
+      count:Number(row.n),linked,hidden};
   }).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
 }
 /** Email is fetched in this separate query; never join it into a profile or page response. */
