@@ -28,6 +28,8 @@ if(enabled){
     }
   } catch { unavailable=true; }
 }
+// A guest goes directly to sign-in; that page already links to registration.
+if (!account) return Astro.redirect('/login');
 const categories = [
   {key:'all',label:'Все',match:()=>true},
   {key:'draft',label:'Черновики',match:(status:string)=>status==='draft'},
