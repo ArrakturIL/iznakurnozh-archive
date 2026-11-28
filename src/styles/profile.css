@@ -34,7 +34,7 @@
 .author-teaser__row p{margin:6px 0;color:var(--muted)}
 .author-teaser__bio{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
 .author-teaser__row a{color:var(--accent)}
-.profile-edit{display:grid;grid-template-columns:minmax(0,640px) minmax(0,1fr);align-items:start;gap:26px}
+.profile-edit{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(260px,.85fr);align-items:start;gap:26px}
 .profile-edit__panel{min-width:0}
 .profile-edit__preview{position:sticky;top:18px;min-width:0}
 .profile-edit__preview .profile-dossier{padding:18px;border-left-width:8px}
@@ -47,7 +47,7 @@
 .profile-edit__fields{display:grid;gap:16px}
 .profile-edit__links{display:grid;gap:12px}
 .profile-edit__link{display:grid;grid-template-columns:minmax(0,.4fr) minmax(0,.6fr);gap:10px}
-.profile-edit__bar{position:sticky;bottom:0;background:var(--surface);z-index:2;border:1px solid var(--line);padding:12px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.profile-edit__bar{grid-column:1/-1;position:sticky;bottom:0;background:var(--surface);z-index:2;border:1px solid var(--line);padding:12px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
 .profile-edit__bar [data-profile-status]{flex:1;min-width:130px;font:12px/1.5 var(--f-mono);color:var(--muted)}
 .profile-edit__tabs{display:none}
 .profile-edit__hint{font:12px/1.5 var(--f-mono);color:var(--muted)}
