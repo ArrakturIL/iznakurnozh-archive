@@ -80,7 +80,7 @@ export async function reviewArticle(
       args: [articleId],
     });
     const previousStatus = previous.rows[0]?.status;
-    if (previous.rows[0]?.submitter_id === actorId) throw new ReviewDenied();
+    if (previous.rows[0]?.submitter_id === actorId && role !== 'superuser') throw new ReviewDenied();
     if (typeof previousStatus !== 'string' || !transitions[action].includes(previousStatus) ||
         Number(previous.rows[0]?.version) !== expectedVersion) throw new ReviewConflict();
     if (action === 'approved' && (!rightsConfirmed ||

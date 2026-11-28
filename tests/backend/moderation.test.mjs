@@ -39,6 +39,10 @@ test('role changes are audited, forbid self-escalation and never touch owner', a
   await assert.rejects(()=>changeUserRole(db,'a','u','user','admin'),RoleChangeDenied);
   assert.equal(await audits(db),0);
   assert.equal((await listManageableUsers(db,{id:'a',username:'a',role:'admin'})).some(x=>x.id==='s'),false);
+  const ownerList = await listManageableUsers(db,{id:'s',username:'s',role:'superuser'});
+  assert.equal(ownerList.length,5);
+  assert.equal(ownerList[0].id,'s');
+  assert.equal(ownerList[0].role,'superuser');
   await assert.rejects(()=>listManageableUsers(db,{id:'u',username:'u',role:'user'}),RoleChangeDenied);
   assert.equal(await changeUserRole(db,'a','second','user','moderator'),'moderator');
   assert.equal(await role(db,'second'),'moderator');
@@ -84,7 +88,7 @@ test('moderators may request changes, but never publish or skip required review'
   assert.equal((await db.execute('SELECT count(*) AS n FROM reviews')).rows[0].n,1);
   assert.equal(await audits(db),2);
 });
-test('even privileged users may not moderate their own submissions',async t=>{
+test('admins may not moderate their own submissions',async t=>{
   const db=await fixture(t);
   await db.execute("UPDATE articles SET submitter_id='a' WHERE id='post'");
   await assert.rejects(()=>reviewArticle(db,'a','post',1,'take',''),ReviewDenied);
@@ -122,4 +126,16 @@ test('suspension revalidates actor role and cannot affect a higher-ranked accoun
   await assert.rejects(()=>changeUserStatus(db,'a','s','active','active'),RoleChangeDenied);
   await db.execute("UPDATE users SET role='user' WHERE id='a'");
   await assert.rejects(()=>changeUserStatus(db,'a','u','active','suspended'),RoleChangeDenied);
+});
+
+test('owner may review and publish own submission with verified rights and audit',async t=>{
+  const db=await fixture(t);
+  await db.execute("UPDATE articles SET submitter_id='s' WHERE id='post'");
+  assert.deepEqual(await reviewArticle(db,'s','post',1,'take',''),{status:'under_review',version:2});
+  await assert.rejects(()=>reviewArticle(db,'s','post',2,'approved','Rights checked',false),ReviewValidationError);
+  assert.deepEqual(await reviewArticle(db,'s','post',2,'approved','Rights checked',true),{status:'published',version:3});
+  assert.equal(await audits(db),2);
+  assert.equal((await db.execute("SELECT rights_verified_by FROM articles WHERE id='post'")).rows[0].rights_verified_by,'s');
+  await assert.rejects(()=>changeUserRole(db,'s','s','superuser','user'),RoleChangeDenied);
+  await assert.rejects(()=>changeUserStatus(db,'s','s','active','suspended'),RoleChangeDenied);
 });

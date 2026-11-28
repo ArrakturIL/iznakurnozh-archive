@@ -44,6 +44,7 @@ const assignable: Role[] = ['user','moderator','admin'];
             <div class="account-panel__top"><span>Учётная запись</span><span>{user.status}</span></div>
             <h2 class="account-panel__title">{user.username}</h2>
             <p>Текущая роль: {ROLE_LABELS[user.role]}</p>
+            {user.role === 'superuser' ? <p class="account-note">Владелец проекта. Полный доступ; защита от случайной потери прав.</p> : <>
             <form class="account-fields" data-role-form data-user-id={user.id} data-current-role={user.role}>
               <div class="account-field">
                 <label class="account-field__label" for={'role-' + user.id}>Новая роль</label>
@@ -64,6 +65,7 @@ const assignable: Role[] = ['user','moderator','admin'];
                 <p class="account-field__hint" data-user-status-message role="status" aria-live="polite"></p>
               </form>
             )}
+            </>}
           </section>
         ))}
       </div>
