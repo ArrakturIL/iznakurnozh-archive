@@ -25,11 +25,14 @@ test('sign-in and registration are accessible without pretending auth exists', a
   await expect(page.getByRole('link', { name: 'Ко входу' })).toBeVisible();
 });
 
-test('cabinet explains guest access without exposing private tools', async ({ page }) => {
+test('guest cabinet link opens sign-in directly, with registration available', async ({ page }) => {
+  await page.goto('/');
+  await page.locator('header a[href="/cabinet"]').click();
+  await expect(page).toHaveURL(/\/login\/?$/);
+  await expect(page.getByRole('heading', { name: 'Вход в архив' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Оформить пропуск' })).toBeVisible();
   await page.goto('/cabinet');
-  await expect(page.getByRole('heading', { name: 'Мои материалы' })).toBeVisible();
-  await expect(page.getByText('Для доступа войди в аккаунт')).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Войти', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/\/login\/?$/);
   await expect(page.getByRole('link', { name: 'Новый материал' })).toHaveCount(0);
 });
 
