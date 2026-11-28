@@ -5,7 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 // Role-specific screenshots need an isolated authenticated test database.
 test.setTimeout(180_000);
 const routes=[
-  {path:'/cabinet',name:'my-articles',heading:'Мои материалы'},
+  {path:'/cabinet',name:'guest-sign-in',heading:'Вход в архив'},
   {path:'/cabinet/new',name:'editor',heading:'Новый материал'},
   {path:'/cabinet/admin',name:'overview',heading:'Сводка редакции'},
   {path:'/cabinet/moderation',name:'moderation',heading:'На проверке'},
@@ -42,50 +42,52 @@ for (const width of [375,768,1280]) {
   }
 }
 
-/* The CI guest session cannot display a real role menu. Insert its actual
-   class structure to regression-test responsive styles and the enhancer. */
-test('cabinet mobile menu opens, closes and stays usable across viewports',async({page})=>{
+/* The authenticated role navigation is supplied by the server. In offline CI,
+   inject the same structure to exercise the actual mobile CSS and selector. */
+test('cabinet mobile selector is compact and navigates, desktop sidebar remains',async({page})=>{
   await page.setViewportSize({width:375,height:812});
-  await page.goto('/cabinet');
+  await page.goto('/cabinet/new');
   await page.evaluate(()=>{
     const nav=document.createElement('nav');
     nav.className='cabinet-nav';
     nav.setAttribute('aria-label','Разделы кабинета');
-    nav.dataset.menuOpen='false';
     nav.innerHTML=`
-      <button class="cabinet-nav__toggle" type="button" aria-expanded="false" aria-controls="cabinet-nav-sections">
-        <span><strong>Разделы кабинета</strong></span>
-        <span class="cabinet-nav__toggle-symbol" aria-hidden="true">☰</span>
-      </button>
-      <div class="cabinet-nav__body" id="cabinet-nav-sections">
-        <div class="cabinet-nav__group"><div class="cabinet-nav__heading">Моё</div>
-          <div class="cabinet-nav__links">
-            <a class="cabinet-nav__link" href="/cabinet" aria-current="page">Мои материалы</a>
-            <a class="cabinet-nav__link" href="/cabinet/new">Новый материал</a>
-          </div>
-        </div>
+      <div class="cabinet-nav__mobile">
+        <div class="cabinet-nav__mobile-meta"><strong>Личный кабинет</strong><span>Тест · Автор</span></div>
+        <label class="cabinet-nav__mobile-label" for="cabinet-section-select">Перейти в раздел</label>
+        <select class="cabinet-nav__select" id="cabinet-section-select" data-cabinet-switch>
+          <optgroup label="Моё">
+            <option value="/cabinet">Мои материалы</option>
+            <option value="/cabinet/new" selected>Новый материал</option>
+          </optgroup>
+        </select>
+      </div>
+      <div class="cabinet-nav__body"><div class="cabinet-nav__group">
+        <div class="cabinet-nav__heading">Моё</div>
+        <div class="cabinet-nav__links"><a class="cabinet-nav__link" href="/cabinet">Мои материалы</a>
+        <a class="cabinet-nav__link" href="/cabinet/new" aria-current="page">Новый материал</a></div>
+      </div></div>
+      <div class="cabinet-nav__identity"><strong>Тест</strong><span>Автор</span>
+        <form><button class="cabinet-nav__logout" type="button">Выйти</button></form>
       </div>`;
     document.querySelector('.cabinet-main')?.before(nav);
     document.dispatchEvent(new Event('astro:page-load'));
   });
   const nav=page.getByRole('navigation',{name:'Разделы кабинета'});
-  const toggle=nav.getByRole('button',{name:'Разделы кабинета'});
-  const links=nav.locator('.cabinet-nav__body');
-  await expect(toggle).toBeVisible();
-  await expect(links).toBeHidden();
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded','true');
-  await expect(links).toBeVisible();
+  const select=nav.getByRole('combobox',{name:'Перейти в раздел'});
+  await expect(select).toBeVisible();
+  await expect(select).toHaveValue('/cabinet/new');
+  await expect(nav.locator('.cabinet-nav__body')).toBeHidden();
+  await expect(nav.getByRole('button',{name:'Выйти'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-  await toggle.press('Escape');
-  await expect(toggle).toHaveAttribute('aria-expanded','false');
-  await expect(links).toBeHidden();
-  await expect(toggle).toBeFocused();
   await page.setViewportSize({width:768,height:900});
-  await expect(toggle).toBeVisible();
-  await toggle.click();
-  await expect(links).toBeVisible();
+  await expect(select).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(768);
   await page.setViewportSize({width:1280,height:900});
-  await expect(toggle).toBeHidden();
-  await expect(links).toBeVisible();
+  await expect(select).toBeHidden();
+  await expect(nav.getByRole('link',{name:'Мои материалы'})).toBeVisible();
+  await page.setViewportSize({width:375,height:812});
+  await select.selectOption('/cabinet');
+  await expect(page).toHaveURL(/\/login\/?$/);
+  await expect(page.getByRole('heading',{name:'Вход в архив'})).toBeVisible();
 });
