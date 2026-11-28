@@ -10,6 +10,7 @@ import {
   ProfileConflict,ProfileDenied,listPublicAuthorCards,archiveAuthorSlug,getArchiveOnlyDossier,
 } from '../../src/server/profile-service.ts';
 import { defaultProfileSlug,validateProfile,ProfileValidationError } from '../../src/server/profile-validation.ts';
+import {getPublishedArticle,searchPublishedArticles} from '../../src/server/public-articles.ts';
 
 async function setup(t) {
   const dir=mkdtempSync(join(tmpdir(),'izna-profile-'));
@@ -138,4 +139,14 @@ test('public projections never include private email; own profile starts with em
  assert.equal(publicProfile.showEmail,false);
  assert.equal(JSON.stringify(publicProfile).includes('@example.org'),false);
  assert.equal(await revealPublicEmail(db,'nemo'),null);
+});
+
+test('linked display name is shown in article signatures and catalogue search; unlinked names stay archival',async t=>{
+ const db=await setup(t);
+ await saveProfile(db,'owner',{...form(),displayName:'Немо Архивариус'});
+ const linked=await getPublishedArticle(db,'00000000-0000-4000-8000-000000000001');
+ const unlinked=await getPublishedArticle(db,'00000000-0000-4000-8000-000000000002');
+ assert.equal(linked.author,'Немо Архивариус');
+ assert.equal(unlinked.author,'Неизвестный');
+ assert.equal((await searchPublishedArticles(db,{query:'Немо Архивариус'})).length,1);
 });
