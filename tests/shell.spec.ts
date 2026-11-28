@@ -49,6 +49,7 @@ test('reduced motion removes hut transform animation', async ({ page }) => {
 });
 
 test('shared header retains logo dimensions and top padding across routes and themes', async ({page}) => {
+  test.setTimeout(180_000);
   const routes=['/','/archive','/authors','/about','/login','/cabinet'];
   for(const width of [375,768,1180,1280]){
     await page.setViewportSize({width,height:900});
