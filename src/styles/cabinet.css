@@ -56,3 +56,8 @@
 .cabinet-decision__actions{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:1023px){.cabinet-master-detail{display:block}.cabinet-master-detail__detail{display:none}.cabinet-master-detail--selected .cabinet-master-detail__list{display:none}.cabinet-master-detail--selected .cabinet-master-detail__detail{display:block}.cabinet-master-detail__back{display:inline-block}}
 @media(min-width:1024px){.cabinet-master-detail__detail{display:block}}
+
+.cabinet-dialog{max-width:min(95vw,460px);background:var(--surface);color:var(--ink);border:2px solid var(--ink);padding:24px}
+.cabinet-dialog::backdrop{background:rgba(0,0,0,.65)}
+.cabinet-dialog h2{font:500 24px var(--f-sign)}
+.cabinet-dialog p{font:16px/1.6 var(--f-body)}
