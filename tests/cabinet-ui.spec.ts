@@ -41,3 +41,51 @@ for (const width of [375,768,1280]) {
     });
   }
 }
+
+/* The CI guest session cannot display a real role menu. Insert its actual
+   class structure to regression-test responsive styles and the enhancer. */
+test('cabinet mobile menu opens, closes and stays usable across viewports',async({page})=>{
+  await page.setViewportSize({width:375,height:812});
+  await page.goto('/cabinet');
+  await page.evaluate(()=>{
+    const nav=document.createElement('nav');
+    nav.className='cabinet-nav';
+    nav.setAttribute('aria-label','Разделы кабинета');
+    nav.dataset.menuOpen='false';
+    nav.innerHTML=`
+      <button class="cabinet-nav__toggle" type="button" aria-expanded="false" aria-controls="cabinet-nav-sections">
+        <span><strong>Разделы кабинета</strong></span>
+        <span class="cabinet-nav__toggle-symbol" aria-hidden="true">☰</span>
+      </button>
+      <div class="cabinet-nav__body" id="cabinet-nav-sections">
+        <div class="cabinet-nav__group"><div class="cabinet-nav__heading">Моё</div>
+          <div class="cabinet-nav__links">
+            <a class="cabinet-nav__link" href="/cabinet" aria-current="page">Мои материалы</a>
+            <a class="cabinet-nav__link" href="/cabinet/new">Новый материал</a>
+          </div>
+        </div>
+      </div>`;
+    document.querySelector('.cabinet-main')?.before(nav);
+    document.dispatchEvent(new Event('astro:page-load'));
+  });
+  const nav=page.getByRole('navigation',{name:'Разделы кабинета'});
+  const toggle=nav.getByRole('button',{name:'Разделы кабинета'});
+  const links=nav.locator('.cabinet-nav__body');
+  await expect(toggle).toBeVisible();
+  await expect(links).toBeHidden();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded','true');
+  await expect(links).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await toggle.press('Escape');
+  await expect(toggle).toHaveAttribute('aria-expanded','false');
+  await expect(links).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await page.setViewportSize({width:768,height:900});
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(links).toBeVisible();
+  await page.setViewportSize({width:1280,height:900});
+  await expect(toggle).toBeHidden();
+  await expect(links).toBeVisible();
+});
