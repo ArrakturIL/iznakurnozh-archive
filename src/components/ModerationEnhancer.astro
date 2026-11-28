@@ -18,7 +18,15 @@
         const reason = form.querySelector<HTMLTextAreaElement>('textarea[name=reason]')?.value ?? '';
         const rightsConfirmed = form.querySelector<HTMLInputElement>('input[name=rightsConfirmed]')?.checked === true;
         if (!articleId || !action) return;
-        if (action === 'rejected' && !window.confirm('Отклонить этот материал?')) return;
+        if (action === 'rejected') {
+          const dialog = document.getElementById('moderation-confirm');
+          if (!(dialog instanceof HTMLDialogElement)) return;
+          const confirmed = await new Promise<boolean>(resolve => {
+            dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), {once:true});
+            dialog.showModal();
+          });
+          if (!confirmed) return;
+        }
         if (action === 'approved' && !rightsConfirmed) {
           status.textContent = 'Подтверди, что права на публикацию проверены.';
           return;

@@ -64,5 +64,13 @@ const done = Astro.url.searchParams.get('done');
       </div> : <section class="cabinet-empty"><h2>Очередь пуста</h2><p>Сейчас нечего проверять.</p></section>}
     </>}
   </div>
+  <dialog id="moderation-confirm" class="cabinet-dialog" aria-labelledby="moderation-confirm-title">
+    <h2 id="moderation-confirm-title">Отклонить материал?</h2>
+    <p>Статья не появится в архиве. Укажи понятную причину отказа. Автоматические уведомления пока не подключены.</p>
+    <form method="dialog" class="cabinet-decision__actions">
+      <button class="account-action account-action--secondary" value="cancel">Отмена</button>
+      <button class="account-action" value="confirm">Отклонить</button>
+    </form>
+  </dialog>
   <ModerationEnhancer/>
 </CabinetLayout>

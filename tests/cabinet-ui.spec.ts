@@ -14,11 +14,11 @@ const routes=[
   {path:'/cabinet/audit',name:'audit',heading:'Журнал действий'},
 ] as const;
 
-test('cabinet anonymous/restricted visual matrix and accessibility',async({page})=>{
-  for(const width of [375,768,1280]){
-    await page.setViewportSize({width,height:900});
-    for(const theme of ['light','dark'] as const){
-      for(const route of routes){
+for (const width of [375,768,1280]) {
+  for (const theme of ['light','dark'] as const) {
+    test('cabinet restricted-state UI: '+width+'px / '+theme,async({page})=>{
+      await page.setViewportSize({width,height:900});
+      for (const route of routes) {
         await page.goto(route.path);
         await page.evaluate(value=>{
           localStorage.setItem('iznakurnozh-theme',value);
@@ -36,6 +36,6 @@ test('cabinet anonymous/restricted visual matrix and accessibility',async({page}
           fullPage:true,animations:'disabled'
         });
       }
-    }
+    });
   }
-});
+}
