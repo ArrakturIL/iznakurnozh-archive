@@ -47,7 +47,7 @@
         };
       }
 
-      function markDirty() { dirty = true; submit.disabled = true; status.textContent = 'Есть несохранённые изменения'; }
+      function markDirty() { if (!submit || !status) return; dirty = true; submit.disabled = true; status.textContent = 'Есть несохранённые изменения'; }
       form.addEventListener('input', markDirty);
       form.addEventListener('change', markDirty);
       form.addEventListener('submit', async (event) => {
