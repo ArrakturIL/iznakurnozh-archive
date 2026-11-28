@@ -1,5 +1,6 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import CabinetLayout from '../../layouts/CabinetLayout.astro';
+import { EVENT_LABELS } from '../../lib/strings.ru';
 import '../../styles/account.css';
 import {authEnabled,database} from '../../server/db';
 import {getCurrentAccount} from '../../server/account-service';
@@ -21,28 +22,42 @@ if(authEnabled()){
 }
 const allowed=!!account && can(account.role,'user:manage');
 ---
-<BaseLayout title="Журнал действий — Изнакурнож">
+<CabinetLayout account={account} title="Журнал действий — Изнакурнож">
   <div class="account-shell">
-    <div class="account-crumbs"><a href="/">Главная</a> / <a href="/cabinet/admin">Администрация</a> / Журнал</div>
-    <header class="account-head">
-      <div class="account-kicker">Отдел учёта действий</div>
-      <h1 class="account-title">Журнал изменений</h1>
-      <p class="account-intro">Последние 50 действий администрации. Записи нельзя редактировать через интерфейс.</p>
-    </header>
-    {!allowed || unavailable ? (
-      <section class="account-panel">
-        <h2 class="account-panel__title">Доступ ограничен</h2>
-        <p class="account-note" role="status">{unavailable?'Журнал временно недоступен.':'Доступ есть только у администратора и суперпользователя.'}</p>
-      </section>
-    ) : events.length ? (
-      <div class="account-card-grid">
-        {events.map(event=><section class="account-panel">
-          <div class="account-panel__top"><span>{event.eventType}</span><span>{event.createdAt.slice(0,19).replace('T',' ')}</span></div>
-          <h2 class="account-panel__title">{event.actorLogin ?? 'Система'}</h2>
-          <p class="account-note">Объект: {event.targetType} · {event.targetId}</p>
-          {event.description && <p class="account-note">{event.description}</p>}
-        </section>)}
+    <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Журнал действий</div>
+    <header class="account-head"><h1 class="account-title">Журнал действий</h1><p class="account-intro">Последние действия редакции и администрации.</p></header>
+    {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Журнал временно недоступен.':'Нужны права администратора.'}</p></section>:<>
+      <div class="cabinet-audit-filters">
+        <label class="account-field"><span class="account-field__label">Тип действия</span><select class="account-field__input" id="audit-type"><option value="">Все типы</option>{[...new Set(events.map(item=>item.eventType))].map(type=><option value={type}>{EVENT_LABELS[type]??type}</option>)}</select></label>
+        <label class="account-field"><span class="account-field__label">Кто выполнил</span><input class="account-field__input" id="audit-actor" type="search" placeholder="Логин"/></label>
       </div>
-    ) : <section class="account-panel"><h2 class="account-panel__title">Записей пока нет</h2></section>}
+      {events.length?<div class="account-panel cabinet-table-wrap">
+        <table class="cabinet-table"><thead><tr><th scope="col">Время</th><th scope="col">Кто</th><th scope="col">Что сделал</th><th scope="col">Объект</th></tr></thead><tbody>
+          {events.map(item=><tr data-audit-row data-type={item.eventType} data-actor={(item.actorLogin??'').toLocaleLowerCase('ru-RU')}>
+            <td data-label="Время"><time datetime={item.createdAt}>{new Date(item.createdAt).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'})}</time></td>
+            <td data-label="Кто">{item.actorLogin??'Система'}</td>
+            <td data-label="Что сделал">{EVENT_LABELS[item.eventType]??item.eventType}{item.description&&<div class="account-field__hint">{item.description}</div>}</td>
+            <td data-label="Объект">{item.targetType==='article'?<a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(item.targetId)}>{item.targetId.slice(0,8)}</a>:item.targetId.slice(0,8)}</td>
+          </tr>)}
+        </tbody></table>
+      </div>:<section class="cabinet-empty"><h2>Записей пока нет</h2></section>}
+    </>}
   </div>
-</BaseLayout>
+  <script>
+    function bindAuditFilters(){
+      const type=document.getElementById('audit-type');
+      const actor=document.getElementById('audit-actor');
+      if(!(type instanceof HTMLSelectElement)||!(actor instanceof HTMLInputElement)||type.dataset.bound)return;
+      type.dataset.bound='true';
+      function filter(){
+        const who=actor.value.toLocaleLowerCase('ru-RU').trim();
+        document.querySelectorAll<HTMLElement>('[data-audit-row]').forEach(row=>{
+          row.hidden=Boolean((type.value&&row.dataset.type!==type.value)||!(row.dataset.actor??'').includes(who));
+        });
+      }
+      type.addEventListener('change',filter);actor.addEventListener('input',filter);
+    }
+    document.addEventListener('astro:page-load',bindAuditFilters);
+    bindAuditFilters();
+  </script>
+</CabinetLayout>

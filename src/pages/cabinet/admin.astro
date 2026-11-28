@@ -1,5 +1,7 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import CabinetLayout from '../../layouts/CabinetLayout.astro';
+import { EVENT_LABELS } from '../../lib/strings.ru';
+import { listStaffAudit } from '../../server/staff-dashboard';
 import '../../styles/account.css';
 import { authEnabled,database } from '../../server/db';
 import { getCurrentAccount } from '../../server/account-service';
@@ -21,62 +23,27 @@ if(authEnabled()){
   }catch{unavailable=true;}
 }
 const allowed=!!account && can(account.role,'article:review');
+let recentEvents=[] as Awaited<ReturnType<typeof listStaffAudit>>;
+if(account && can(account.role,'user:manage') && !unavailable){
+  try{recentEvents=await listStaffAudit(database(),account.id,5);}catch{/* Audit is optional on summary. */}
+}
 ---
-<BaseLayout title="Администрация — Изнакурнож" description="Закрытая панель управления архивом.">
+<CabinetLayout account={account} title="Сводка редакции — Изнакурнож">
   <div class="account-shell">
-    <div class="account-crumbs"><a href="/">Главная</a> / <a href="/cabinet">Кабинет</a> / Администрация</div>
-    <header class="account-head">
-      <div class="account-kicker">Картотека служебных поручений</div>
-      <h1 class="account-title">Панель администрации</h1>
-      <p class="account-intro">Очереди редакции, заявления об изъятии и состояние архива. Данные обновляются при открытии страницы.</p>
-    </header>
-    {!allowed || unavailable ? (
-      <section class="account-panel">
-        <h2 class="account-panel__title">Доступ ограничен</h2>
-        <p class="account-note" role="status">{unavailable?'База данных временно недоступна.':'Раздел доступен только модераторам и администрации после входа.'}</p>
-        <a class="account-inline-link" href="/cabinet">Вернуться в кабинет</a>
-      </section>
-    ) : overview ? (
-      <>
-        <div class="account-card-grid">
-          <section class="account-tile">
-            <h2>Ожидают рассмотрения</h2>
-            <p class="account-panel__title">{overview.awaitingReview}</p>
-            <p>В работе: {overview.inReview}</p>
-            <a class="account-inline-link" href="/cabinet/moderation">Открыть очередь статей</a>
-          </section>
-          <section class="account-tile">
-            <h2>Заявления об изъятии</h2>
-            <p class="account-panel__title">{overview.pendingRemovals}</p>
-            <p>Требуют обработки редакцией</p>
-            <a class="account-inline-link" href="/cabinet/removals">Посмотреть заявления</a>
-          </section>
-          <section class="account-tile">
-            <h2>Опубликованные тексты</h2>
-            <p class="account-panel__title">{overview.published}</p>
-            <p>Скрытые: {overview.hidden}</p>
-            <a class="account-inline-link" href="/archive">Перейти в каталог</a>
-          </section>
-          {overview.users !== null && (
-            <section class="account-tile">
-              <h2>Учётные записи</h2>
-              <p class="account-panel__title">{overview.users}</p>
-              <a class="account-inline-link" href="/cabinet/users">Управление ролями</a>
-            </section>
-          )}
-          {account && can(account.role,'user:manage') && (
-            <section class="account-tile">
-              <h2>История действий</h2>
-              <p>Событий за 7 дней: {overview.recentEvents}</p>
-              <a class="account-inline-link" href="/cabinet/audit">Открыть журнал</a>
-            </section>
-          )}
-        </div>
-        <section class="account-panel">
-          <h2 class="account-panel__title">Уведомления и почта</h2>
-          <p class="account-note">Важные обращения сохраняются в базе и попадают в очередь редакции. Автоматические письма ещё не подключены. Отсутствие письма не означает отсутствие заявления.</p>
-        </section>
-      </>
-    ) : <section class="account-panel"><h2 class="account-panel__title">Нет данных</h2></section>}
+    <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Сводка</div>
+    <header class="account-head"><h1 class="account-title">Сводка редакции</h1><p class="account-intro">Задачи на проверке и состояние архива.</p></header>
+    {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Нужны права редакции.'}</p></section>:overview?<div>
+      <div class="cabinet-stats">
+        <a class="cabinet-stat" href="/cabinet/moderation"><strong>{overview.awaitingReview+overview.inReview}</strong><span>На проверке</span></a>
+        <a class="cabinet-stat" href="/cabinet/removals"><strong>{overview.pendingRemovals}</strong><span>Изъятия</span></a>
+        <a class="cabinet-stat" href="/archive"><strong>{overview.published}</strong><span>Опубликовано (скрыто {overview.hidden})</span></a>
+        {overview.users!==null&&<a class="cabinet-stat" href="/cabinet/users"><strong>{overview.users}</strong><span>Пользователи</span></a>}
+      </div>
+      {account&&can(account.role,'user:manage')&&<section class="account-panel">
+        <div class="cabinet-head"><h2 class="account-panel__title">Последние действия</h2><a class="account-inline-link" href="/cabinet/audit">Весь журнал</a></div>
+        {recentEvents.length?<ul class="cabinet-recent">{recentEvents.map(item=><li><time datetime={item.createdAt}>{item.createdAt.slice(0,16).replace('T',' ')}</time><span>{item.actorLogin??'Система'}: {EVENT_LABELS[item.eventType]??item.eventType}</span></li>)}</ul>:<p>Недавних действий нет.</p>}
+      </section>}
+      <p class="account-note" role="status">Заявления сохраняются в редакционной очереди. Почтовые уведомления пока не подключены.</p>
+    </div>:<section class="cabinet-empty"><h2>Данные пока недоступны</h2></section>}
   </div>
-</BaseLayout>
+</CabinetLayout>
