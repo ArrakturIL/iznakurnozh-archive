@@ -26,17 +26,20 @@ function proof(value:unknown):string|null{
 }
 export async function lookupRemoval(
  db:Pick<Client,'execute'>,requestId:string,token:unknown,
-):Promise<{status:string;response:string|null;appealStatus:string|null;appealResponse:string|null}>{
+):Promise<{status:string;response:string|null;appealStatus:string|null;appealResponse:string|null;articleStatus:string|null}>{
  const hash=claimHash(token);
- const res=await db.execute({sql:`SELECT r.status,e.description AS response,ap.status AS appeal_status,ap.response AS appeal_response
+ const res=await db.execute({sql:`SELECT r.status,a.status AS article_status,
+   (SELECT e.description FROM audit_events e WHERE e.target_type='removal_request' AND e.target_id=r.id
+    AND e.event_type IN ('removal.hide','removal.reject') ORDER BY e.created_at DESC,e.id DESC LIMIT 1) AS response,
+   ap.status AS appeal_status,ap.response AS appeal_response
  FROM removal_requests r JOIN removal_claims c ON c.request_id=r.id
- LEFT JOIN audit_events e ON e.target_type='removal_request' AND e.target_id=r.id
-    AND e.event_type IN ('removal.hide','removal.reject')
+ LEFT JOIN articles a ON a.id=r.article_id
  LEFT JOIN removal_appeals ap ON ap.request_id=r.id
  WHERE r.id=? AND c.token_hash=? LIMIT 1`,args:[requestId,hash]});
  if(!res.rows[0])throw new RemovalDeniedError();
  const row=res.rows[0];
  return {status:String(row.status),response:row.response===null?null:String(row.response),
+   articleStatus:row.article_status===null?null:String(row.article_status),
    appealStatus:row.appeal_status===null?null:String(row.appeal_status),
    appealResponse:row.appeal_response===null?null:String(row.appeal_response)};
 }

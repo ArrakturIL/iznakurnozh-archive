@@ -10,6 +10,7 @@ import {getOwnArticle,readArticleCase} from '../../src/server/article-service.ts
 import {appealArticle,listOwnAppeals,listAppealsForReview,decideAppeal,restoreHiddenArticle,AppealDenied,AppealConflict,AppealValidation} from '../../src/server/appeal-service.ts';
 import {permanentlyDeleteArticle} from '../../src/server/permanent-delete.ts';
 import {readArticleHistory} from '../../src/server/article-history.ts';
+import {requestRemoval,resolveRemoval,listRemovalRequests} from '../../src/server/removal-service.ts';
 
 const id='11111111-1111-4111-8111-111111111111';
 async function fixture(t){
@@ -105,4 +106,22 @@ test('direct owner restore resolves pending appeal atomically',async t=>{
  await restoreHiddenArticle(db,'s',id,3,'Rights checked and claim rejected',true);
  assert.equal((await listOwnAppeals(db,'u'))[0].status,'upheld');
  assert.equal((await listAppealsForReview(db,'a')).length,0);
+});
+
+test('takedown decision stays available in author history; restoration updates public visibility',async t=>{
+ const db=await fixture(t);
+ await reviewArticle(db,'a',id,1,'approved','Rights verified',true);
+ const requestId=await requestRemoval(db,{sourceUrl:'https://archive.example/archive/p/'+id,contact:'private contact'},'https://archive.example');
+ await resolveRemoval(db,'m',requestId,'hide','Verified author complaint');
+ assert.equal(await getPublishedArticle(db,id),null);
+ const history=await readArticleHistory(db,'u',id);
+ assert.ok(history.some(e=>e.eventType==='removal.hide'&&e.description==='Verified author complaint'));
+ const appealId=await appealArticle(db,'u',id,'The claim is not by the author',null);
+ assert.equal((await listAppealsForReview(db,'a'))[0].originalActorId,'m');
+ await decideAppeal(db,'a',appealId,'upheld','Checked the claimant and restored rights',true);
+ assert.ok(await getPublishedArticle(db,id));
+ const requests=await listRemovalRequests(db,'m');
+ assert.equal(requests.filter(r=>r.id===requestId).length,1);
+ assert.equal(requests[0].status,'fulfilled');
+ assert.equal(requests[0].articleStatus,'published');
 });

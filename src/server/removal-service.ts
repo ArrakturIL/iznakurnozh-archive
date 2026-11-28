@@ -86,9 +86,11 @@ export async function listRemovalRequests(
   if (!isRole(role) || !can(role,'article:hide')) throw new RemovalDeniedError();
   const rows = await db.execute({
     sql: `SELECT rr.id,rr.article_id,rr.source_url,rr.reason,rr.requester_contact,rr.status,rr.created_at,rr.resolved_at,
-          u.login AS resolver_login, e.description AS resolution_reason
+          u.login AS resolver_login, a.status AS article_status,
+          (SELECT e.description FROM audit_events e WHERE e.target_type='removal_request' AND e.target_id=rr.id
+            AND e.event_type IN ('removal.hide','removal.reject') ORDER BY e.created_at DESC,e.id DESC LIMIT 1) AS resolution_reason
           FROM removal_requests rr LEFT JOIN users u ON u.id=rr.resolved_by
-          LEFT JOIN audit_events e ON e.target_type='removal_request' AND e.target_id=rr.id AND e.event_type IN ('removal.hide','removal.reject')
+          LEFT JOIN articles a ON a.id=rr.article_id
           ORDER BY CASE WHEN rr.status IN ('pending','reviewing') THEN 0 ELSE 1 END,rr.created_at DESC LIMIT 100`,
   });
   return rows.rows.map(row=>({
@@ -99,6 +101,7 @@ export async function listRemovalRequests(
     resolvedAt:row.resolved_at===null?null:String(row.resolved_at),
     resolverLogin:row.resolver_login===null?null:String(row.resolver_login),
     resolutionReason:row.resolution_reason===null?null:String(row.resolution_reason),
+    articleStatus:row.article_status===null?null:String(row.article_status),
   }));
 }
 

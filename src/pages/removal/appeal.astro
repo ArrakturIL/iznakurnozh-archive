@@ -35,7 +35,7 @@ const enabled=removalIntakeEnabled();
       const values=()=>{const data=new FormData(form);return Object.fromEntries(data.entries());};
       async function request(url:string,data:object){
         const response=await fetch(url,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-        const result:{error?:string;case?:{status:string;response:string|null;appealStatus:string|null;appealResponse:string|null}}=await response.json();
+        const result:{error?:string;case?:{status:string;response:string|null;appealStatus:string|null;appealResponse:string|null;articleStatus:string|null}}=await response.json();
         if(!response.ok)throw new Error(result.error??'Не удалось проверить заявление.');
         return result;
       }
@@ -47,7 +47,7 @@ const enabled=removalIntakeEnabled();
         try{
           const data=await request('/api/removal/lookup',values());const item=data.case;
           if(!item){status.textContent='Нет ответа.';return;}
-          const label=item.status==='rejected'?'Заявление отклонено':item.status==='fulfilled'?'Материал скрыт':'Заявление на рассмотрении';
+          const label=item.status==='rejected'?'Заявление отклонено':item.status==='fulfilled'?(item.articleStatus==='published'?'Скрытие пересмотрено, статья восстановлена':'Материал скрыт'):'Заявление на рассмотрении';
           status.textContent=label+(item.response?'. Причина: '+item.response:'')+(item.appealStatus?' · Обжалование: '+(item.appealStatus==='pending'?'на рассмотрении':item.appealStatus==='upheld'?'удовлетворено':'отклонено')+(item.appealResponse?'. '+item.appealResponse:''):'');
           if(item.status==='rejected'&&!item.appealStatus)fieldset.hidden=false;
         }catch(err){status.textContent=err instanceof Error?err.message:'Соединение недоступно.';}
