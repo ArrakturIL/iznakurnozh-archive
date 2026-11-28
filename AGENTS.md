@@ -6,16 +6,17 @@
 2. Reconcile any status claims against GitHub branch/PR/CI records, deployed Vercel commit and actual site files. If they disagree, **artifacts win**; explicitly correct stale docs.
 3. Work only within the owner's task. Report unrelated issues separately; do not silently expand scope.
 
-## Current phase (verified 2026-11-28)
+## Current phase (verified 2026-11-28; supersedes historical sections below)
 
-- Public production `https://iznakurnozh-archive.vercel.app` remains the original demo-only Astro 6 site with three invented posts. Never confuse it with authenticated Preview.
-- The **only active development PR is draft #10** (`feat/backend-schema-foundation`). Earlier development PRs #11, #12, #13 and documentation PR #9 are **closed without merge**; their accepted code/docs are consolidated into PR #10. The `main` branch is not merged with #10.
-- An **isolated free Preview Turso** database `iznakurnozh-preview-test` has schema migrations `0001–0003`, synthetic/owner test records, and branch-scoped Vercel environment variables `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN`, `ABUSE_HASH_KEY`, plus test flags. Functional auth and article operations have been confirmed there. Secrets must never be copied to chat, source, logs, or production.
-- Preview has role-aware author/edit/moderation/staff pages, audit, article and removal appeals, independent appeal review, explicit restoration, and **superuser-only** safeguarded permanent purge. Live purge was **not performed**. Publishing requires verified rights and is atomic; public reads show only eligible published records.
-- Mobile cabinet navigation uses a compact labeled section selector under 1024 px, not an enormous expandable menu. Guest `/cabinet` redirects to `/login`, with a registration link on the sign-in page. Astro ClientRouter preserves the user-chosen light/dark scheme. The prior test expectation for guest `/cabinet` was fixed after CI failure; see latest CI and `STATUS.md`. **Role-specific visual acceptance and full live appeal E2E are still outstanding.**
-- Never auto-enable public registration or takedown intake in production. Email delivery, verified domain, privacy retention/deletion policy, public index, and rights-review operations remain release blockers. No new service without fresh owner consent.
-- Keep `design/mockup-v1/` unchanged. Do not broaden UI changes beyond owner requests. The canonical `STATUS.md` is the operational source of truth, but repository, CI and Preview artifacts override stale prose.
-- **Repository hygiene:** compare all branch-only commits and open PR associations before cleanup. Closing superseded PRs does not authorize deleting their branches. Obtain the owner's **fresh explicit «ок» for a precise list of branch names** before deletion. Never delete `main`, the active `feat/backend-schema-foundation`, or a branch with unreviewed unique work.
+- **Production has been deployed, but registration is BROKEN.** PR #10 merged into `main` as `cfd180f`; PR #14 (temporary auth diagnostics) merged as `90145b5`. Vercel Production READY for `90145b5`; live forms render but user registration produced 503. **Do not mark release complete.**
+- The latest official canonical description is [STATUS.md](STATUS.md) and [production auth incident handoff](docs/production-auth-incident-2026-11-28.md). This section **overrides stale statements in older sections below** asserting that PR #10 is draft or `main`/Production are unchanged.
+- Production Turso `iznakurnozh-archive`: 14 tables, schema versions `0001`–`0003`, last read-only counts users=0, articles=0, rate buckets=0. Preview Turso `iznakurnozh-preview-test` is separate, with test users/content. **Do not copy preview data.**
+- Vercel Production `AUTH_ENABLED=true`, `PUBLIC_ARCHIVE_ENABLED=false`, `TAKEDOWN_ENABLED=false`. One shared Sensitive `TURSO_AUTH_TOKEN` targeted to Production+Preview. `TURSO_DATABASE_URL` and `ABUSE_HASH_KEY` configured for Production. Never disclose or overwrite secrets without checking existing scope.
+- `GET /api/health/auth` on production returned 503: `{"db":"unavailable","errorCode":"SERVER_ERROR","clientAddressValid":true,"rateSecretValid":true}`. This excludes missing IP/short HMAC as the cause of that read-only probe, **but does not identify precise database failure**. A permissions hypothesis is unconfirmed. Connected Turso MCP works under different credentials from Vercel.
+- PR #14 added temporary read-only health endpoint and safe rate-limit error logging. Remove/lock diagnostic endpoint once repaired; examine `src/server/db.ts`, `src/server/rate-limit.ts`, `src/pages/api/auth/register.ts`.
+- Mobile cabinet selector, guest login redirect, and theme persistence exist in merged code; owner accepted limited browser QA. Real production registration is a blocking functional defect.
+- **Current owner task: update documents for Claude review only.** No additional production change, merge, deployment, token rotation or data mutation is approved by this documentation request. Keep these docs on a separate branch/PR unless a new explicit `ок` authorizes main.
+- Prior owner said he will handle GitHub branch cleanup himself. No branch deletions now.
 
 ## Public API abuse throttling (draft PR #10)
 
