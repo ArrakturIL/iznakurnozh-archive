@@ -50,6 +50,7 @@ const allowed=!!account && can(account.role,'user:manage');
       if(!(type instanceof HTMLSelectElement)||!(actor instanceof HTMLInputElement)||type.dataset.bound)return;
       type.dataset.bound='true';
       function filter(){
+        if(!(type instanceof HTMLSelectElement)||!(actor instanceof HTMLInputElement))return;
         const who=actor.value.toLocaleLowerCase('ru-RU').trim();
         document.querySelectorAll<HTMLElement>('[data-audit-row]').forEach(row=>{
           row.hidden=Boolean((type.value&&row.dataset.type!==type.value)||!(row.dataset.actor??'').includes(who));
