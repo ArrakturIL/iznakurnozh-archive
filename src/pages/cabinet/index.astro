@@ -1,92 +1,72 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import '../../styles/account.css';
-import AuthFormEnhancer from '../../components/AuthFormEnhancer.astro';
+import CabinetLayout from '../../layouts/CabinetLayout.astro';
+import StatusChip from '../../components/StatusChip.astro';
 import { authEnabled, database } from '../../server/db';
 import { getCurrentAccount } from '../../server/account-service';
 import { listOwnArticles } from '../../server/article-service';
 import { sessionCookieValue } from '../../server/http';
-import { ROLE_LABELS } from '../../server/roles';
+import { can } from '../../server/roles';
+import { loadStaffOverview } from '../../server/staff-dashboard';
 
 export const prerender = false;
-Astro.response.headers.set('Cache-Control', 'private, no-store');
-const enabled = authEnabled();
+Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
 let account = null;
 let ownArticles = [] as Awaited<ReturnType<typeof listOwnArticles>>;
-let serviceUnavailable = false;
-if (enabled) {
+let queueCount: number | null = null;
+let unavailable = false;
+const enabled = authEnabled();
+if(enabled){
   try {
-    account = await getCurrentAccount(database(), sessionCookieValue(Astro.request));
-    if (account) ownArticles = await listOwnArticles(database(), account.id);
-  } catch { serviceUnavailable = true; }
+    account = await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    if(account) {
+      ownArticles = await listOwnArticles(database(),account.id);
+      if(can(account.role,'article:review')){
+        try {const overview=await loadStaffOverview(database(),account.id);queueCount=overview.awaitingReview+overview.inReview;}
+        catch { /* Queue indicator is optional. */ }
+      }
+    }
+  } catch { unavailable=true; }
 }
+const categories = [
+  {key:'all',label:'Все',match:()=>true},
+  {key:'draft',label:'Черновики',match:(status:string)=>status==='draft'},
+  {key:'review',label:'На проверке',match:(status:string)=>['submitted','under_review','approved'].includes(status)},
+  {key:'changes',label:'Нужны правки',match:(status:string)=>status==='changes_requested'},
+  {key:'published',label:'Опубликованные',match:(status:string)=>status==='published'}
+];
+const requested = Astro.url.searchParams.get('s')??'all';
+const filter = categories.find(x=>x.key===requested)??categories[0];
+const filtered = ownArticles.filter(item=>filter.match(item.status));
+const dateLabel = (value:string|null) => value ? new Date(value).toLocaleDateString('ru-RU',{day:'2-digit',month:'short',year:'numeric'}) : '—';
 ---
-<BaseLayout title="Личный кабинет — Изнакурнож" description="Личный кабинет автора архива «Изнакурнож».">
+<CabinetLayout account={account} title="Мои материалы — Изнакурнож" description="Личные статьи и черновики архива.">
   <div class="account-shell">
-    <div class="account-crumbs"><a href="/">Главная</a> / Личный кабинет</div>
-    <header class="account-head">
-      <div class="account-kicker">Отдел личных дел · форма 03</div>
-      <h1 class="account-title">Личный кабинет</h1>
-      <p class="account-intro">Здесь будут твои материалы, черновики и сообщения о проверке публикаций.</p>
+    <div class="account-crumbs"><a href="/">Главная</a> / Кабинет</div>
+    <header class="account-head cabinet-head">
+      <div><h1 class="account-title">Мои материалы</h1><p class="account-intro">Черновики, проверка и опубликованные статьи.</p></div>
+      {account && <a class="account-action" href="/cabinet/new">Новый материал</a>}
     </header>
-    {account ? (
-      <section class="account-panel" aria-labelledby="cabinet-state">
-        <div class="account-panel__top"><span>Учётная запись</span><span>Пропуск действителен</span></div>
-        <h2 class="account-panel__title" id="cabinet-state">Привет, {account.username}</h2>
-        <p class="account-note" role="status">Вы вошли в личный кабинет. Роль: {ROLE_LABELS[account.role]}.</p>
-        <form data-auth-api="/api/auth/logout">
-          <button class="account-action account-action--secondary" type="submit">Выйти</button>
-        </form>
-        <p class="account-field__hint" data-auth-status role="alert" aria-live="polite"></p>
-      </section>
-    ) : (
-      <section class="account-panel" aria-labelledby="cabinet-state">
-        <div class="account-panel__top"><span>Учётная запись</span><span>Режим ознакомления</span></div>
-        <h2 class="account-panel__title" id="cabinet-state">Вы не вошли в аккаунт</h2>
-        <p class="account-note account-note--important" role="status">{serviceUnavailable ? 'Система аккаунтов временно недоступна.' : !enabled ? 'Система аккаунтов пока не подключена. Эта страница показывает будущий личный кабинет без вымышленных данных о пользователе.' : 'Для просмотра личных материалов необходимо войти.'}</p>
-        <div class="account-form__actions">
-          <a class="account-action" href="/login">Войти</a>
-          <a class="account-action account-action--secondary" href="/register">Регистрация</a>
-        </div>
-      </section>
-    )}
-    {account && (account.role === 'moderator' || account.role === 'admin' || account.role === 'superuser') && (
-      <section class="account-panel">
-        <h2 class="account-panel__title">Редакционные инструменты</h2>
-        <div class="account-form__actions">
-          <a class="account-action account-action--secondary" href="/cabinet/admin">Панель администрации</a>
-          <a class="account-action account-action--secondary" href="/cabinet/moderation">Очередь модерации</a>
-          {(account.role === 'admin' || account.role === 'superuser') &&
-            <a class="account-action account-action--secondary" href="/cabinet/users">Управление пользователями</a>}
-        </div>
-      </section>
-    )}
-    <div class="account-card-grid">
-      <section class="account-tile" aria-labelledby="cabinet-submissions">
-        <h2 id="cabinet-submissions">Мои публикации</h2>
-        {account ? (
-          ownArticles.length ? (
-            <ul>
-              {ownArticles.map((entry) => <li>
-                {entry.title} · {entry.status === 'draft' ? 'Черновик' : entry.status === 'submitted' ? 'На рассмотрении' : entry.status === 'changes_requested' ? 'Нужны изменения' : entry.status === 'approved' ? 'Одобрена' : entry.status === 'published' ? 'Опубликована' : 'Статус: ' + entry.status}
-                {['draft','changes_requested'].includes(entry.status) && <a class="account-inline-link" href={`/cabinet/new?id=${encodeURIComponent(entry.id)}`}>Редактировать</a>}
-              </li>)}
-            </ul>
-          ) : <p>Пока нет отправленных статей и черновиков.</p>
-        ) : <p>После подключения аккаунта здесь будет список отправленных статей и их статусы.</p>}
-        <a class="account-inline-link" href="/cabinet/new">Подготовить статью</a>
-      </section>
-      <section class="account-tile" aria-labelledby="cabinet-drafts">
-        <h2 id="cabinet-drafts">Черновики</h2>
-        <p>{account ? `Черновиков: ${ownArticles.filter((item) => ['draft','changes_requested'].includes(item.status)).length}` : 'Черновики появятся после подключения безопасного хранения к учётной записи.'}</p>
-        <a class="account-inline-link" href="/cabinet/new">Открыть редактор</a>
-      </section>
-      <section class="account-tile" aria-labelledby="cabinet-profile">
-        <h2 id="cabinet-profile">Профиль автора</h2>
-        <p>Здесь можно будет изменить отображаемое имя и проверить свои материалы.</p>
-        <a class="account-inline-link" href="/authors">Посмотреть авторов</a>
-      </section>
-    </div>
+    {!account ? <section class="account-panel">
+      <h2 class="account-panel__title">Для доступа войди в аккаунт</h2>
+      <p class="account-note" role="status">{unavailable?'Сервис временно недоступен.':!enabled?'Кабинет сейчас недоступен.':'После входа здесь появятся твои материалы.'}</p>
+      <div class="account-form__actions"><a class="account-action" href="/login">Войти</a><a class="account-action account-action--secondary" href="/register">Зарегистрироваться</a></div>
+    </section> : <>
+      {queueCount !== null && queueCount > 0 && <p class="account-note" role="status">На проверке {queueCount} материал(ов). <a href="/cabinet/moderation">Открыть очередь</a></p>}
+      <nav aria-label="Фильтр материалов" class="cabinet-tabs">
+        {categories.map(category=><a class="cabinet-tabs__link" href={category.key==='all'?'/cabinet':'/cabinet?s='+category.key} aria-current={filter.key===category.key?'page':undefined}>{category.label} · {ownArticles.filter(item=>category.match(item.status)).length}</a>)}
+      </nav>
+      {filtered.length ? <div class="account-panel cabinet-table-wrap">
+        <table class="cabinet-table">
+          <thead><tr><th scope="col">Название</th><th scope="col">Статус</th><th scope="col">Дата</th><th scope="col">Действие</th></tr></thead>
+          <tbody>{filtered.map(item=><tr>
+            <td data-label="Название">{item.title}</td>
+            <td data-label="Статус"><StatusChip status={item.status}/></td>
+            <td data-label="Дата">{dateLabel(item.publishedAt??item.submittedAt)}</td>
+            <td data-label="Действие">{['draft','changes_requested'].includes(item.status) ? <a class="account-inline-link" href={'/cabinet/new?id='+encodeURIComponent(item.id)}>Редактировать</a> : item.status==='published' ? <a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(item.id)}>Открыть на сайте</a> : 'Ожидает решения'}</td>
+          </tr>)}</tbody>
+        </table>
+      </div> : <div class="cabinet-empty"><h2 class="account-panel__title">Пока пусто</h2><p>{filter.key==='all'?'У тебя ещё нет материалов.':'Материалов с таким статусом нет.'}</p><a class="account-action" href="/cabinet/new">Новый материал</a></div>}
+    </>}
   </div>
-  <AuthFormEnhancer />
-</BaseLayout>
+</CabinetLayout>
