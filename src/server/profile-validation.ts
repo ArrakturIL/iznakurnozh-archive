@@ -43,7 +43,7 @@ export function validateProfile(input: unknown): ProfileInput {
   if (!Number.isSafeInteger(x.version) || (x.version as number) < 0) throw new ProfileValidationError('Обнови страницу и попробуй снова.', 'version');
   const links = x.links;
   if (!Array.isArray(links) || links.length > 3) throw new ProfileValidationError('Можно добавить до трёх ссылок.', 'links');
-  const checkedLinks: ProfileLink[] = links.map((link,i) => {
+  const checkedLinks: ProfileLink[] = links.map((link) => {
     if (!link || typeof link !== 'object') throw new ProfileValidationError('Неверная ссылка.', 'links');
     const item = link as Record<string,unknown>;
     const label = safeString(item.label,'links',30);
