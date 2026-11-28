@@ -6,7 +6,7 @@ import { isIP } from 'node:net';
 import type { Client } from '@libsql/client';
 
 type RateStore = Pick<Client, 'execute'>;
-export type RateScope = 'auth-register' | 'auth-login' | 'removal-intake' | 'removal-lookup' | 'removal-appeal';
+export type RateScope = 'auth-register' | 'auth-login' | 'removal-intake' | 'removal-lookup' | 'removal-appeal' | 'profile-update' | 'profile-email';
 export interface RatePolicy { limit: number; windowSeconds: number; }
 export interface RateDecision { allowed: boolean; retryAfter: number; remaining: number; }
 export const RATE_POLICIES: Record<RateScope, RatePolicy> = {
@@ -15,6 +15,8 @@ export const RATE_POLICIES: Record<RateScope, RatePolicy> = {
   'removal-intake': { limit: 3, windowSeconds: 3600 },
   'removal-lookup': { limit: 20, windowSeconds: 3600 },
   'removal-appeal': { limit: 3, windowSeconds: 3600 },
+  'profile-update': { limit: 30, windowSeconds: 3600 },
+  'profile-email': { limit: 20, windowSeconds: 3600 },
 };
 
 export class RateLimitConfigurationError extends Error {
