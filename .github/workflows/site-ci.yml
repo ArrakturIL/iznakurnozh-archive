@@ -26,6 +26,8 @@ jobs:
         run: node --experimental-strip-types --test tests/backend/moderation.test.mjs
       - name: Test appeals, reversals and permanent purge in offline SQLite
         run: node --experimental-strip-types --test tests/backend/appeals.test.mjs
+      - name: Test anonymous removal claim and appeal lifecycle
+        run: node --experimental-strip-types --test tests/backend/removal-appeals.test.mjs
       - name: Test public publication and takedown lifecycle
         run: node --experimental-strip-types --test tests/backend/publishing.test.mjs
       - name: Test staff dashboard counters and audit access
