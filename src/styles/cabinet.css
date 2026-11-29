@@ -43,38 +43,25 @@
   .cabinet-nav{
     position:static;
     display:grid;
-    grid-template-columns:minmax(0,1fr) auto;
-    gap:12px;
-    align-items:end;
-    padding:14px 16px;
+    position:relative;
+    grid-template-columns:minmax(0,1fr);
+    gap:0;
+    padding:12px 12px 0;
+    border-bottom:0;
     margin-bottom:20px;
     border:1px solid var(--line);
     background:var(--surface);
   }
-  .cabinet-nav__mobile{display:grid;gap:5px;min-width:0}
-  .cabinet-nav__mobile-meta{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px;margin-bottom:6px}
+  .cabinet-nav__mobile{display:grid;min-width:0;margin:0 -12px}
+  .cabinet-nav__mobile-meta{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px;margin:0 72px 12px 4px}
   .cabinet-nav__mobile-meta strong{font:600 15px/1.4 var(--f-body)}
   .cabinet-nav__mobile-meta span{color:var(--muted);font:12px/1.4 var(--f-mono);overflow-wrap:anywhere}
-  .cabinet-nav__mobile-label{font:12px/1.4 var(--f-mono);color:var(--muted)}
-  .cabinet-nav__select{
-    box-sizing:border-box;
-    display:block;
-    width:100%;
-    min-width:0;
-    min-height:46px;
-    padding:10px 32px 10px 12px;
-    border:1px solid var(--line);
-    border-radius:3px;
-    background:var(--bg);
-    color:var(--ink);
-    font:600 16px/1.4 var(--f-body);
-    cursor:pointer;
-  }
-  .cabinet-nav__select:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
   .cabinet-nav__body{display:none}
   .cabinet-nav__identity{
+    position:absolute;
+    top:6px;
+    right:8px;
     display:flex;
-    align-self:end;
     border:0;
     padding:0;
     min-width:0;
@@ -82,13 +69,10 @@
   .cabinet-nav__identity>strong,.cabinet-nav__identity>span{display:none}
   .cabinet-nav__logout{
     margin:0;
-    min-height:46px;
-    padding:8px 10px;
-    border:1px solid var(--line);
-    border-radius:3px;
-    color:var(--ink);
-    text-decoration:none;
-    text-align:center;
+    min-height:44px;
+    padding:8px;
+    color:var(--accent);
+    font:13px/1.2 var(--f-mono);
     white-space:nowrap;
   }
 }
@@ -112,7 +96,6 @@
   .cabinet-head .account-action{width:100%}
 }
 @media(max-width:390px){
-  .cabinet-nav__links{grid-template-columns:1fr}
   .cabinet-table td::before{flex-basis:86px}
 }
 
@@ -166,7 +149,6 @@
   .cabinet-frame .account-panel{padding:16px 12px}
   .cabinet-frame .account-title{font-size:clamp(25px,7vw,32px);overflow-wrap:anywhere}
   .cabinet-head{align-items:stretch}
-  .cabinet-nav__logout{min-height:44px;padding:10px 0}
   .cabinet-tabs__link{min-height:44px}
   .cabinet-table td{
     display:grid;
@@ -185,3 +167,29 @@
   .cabinet-decision__actions .account-action{flex:1 1 100%;width:100%}
   .cabinet-master-detail__detail{padding:16px}
 }
+
+/* Mobile cabinet folders: «Моё дело» / «Редакция» / «Управление», like a card-index drawer. */
+.cabinet-folders__tabs{display:flex;gap:4px;padding:6px 8px 0;border-bottom:1px solid var(--kraft)}
+.cabinet-folders__tab{
+  flex:1 1 0;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;
+  margin-bottom:-1px;padding:8px 4px;
+  border:1px solid color-mix(in srgb,var(--kraft) 80%,var(--line));border-bottom:0;border-radius:8px 8px 0 0;
+  background:color-mix(in srgb,var(--kraft) 30%,var(--surface));color:var(--ink);
+  font:500 13px/1.1 var(--f-sign);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;text-align:center;
+  overflow-wrap:anywhere;
+  transition:transform var(--motion-150,150ms) ease-out,background-color var(--motion-150,150ms) ease-out;
+}
+.cabinet-folders__tab[aria-expanded=true]{background:var(--bg);border-color:var(--kraft);transform:translateY(-3px)}
+.cabinet-folders__sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:6px;padding:10px 12px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.cabinet-folders__sheet[hidden]{display:none}
+.cabinet-folders__link{
+  display:flex;align-items:center;justify-content:center;min-height:42px;padding:6px 10px;text-align:center;
+  border:1px solid var(--line);border-radius:3px;background:var(--surface);color:var(--ink);
+  font:14px/1.2 var(--f-mono);text-decoration:none;
+}
+.cabinet-folders__link:hover{border-color:var(--ink)}
+.cabinet-folders__link[aria-current=page]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+.cabinet-folders__tab:focus-visible,.cabinet-folders__link:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+/* Single folder: no spine row, the sheet sits flush under the account line. */
+.cabinet-nav__mobile-meta+.cabinet-folders__sheet{border-top:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){.cabinet-folders__tab{transition:none}.cabinet-folders__tab[aria-expanded=true]{transform:none}}
