@@ -2,6 +2,8 @@
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import AuthorDossier from '../../components/AuthorDossier.astro';
 import ProfileFormEnhancer from '../../components/ProfileFormEnhancer.astro';
+import StampAvatar from '../../components/StampAvatar.astro';
+import {STAMP_COLORS,STAMP_EMBLEMS} from '../../lib/stamp-options';
 import {authEnabled,database} from '../../server/db';
 import {getCurrentAccount} from '../../server/account-service';
 import {getOwnProfile,publicDossierForUser} from '../../server/profile-service';
@@ -47,101 +49,109 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
     </header>
     {!unavailable&&profile&&!dossier&&<p class="account-note">Пока твой аккаунт не связан с записью архивного автора. Заполнять профиль уже можно, но публичная страница появится после подтверждённой привязки авторства.</p>}
     {unavailable||!profile||!preview ? <p role="status" class="account-note">Профиль временно недоступен.</p> :
-    <form class="profile-edit" data-profile-form data-profile-login={account?.username??''} data-profile-version={profile.version} data-view="edit" onsubmit="return false">
-      <div class="profile-edit__tabs" role="group" aria-label="Режим просмотра профиля">
-        <button type="button" data-profile-view="edit" aria-pressed="true">Редактировать</button>
-        <button type="button" data-profile-view="preview" aria-pressed="false">Как видят другие</button>
-      </div>
-      <div class="profile-edit__panel">
-        {profile.hidden&&<p class="account-note account-note--important">Личное дело скрыто редакцией. Причина: {profile.hiddenReason??'не указана'}. Ты можешь изменить свои сведения, но публично они появятся после восстановления редакцией.</p>}
-        <div class="account-panel">
-          <section class="profile-edit__section" aria-labelledby="profile-basic-heading">
-            <h2 id="profile-basic-heading">Основное</h2>
-            <div class="profile-edit__fields">
-              <div class="account-field">
-                <label class="account-field__label" for="profile-display">Подпись под публикациями — по желанию</label>
-                <input class="account-field__input" id="profile-display" name="display_name" type="text" maxlength="60" value={profile.displayName} placeholder={profile.login}/>
-                <p class="account-field__hint">Оставь пустым, чтобы подписываться логином. Максимум 60 символов.</p>
-              </div>
-              <div class="account-field">
-                <label class="account-field__label" for="profile-slug">Адрес страницы</label>
-                <input class="account-field__input" id="profile-slug" name="slug" type="text" minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" required value={profile.slug} autocomplete="off"/>
-                <p class="account-field__hint">Латиница, цифры и дефисы. Менять можно один раз в 30 дней. Старый адрес перенаправит на новый.</p>
-              </div>
-              <div class="account-field">
-                <label class="account-field__label" for="profile-position">Должность в НИИЧАВО</label>
-                <input class="account-field__input" id="profile-position" name="position" maxlength="80" value={profile.position} placeholder="Например, младший хранитель невероятного"/>
-              </div>
-              <div class="account-field">
-                <label class="account-field__label" for="profile-occupation">Чем занимаешься в жизни</label>
-                <input class="account-field__input" id="profile-occupation" name="occupation" maxlength="80" value={profile.occupation}/>
-              </div>
-              <div class="account-field">
-                <label class="account-field__label" for="profile-location">Откуда (город/страна)</label>
-                <input class="account-field__input" id="profile-location" name="location" maxlength="60" value={profile.location}/>
-              </div>
-            </div>
-          </section>
-          <section class="profile-edit__section" aria-labelledby="profile-bio-heading">
-            <h2 id="profile-bio-heading">О себе</h2>
-            <div class="account-field">
-              <label class="account-field__label" for="profile-bio">Текст личного дела</label>
-              <textarea class="account-field__input" id="profile-bio" name="bio" maxlength="1500" rows="8">{profile.bio}</textarea>
-              <p class="account-field__hint">Обычный текст, без HTML. Абзацы сохраняются, HTTPS-ссылки становятся кликабельными. <span data-profile-bio-count>{profile.bio.length}</span>/1500</p>
-            </div>
-          </section>
-          <section class="profile-edit__section" aria-labelledby="profile-links-heading">
-            <h2 id="profile-links-heading">Где ещё найти</h2>
-            <p class="account-field__hint">До трёх HTTPS-ссылок. Без рекламы и опасных переходов.</p>
-            <div class="profile-edit__links">
-              {linkRows.map((link,i)=><div class="profile-edit__link">
-                <div class="account-field"><label class="account-field__label" for={'profile-link-label-'+i}>Подпись {i+1}</label>
-                  <input class="account-field__input" id={'profile-link-label-'+i} name={'link_label_'+i} maxlength="30" value={link.label}/>
-                </div>
-                <div class="account-field"><label class="account-field__label" for={'profile-link-url-'+i}>HTTPS-адрес {i+1}</label>
-                  <input class="account-field__input" id={'profile-link-url-'+i} name={'link_url_'+i} maxlength="300" type="url" placeholder="https://..." value={link.url}/>
-                </div>
-              </div>)}
-            </div>
-          </section>
-          <section class="profile-edit__section" aria-labelledby="profile-stamp-heading">
-            <h2 id="profile-stamp-heading">Штамп</h2>
-            <div class="profile-edit__fields">
-              <div class="account-field"><label class="account-field__label" for="profile-initials">Инициалы на штампе (1–2)</label>
-                <input class="account-field__input" id="profile-initials" name="avatar_initials" maxlength="2" value={profile.avatar.initials} placeholder="Автоматически"/>
-              </div>
-              <div class="account-field"><label class="account-field__label" for="profile-color">Цвет печати</label>
-                <select class="account-field__input" id="profile-color" name="avatar_color">
-                  {([{value:'stamp',label:'Штамп'},{value:'accent',label:'Акцент'},{value:'signal',label:'Сигнал'},{value:'ink',label:'Чернила'}] as const).map(c=>
-                    <option value={c.value} selected={profile.avatar.color===c.value}>{c.label}</option>)}
-                </select>
-              </div>
-              <div class="account-field"><label class="account-field__label" for="profile-emblem">Знак</label>
-                <select class="account-field__input" id="profile-emblem" name="avatar_emblem">
-                  {([{value:'none',label:'Без знака'},{value:'feather',label:'Перо'},{value:'lamp',label:'Лампа'},{value:'key',label:'Ключ'},{value:'book',label:'Книга'},{value:'owl',label:'Сова'},{value:'hut',label:'Избушка'}] as const).map(c=>
-                    <option value={c.value} selected={profile.avatar.emblem===c.value}>{c.label}</option>)}
-                </select>
-              </div>
-            </div>
-          </section>
-          <section class="profile-edit__section" aria-labelledby="profile-email-heading">
-            <h2 id="profile-email-heading">Почта</h2>
-            <label><input type="checkbox" name="show_email" checked={profile.showEmail}/> Показывать кнопку «Показать почту» посетителям</label>
-            <p class="account-field__hint">По умолчанию выключено. Включая, ты разрешаешь посетителям получить адрес через кнопку. Это не защищает почту от копирования.</p>
-          </section>
-        </div>
-      </div>
-      <aside class="profile-edit__preview" aria-label="Предпросмотр публичного личного дела">
-        <h2 class="profile-edit__heading">Как видят другие</h2>
-        <AuthorDossier profile={preview} preview/>
-        <p class="profile-edit__hint" data-profile-completeness>Личное дело можно дополнить сведениями о себе.</p>
-      </aside>
-      <div class="profile-edit__bar">
-        <button class="account-action" type="submit" data-profile-save>Сохранить</button>
-        <span data-profile-status role="status" aria-live="polite">{profile.updatedAt?'Сохранено':'Пока не сохранено'}</span>
-        {dossier&&<a class="account-inline-link" data-profile-public-link href={'/authors/'+encodeURIComponent(profile.slug)} target="_blank" rel="noopener">Открыть мою страницу</a>}
-      </div>
-    </form>}
-  </div>
-  <ProfileFormEnhancer/>
+<div class="profile-edit-wrap"><form class="profile-edit" data-profile-form data-profile-login={account?.username??''} data-profile-version={profile.version} onsubmit="return false">
+<div class="profile-edit__panel">
+{profile.hidden&&<p class="account-note account-note--important">Личное дело скрыто редакцией. Причина: {profile.hiddenReason??'не указана'}. Ты можешь отредактировать профиль, но публично он не показывается до решения редакции.</p>}
+
+<section class="profile-card" aria-labelledby="profile-basic-heading">
+<header class="profile-card__head"><h2 class="profile-card__title" id="profile-basic-heading">Основное</h2><p class="profile-card__lead">Как тебя видят под публикациями и в списке авторов.</p></header>
+<div class="profile-card__grid">
+<div class="account-field">
+<label class="account-field__label" for="profile-display">Подпись <span class="profile-card__optional">по желанию</span></label>
+<input class="account-field__input" id="profile-display" name="display_name" type="text" maxlength="60" value={profile.displayName} placeholder={profile.login}/>
+<p class="account-field__hint">Пусто — подписываешься логином «{profile.login}».</p>
+</div>
+<div class="account-field">
+<label class="account-field__label" for="profile-position">Должность в НИИЧАВО</label>
+<input class="account-field__input" id="profile-position" name="position" maxlength="80" value={profile.position} placeholder="Младший хранитель невероятного"/>
+<p class="account-field__hint">В шутку или всерьёз.</p>
+</div>
+<div class="account-field">
+<label class="account-field__label" for="profile-occupation">Чем занимаешься в жизни</label>
+<input class="account-field__input" id="profile-occupation" name="occupation" maxlength="80" value={profile.occupation} placeholder="Инженер, учитель, пенсионер…"/>
+</div>
+<div class="account-field">
+<label class="account-field__label" for="profile-location">Откуда</label>
+<input class="account-field__input" id="profile-location" name="location" maxlength="60" value={profile.location} placeholder="Город или страна"/>
+</div>
+<div class="account-field profile-card__wide">
+<label class="account-field__label" for="profile-slug">Адрес страницы</label>
+<div class="profile-affix"><span class="profile-affix__prefix" aria-hidden="true">/authors/</span><input class="account-field__input profile-affix__input" id="profile-slug" name="slug" type="text" minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" required value={profile.slug} autocomplete="off" spellcheck="false"/></div>
+<p class="account-field__hint">Латиница, цифры, дефис. Менять можно раз в 30 дней — старый адрес перенаправит на новый.</p>
+</div>
+</div>
+</section>
+
+<section class="profile-card" aria-labelledby="profile-stamp-heading">
+<header class="profile-card__head"><h2 class="profile-card__title" id="profile-stamp-heading">Штамп</h2><p class="profile-card__lead">Ставится вместо аватарки: на твоей странице, под постами и в списке авторов.</p></header>
+<div class="stamp-editor">
+<div class="stamp-editor__preview" aria-hidden="true"><StampAvatar name={name} initials={profile.avatar.initials} color={profile.avatar.color} emblem={profile.avatar.emblem} size={96}/></div>
+<div class="stamp-editor__controls">
+<div class="account-field stamp-editor__initials">
+<label class="account-field__label" for="profile-initials">Инициалы</label>
+<input class="account-field__input" id="profile-initials" name="avatar_initials" maxlength="2" value={profile.avatar.initials} placeholder={name.trim().split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('').toUpperCase()}/>
+</div>
+<fieldset class="choice-group">
+<legend class="account-field__label">Чернила</legend>
+<div class="swatches">
+{STAMP_COLORS.map(c=><label class="swatch"><input class="swatch__input" type="radio" name="avatar_color" value={c.value} checked={profile.avatar.color===c.value}/><span class:list={['swatch__dot','profile-stamp--'+c.value]} aria-hidden="true"></span><span class="swatch__label">{c.label}</span></label>)}
+</div>
+</fieldset>
+<fieldset class="choice-group">
+<legend class="account-field__label">Знак</legend>
+<div class="emblems">
+<label class="emblem"><input class="emblem__input" type="radio" name="avatar_emblem" value="none" checked={profile.avatar.emblem==='none'}/><span class="emblem__face" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="m6.5 17.5 11-11"/></svg></span><span class="emblem__label">Нет</span></label>
+{STAMP_EMBLEMS.map(e=><label class="emblem"><input class="emblem__input" type="radio" name="avatar_emblem" value={e.value} checked={profile.avatar.emblem===e.value}/><span class="emblem__face" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" set:html={e.svg}/></span><span class="emblem__label">{e.label}</span></label>)}
+</div>
+</fieldset>
+</div>
+</div>
+</section>
+
+<section class="profile-card" aria-labelledby="profile-bio-heading">
+<header class="profile-card__head"><h2 class="profile-card__title" id="profile-bio-heading">О себе</h2><p class="profile-card__lead">Кто ты, о чём пишешь, почему здесь. Обычный текст, абзацы сохраняются.</p></header>
+<div class="account-field">
+<label class="visually-hidden" for="profile-bio">Текст о себе</label>
+<textarea class="account-field__input profile-bio" id="profile-bio" name="bio" maxlength="1500" rows="7">{profile.bio}</textarea>
+<p class="account-field__hint profile-counter">Ссылки https:// станут кликабельными · <span data-profile-bio-count>{profile.bio.length}</span>/1500</p>
+</div>
+</section>
+
+<section class="profile-card" aria-labelledby="profile-links-heading">
+<header class="profile-card__head"><h2 class="profile-card__title" id="profile-links-heading">Где ещё найти</h2><p class="profile-card__lead">До трёх ссылок: Facebook, Telegram, свой сайт. Только https.</p></header>
+<div class="profile-links">
+{linkRows.map((link,i)=><div class="profile-links__row">
+<span class="profile-links__num" aria-hidden="true">{i+1}</span>
+<div class="account-field"><label class="visually-hidden" for={'profile-link-label-'+i}>{'Название ссылки '+(i+1)}</label>
+<input class="account-field__input" id={'profile-link-label-'+i} name={'link_label_'+i} maxlength="30" value={link.label} placeholder="Название"/></div>
+<div class="account-field"><label class="visually-hidden" for={'profile-link-url-'+i}>{'Адрес ссылки '+(i+1)}</label>
+<input class="account-field__input" id={'profile-link-url-'+i} name={'link_url_'+i} maxlength="300" type="url" placeholder="https://" value={link.url}/></div>
+</div>)}
+</div>
+</section>
+
+<section class="profile-card" aria-labelledby="profile-email-heading">
+<header class="profile-card__head"><h2 class="profile-card__title" id="profile-email-heading">Почта</h2></header>
+<label class="switch">
+<input class="switch__input" type="checkbox" role="switch" name="show_email" checked={profile.showEmail}/>
+<span class="switch__track" aria-hidden="true"><span class="switch__thumb"></span></span>
+<span class="switch__text"><strong>Кнопка «Показать почту» на моей странице</strong><span>Адрес не виден в коде страницы и открывается только по нажатию. По умолчанию выключено.</span></span>
+</label>
+</section>
+
+<div class="profile-bar">
+<button class="account-action" type="submit" data-profile-save>Сохранить</button>
+<span class="profile-bar__status" data-profile-status role="status" aria-live="polite">{profile.updatedAt?'Сохранено':'Пока не сохранено'}</span>
+<a class="account-action account-action--secondary profile-bar__peek" href="#profile-preview">Предпросмотр</a>
+{dossier&&<a class="account-action account-action--secondary" data-profile-public-link href={'/authors/'+encodeURIComponent(profile.slug)} target="_blank" rel="noopener">Моя страница ↗</a>}
+</div>
+</div>
+<aside class="profile-edit__preview" id="profile-preview" aria-label="Предпросмотр публичного личного дела">
+<div class="profile-edit__preview-head"><h2 class="profile-card__title">Как видят другие</h2><span class="profile-edit__live">обновляется на лету</span></div>
+<AuthorDossier profile={preview} preview/>
+<p class="profile-edit__hint" data-profile-completeness>Личное дело можно дополнить сведениями о себе.</p>
+</aside>
+</form></div>}
+</div>
+<ProfileFormEnhancer/>
 </CabinetLayout>

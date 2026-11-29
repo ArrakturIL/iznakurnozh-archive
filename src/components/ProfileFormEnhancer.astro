@@ -11,8 +11,9 @@
     if(!candidate||candidate.dataset.bound==='true')return;
     const form: HTMLFormElement = candidate;
     form.dataset.bound='true';
-    const field=(name:string)=>form.elements.namedItem(name) as HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement|null;
-    const value=(name:string)=>field(name)?.value??'';
+    const field=(name:string)=>form.elements.namedItem(name) as HTMLInputElement|HTMLTextAreaElement|null;
+    // Radio groups resolve to a RadioNodeList whose .value is the checked option.
+    const value=(name:string)=>(form.elements.namedItem(name) as {value?:string}|null)?.value??'';
     const status=form.querySelector<HTMLElement>('[data-profile-status]');
     const preview=form.querySelector<HTMLElement>('[data-profile-preview]');
     const submit=form.querySelector<HTMLButtonElement>('[data-profile-save]');
@@ -78,8 +79,7 @@
       setText('[data-profile-occupation]',draft.occupation,true);
       setText('[data-profile-location]',draft.location,true);
       renderBio(draft.bio);renderLinks(draft.links);
-      const avatar=preview?.querySelector<HTMLElement>('[data-profile-stamp]');
-      if(avatar){
+      form.querySelectorAll<HTMLElement>('[data-profile-stamp]').forEach(avatar=>{
         avatar.classList.remove('profile-stamp--stamp','profile-stamp--accent','profile-stamp--signal','profile-stamp--ink');
         if(['stamp','accent','signal','ink'].includes(draft.avatar.color))avatar.classList.add('profile-stamp--'+draft.avatar.color);
         const letters=(draft.avatar.initials.trim()||name.split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('')).toUpperCase();
@@ -90,7 +90,7 @@
           svg.style.display=draft.avatar.emblem==='none'?'none':'';
           svg.querySelectorAll<SVGElement>('[data-emblem]').forEach(g=>{g.style.display=g.dataset.emblem===draft.avatar.emblem?'':'none';});
         }
-      }
+      });
       const email=preview?.querySelector<HTMLButtonElement>('[data-reveal-email]');
       if(email)email.hidden=!draft.showEmail;
       const bioCount=form.querySelector<HTMLElement>('[data-profile-bio-count]');
@@ -108,13 +108,6 @@
     }
     form.addEventListener('input',sync);
     form.addEventListener('change',sync);
-    form.querySelectorAll<HTMLButtonElement>('[data-profile-view]').forEach(button=>{
-      button.addEventListener('click',()=>{
-        const view=button.dataset.profileView??'edit';
-        form.dataset.view=view;
-        form.querySelectorAll<HTMLButtonElement>('[data-profile-view]').forEach(tab=>tab.setAttribute('aria-pressed',String(tab===button)));
-      });
-    });
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       if(!submit||submit.disabled||!form.reportValidity())return;
