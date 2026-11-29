@@ -106,6 +106,33 @@
       if(dirty&&status)status.textContent='Есть несохранённые изменения';
       else if(status&&status.textContent==='Есть несохранённые изменения')status.textContent='Сохранено';
     }
+    const viewStatus=form.querySelector<HTMLElement>('[data-profile-view-status]');
+    const editButton=form.querySelector<HTMLButtonElement>('[data-profile-edit]');
+    function setMode(mode:'view'|'edit'){
+      form.dataset.mode=mode;
+      if(mode==='edit'){
+        form.querySelector<HTMLElement>('.profile-edit__panel')?.scrollIntoView({block:'start'});
+        field('display_name')?.focus({preventScroll:true});
+      }else{
+        form.scrollIntoView({block:'start'});
+        editButton?.focus({preventScroll:true});
+      }
+    }
+    /** After a successful save the current values become the new reset point for «Отмена». */
+    function commitDefaults(){
+      form.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input,textarea').forEach(el=>{
+        if(el instanceof HTMLInputElement&&(el.type==='checkbox'||el.type==='radio'))el.defaultChecked=el.checked;
+        else el.defaultValue=el.value;
+      });
+    }
+    editButton?.addEventListener('click',()=>{if(editButton)editButton.textContent='Редактировать';setMode('edit');});
+    form.querySelector<HTMLButtonElement>('[data-profile-cancel]')?.addEventListener('click',()=>{
+      form.reset();
+      form.querySelectorAll<HTMLElement>('[aria-invalid=true]').forEach(el=>el.removeAttribute('aria-invalid'));
+      sync();
+      if(status)status.textContent='Изменения отменены';
+      setMode('view');
+    });
     form.addEventListener('input',sync);
     form.addEventListener('change',sync);
     form.addEventListener('submit',async event=>{
@@ -133,8 +160,12 @@
           const slugInput=field('slug');
           if(slugInput)slugInput.value=result.profile.slug;
           baseline=JSON.stringify(read());
-          if(status)status.textContent='Сохранено в '+new Date(result.profile.updatedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+          const saved='Сохранено в '+new Date(result.profile.updatedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+          if(status)status.textContent=saved;
+          if(viewStatus)viewStatus.textContent=saved+'. Так твоё личное дело видят другие.';
+          commitDefaults();
           sync();
+          setMode('view');
         }
       }catch{if(status)status.textContent='Сервис недоступен. Попробуй ещё раз.';}
       finally{submit.disabled=false;}

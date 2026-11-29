@@ -49,7 +49,12 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
     </header>
     {!unavailable&&profile&&!dossier&&<p class="account-note">Пока твой аккаунт не связан с записью архивного автора. Заполнять профиль уже можно, но публичная страница появится после подтверждённой привязки авторства.</p>}
     {unavailable||!profile||!preview ? <p role="status" class="account-note">Профиль временно недоступен.</p> :
-<div class="profile-edit-wrap"><form class="profile-edit" data-profile-form data-profile-login={account?.username??''} data-profile-version={profile.version} onsubmit="return false">
+<div class="profile-edit-wrap"><form class="profile-edit" data-profile-form data-profile-login={account?.username??''} data-profile-version={profile.version} data-mode="view" onsubmit="return false">
+<div class="profile-viewbar">
+<span class="profile-viewbar__status" data-profile-view-status role="status" aria-live="polite">{profile.updatedAt?'Так твоё личное дело видят другие.':'Личное дело пока пустое.'}</span>
+<button class="account-action" type="button" data-profile-edit>{profile.updatedAt?'Редактировать':'Заполнить личное дело'}</button>
+{dossier&&<a class="account-action account-action--secondary" data-profile-public-link href={'/authors/'+encodeURIComponent(profile.slug)} target="_blank" rel="noopener">Моя страница ↗</a>}
+</div>
 <div class="profile-edit__panel">
 {profile.hidden&&<p class="account-note account-note--important">Личное дело скрыто редакцией. Причина: {profile.hiddenReason??'не указана'}. Ты можешь отредактировать профиль, но публично он не показывается до решения редакции.</p>}
 
@@ -142,8 +147,8 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 <div class="profile-bar">
 <button class="account-action" type="submit" data-profile-save>Сохранить</button>
 <span class="profile-bar__status" data-profile-status role="status" aria-live="polite">{profile.updatedAt?'Сохранено':'Пока не сохранено'}</span>
+<button class="account-action account-action--secondary" type="button" data-profile-cancel>Отмена</button>
 <a class="account-action account-action--secondary profile-bar__peek" href="#profile-preview">Предпросмотр</a>
-{dossier&&<a class="account-action account-action--secondary" data-profile-public-link href={'/authors/'+encodeURIComponent(profile.slug)} target="_blank" rel="noopener">Моя страница ↗</a>}
 </div>
 </div>
 <aside class="profile-edit__preview" id="profile-preview" aria-label="Предпросмотр публичного личного дела">
