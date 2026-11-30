@@ -77,10 +77,10 @@ function validateMedia(body:string,items:MediaItem[]){
  if(items.length>MEDIA_MAX_ACTIVE)throw new ArticleValidationError('Не более 20 иллюстраций.');
  for(const ref of referencedMedia(body))if(!resolveMediaRef(ref,items))throw new ArticleValidationError('В тексте есть ссылка на недоступную иллюстрацию.');
 }
-export async function saveEdit(db:Writer,userId:string,articleId:string,version:number,input:DraftInput):Promise<ArticleEdit>{
+export async function saveEdit(db:Writer,userId:string,articleId:string,version:number,input:DraftInput,editId:string):Promise<ArticleEdit>{
  const data=validateDraft(input),tx=await db.transaction('write');try{
   const e=await requireOwnEdit(tx,userId,articleId);
-  if(e.version!==version)throw new EditConflict();
+  if(e.version!==version||e.editId!==editId)throw new EditConflict();
   const rubric=await validateRubric(tx,input.rubricSlug);
   await tx.execute({sql:"UPDATE article_edits SET title=?,attributed_author_name=?,body=?,rubric_slug=?,source_url=?,source_published_at=?,rights_status=?,version=version+1,updated_at="+clock+" WHERE id=?",args:[data.title,data.author,data.body,rubric,data.sourceUrl,data.publishedAt,data.rightsStatus,e.editId]});
   const updated=await getEditById(tx,e.editId);if(!updated)throw new EditConflict();
@@ -91,10 +91,10 @@ async function discardMedia(db:Reader,id:string){
  await db.execute({sql:"UPDATE media_files SET deleted_at="+clock+" WHERE id IN (SELECT media_id FROM article_edit_media WHERE edit_id=? AND new_upload=1)",args:[id]});
  await db.execute({sql:"DELETE FROM article_edit_media WHERE edit_id=?",args:[id]});
 }
-export async function changeEditStatus(db:Writer,userId:string,articleId:string,version:number,action:'submit'|'withdraw'|'discard'):Promise<ArticleEdit>{
+export async function changeEditStatus(db:Writer,userId:string,articleId:string,version:number,action:'submit'|'withdraw'|'discard',editId:string):Promise<ArticleEdit>{
  const tx=await db.transaction('write');try{
   const e=await requireOwnEdit(tx,userId,articleId,false);
-  if(e.version!==version)throw new EditConflict();
+  if(e.version!==version||e.editId!==editId)throw new EditConflict();
   if(e.status==='under_review')throw new EditConflict('Материал уже на проверке.');
   if(action==='submit'&&!['draft','changes_requested'].includes(e.status)||action==='withdraw'&&e.status!=='submitted'||action==='discard'&&!['draft','changes_requested','submitted'].includes(e.status))throw new EditConflict();
   if(action==='submit'){await validateRubric(tx,e.rubricSlug,true);validateMedia(e.body,await listEditMedia(tx,e.editId));}
