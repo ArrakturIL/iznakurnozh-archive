@@ -40,50 +40,54 @@ const editable = !!account && !unavailable && (!requestedId || !!article && ['dr
       <section class="account-panel" aria-labelledby="new-article-heading">
         
         <h2 id="new-article-heading" class="account-panel__title">Текст и сведения</h2>
-        <p class="account-note account-note--important" role="status">{!enabled ? 'Редактор сейчас отключён.' : unavailable ? 'Редактор временно недоступен.' : !account ? 'Чтобы сохранить статью, войди в аккаунт.' : requestedId && !article ? 'Черновик не найден или недоступен.' : article && !editable ? 'Материал уже отправлен на проверку или опубликован. Редактировать его сейчас нельзя.' : 'Сохрани черновик, затем отправь его на проверку. Публикация без модерации невозможна.'}</p>
+        <p class="account-note account-note--important" role="status">{!enabled ? 'Редактор сейчас отключён.' : unavailable ? 'Редактор временно недоступен.' : !account ? 'Чтобы сохранить статью, войди в аккаунт.' : requestedId && !article ? 'Черновик не найден или недоступен.' : article && !editable ? 'Материал уже отправлен на проверку или опубликован. Редактировать его сейчас нельзя.' : 'Заполни карточку и текст, сохрани черновик и отправь на проверку.'}</p>
         <form class="account-fields" data-article-editor data-article-id={article?.id ?? ''} data-article-version={article?.version ?? ''} onsubmit="return false">
           <fieldset class="cabinet-editor__fields" disabled={!editable}>
-          <div class="account-field">
-            <label class="account-field__label" for="article-title">Заголовок</label>
-            <input class="account-field__input" id="article-title" name="title" type="text" maxlength="250" value={article?.title ?? ''} required />
-          </div>
-          <div class="account-field">
-            <label class="account-field__label" for="rubric">Рубрика</label>
-            <select class="account-field__input" name="rubric" id="rubric" required>
-              <option value="">Выберите рубрику</option>
-              {rubrics.map(r => <option value={r.slug} selected={r.slug === article?.rubricSlug}>{r.label}</option>)}
-            </select>
+          <div class="article-card">
+            <div class="account-field article-card__wide">
+              <label class="account-field__label" for="article-title">Заголовок</label>
+              <input class="account-field__input" id="article-title" name="title" type="text" maxlength="250" value={article?.title ?? ''} required />
+            </div>
+            <div class="account-field">
+              <label class="account-field__label" for="rubric">Рубрика</label>
+              <select class="account-field__input" name="rubric" id="rubric" required>
+                <option value="">Выберите рубрику</option>
+                {rubrics.map(r => <option value={r.slug} selected={r.slug === article?.rubricSlug}>{r.label}</option>)}
+              </select>
+            </div>
+            <div class="account-field">
+              <label class="account-field__label" for="article-author">Автор</label>
+              <input class="account-field__input" id="article-author" name="author" type="text" maxlength="150" autocomplete="name" value={article?.attributedAuthor ?? ''} required />
+            </div>
+            <div class="account-field article-card__wide">
+              <label class="account-field__label" for="article-rights">Основание для публикации</label>
+              <select class="account-field__input" id="article-rights" name="rights_status" required>
+                <option value="" selected>Выберите вариант</option>
+                <option value="own" selected={article?.rightsStatus === 'own'}>Я автор текста</option>
+                <option value="permission" selected={article?.rightsStatus === 'permission'}>Есть разрешение автора / правообладателя</option>
+                <option value="review" selected={article?.rightsStatus === 'review'}>Нужно уточнить права</option>
+              </select>
+            </div>
+            <details class="article-card__source article-card__wide" open={!!(article?.publishedAtSource || article?.sourceUrl)}>
+              <summary>Источник — дата и ссылка на пост <span>(необязательно)</span></summary>
+              <div class="article-card__source-fields">
+                <div class="account-field">
+                  <label class="account-field__label" for="article-published">Дата публикации в группе</label>
+                  <input class="account-field__input" id="article-published" name="published_at" type="date" value={article?.publishedAtSource ?? ''} />
+                </div>
+                <div class="account-field">
+                  <label class="account-field__label" for="article-source">Ссылка на оригинальный пост</label>
+                  <input class="account-field__input" id="article-source" name="source_url" type="url" placeholder="https://www.facebook.com/groups/..." value={article?.sourceUrl ?? ''} />
+                </div>
+              </div>
+            </details>
           </div>
           <div class="account-field">
             <label class="account-field__label" for="article-text">Текст статьи</label>
-            <textarea class="account-field__input" id="article-text" name="body" rows="14" required>{article?.body ?? ''}</textarea>
-            <p class="account-field__hint">Разделяй абзацы пустой строкой. Иллюстрации добавляются и вставляются в текст из панели ниже.</p>
+            <textarea class="account-field__input" id="article-text" name="body" rows="12" required>{article?.body ?? ''}</textarea>
+            <p class="account-field__hint">Абзацы разделяй пустой строкой.</p>
           </div>
           {editable&&<MediaEditor articleId={article?.id??''}/>}
-
-          <div class="account-field">
-            <label class="account-field__label" for="article-author">Автор</label>
-            <input class="account-field__input" id="article-author" name="author" type="text" maxlength="150" autocomplete="name" value={article?.attributedAuthor ?? ''} required />
-          </div>
-          <div class="account-field">
-            <label class="account-field__label" for="article-published">Дата первоначальной публикации</label>
-            <input class="account-field__input" id="article-published" name="published_at" type="date" value={article?.publishedAtSource ?? ''} />
-          </div>
-          <div class="account-field">
-            <label class="account-field__label" for="article-source">Ссылка на оригинальный пост</label>
-            <input class="account-field__input" id="article-source" name="source_url" type="url" placeholder="https://www.facebook.com/groups/..." value={article?.sourceUrl ?? ''} />
-            <p class="account-field__hint">Для материалов, опубликованных в Facebook. Если исходной ссылки нет, поле можно оставить пустым.</p>
-          </div>
-          <div class="account-field">
-            <label class="account-field__label" for="article-rights">Основание для публикации</label>
-            <select class="account-field__input" id="article-rights" name="rights_status" required>
-              <option value="" selected>Выберите вариант</option>
-              <option value="own" selected={article?.rightsStatus === 'own'}>Я автор текста</option>
-              <option value="permission" selected={article?.rightsStatus === 'permission'}>Есть разрешение автора / правообладателя</option>
-              <option value="review" selected={article?.rightsStatus === 'review'}>Нужно уточнить права</option>
-            </select>
-            <p class="account-field__hint">Выбор не заменяет проверку разрешений перед публикацией.</p>
-          </div>
           </fieldset>
           <div class="cabinet-editor__actions">
             <button class="account-action account-action--secondary" data-save-draft formnovalidate type="submit" disabled={!editable}>Сохранить черновик</button>

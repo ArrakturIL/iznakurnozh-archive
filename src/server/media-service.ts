@@ -1,13 +1,13 @@
 import {createHash,randomUUID} from 'node:crypto';
 import type {Client,Row} from '@libsql/client';
-import {MEDIA_MAX_ACTIVE,MEDIA_TOTAL_CAP,referencedMedia,type MediaItem} from '../lib/media.ts';
+import {MEDIA_MAX_ACTIVE,MEDIA_TOTAL_CAP,referencedMedia,resolveMediaRef,type MediaItem} from '../lib/media.ts';
 import {MediaError,inspectWebP} from './webp.ts';
 import {publicPredicate} from './public-articles.ts';
 type Reader=Pick<Client,'execute'>;
 type Writer=Pick<Client,'transaction'>;
-const FIELDS='id,sha256,width,height,bytes,alt,caption';
+const FIELDS='id,seq,sha256,width,height,bytes,alt,caption';
 function project(row:Row):MediaItem{
-  return {id:String(row.id),sha256:String(row.sha256),width:Number(row.width),height:Number(row.height),bytes:Number(row.bytes),alt:String(row.alt),caption:String(row.caption)};
+  return {id:String(row.id),seq:Number(row.seq),sha256:String(row.sha256),width:Number(row.width),height:Number(row.height),bytes:Number(row.bytes),alt:String(row.alt),caption:String(row.caption)};
 }
 export async function listArticleMedia(db:Reader,articleId:string):Promise<MediaItem[]>{
   const result=await db.execute({sql:'SELECT '+FIELDS+' FROM media_files WHERE article_id=? AND deleted_at IS NULL ORDER BY created_at,id',args:[articleId]});
@@ -35,7 +35,11 @@ export async function uploadMedia(db:Writer,actorId:string,articleId:string,byte
     if(await mediaUsage(tx)+bytes.length>MEDIA_TOTAL_CAP)throw new MediaError(409,'Хранилище иллюстраций заполнено. Обратись в редакцию.');
     const id=existing?String(existing.id):randomUUID();
     if(existing)await tx.execute({sql:'UPDATE media_files SET deleted_at=NULL WHERE id=?',args:[id]});
-    else await tx.execute({sql:"INSERT INTO media_files(id,sha256,article_id,uploader_id,mime,width,height,bytes,data) VALUES(?,?,?,?,'image/webp',?,?,?,?)",args:[id,sha,articleId,actorId,dims.width,dims.height,bytes.length,Buffer.from(bytes)]});
+    else{
+      // Next figure number in this article; numbers of deleted images are not reused.
+      const seq=Number((await tx.execute({sql:'SELECT coalesce(max(seq),0)+1 n FROM media_files WHERE article_id=?',args:[articleId]})).rows[0].n);
+      await tx.execute({sql:"INSERT INTO media_files(id,seq,sha256,article_id,uploader_id,mime,width,height,bytes,data) VALUES(?,?,?,?,?,'image/webp',?,?,?,?)",args:[id,seq,sha,articleId,actorId,dims.width,dims.height,bytes.length,Buffer.from(bytes)]});
+    }
     await audit(tx,actorId,articleId,'media.uploaded',id);
     const row=(await tx.execute({sql:'SELECT '+FIELDS+' FROM media_files WHERE id=?',args:[id]})).rows[0];
     await tx.commit();return {item:project(row),duplicate:!!existing};
@@ -66,9 +70,9 @@ export async function deleteMedia(db:Writer,actorId:string,articleId:string,id:s
   }catch(e){await tx.rollback().catch(()=>{});throw e;}
 }
 export async function validateMediaReferences(db:Reader,articleId:string,body:string):Promise<string|null>{
-  const ids=new Set(referencedMedia(body));if(!ids.size)return null;
-  const lookup=new Map((await listArticleMedia(db,articleId)).map(item=>[item.id,item]));
-  for(const id of ids){const item=lookup.get(id);
+  const refs=new Set(referencedMedia(body));if(!refs.size)return null;
+  const items=await listArticleMedia(db,articleId);
+  for(const ref of refs){const item=resolveMediaRef(ref,items);
     if(!item)return 'В тексте есть ссылка на недоступную иллюстрацию.';
   }return null;
 }
@@ -79,7 +83,9 @@ export async function serveMedia(db:Reader,sha:string,viewerId:string|null,publi
   if(!/^[0-9a-f]{64}$/.test(sha))return missing();
   const r=await db.execute({sql:`WITH candidates AS (
       SELECT m.id,m.article_id,a.submitter_id,CASE WHEN ?=1 AND ${publicPredicate}
-        AND instr(char(10)||replace(a.body,char(13)||char(10),char(10))||char(10),char(10)||'[[рис:'||m.id||']]'||char(10))>0
+        AND (instr(char(10)||replace(a.body,char(13)||char(10),char(10))||char(10),char(10)||'[[рис:'||m.id||']]'||char(10))>0
+          OR instr(char(10)||replace(a.body,char(13)||char(10),char(10))||char(10),char(10)||'[[рис. '||m.seq||']]'||char(10))>0
+          OR instr(char(10)||replace(a.body,char(13)||char(10),char(10))||char(10),char(10)||'[[рис.'||m.seq||']]'||char(10))>0)
         THEN 1 ELSE 0 END AS is_public
       FROM media_files m JOIN articles a ON a.id=m.article_id WHERE m.sha256=? AND m.deleted_at IS NULL
     ), eligible AS (

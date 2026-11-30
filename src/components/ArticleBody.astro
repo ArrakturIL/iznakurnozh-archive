@@ -1,10 +1,10 @@
 ---
-import {articleBodyParts,figureAlt,mediaUrl,referencedMedia,type MediaItem} from '../lib/media';
+import {articleBodyParts,figureAlt,mediaUrl,referencedItemIds,type MediaItem} from '../lib/media';
 import '../styles/media.css';
 interface Props{body:string;items:MediaItem[];staff?:boolean;className?:string;title?:string}
 const {body,items,staff=false,className='prose',title}=Astro.props;
 const parts=articleBodyParts(body,items);
-const refs=new Set(referencedMedia(body));
+const refs=referencedItemIds(body,items);
 ---
 <div class:list={[className,'article-body']}>
   {parts.map(part=>part.kind==='text'?<div class="article-body__text">{part.text}</div>:part.kind==='image'?<figure class="article-figure">

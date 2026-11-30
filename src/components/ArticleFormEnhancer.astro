@@ -59,8 +59,20 @@
       form.addEventListener('change', markDirty);
 
       /** Saves the draft; resolves with the article id, rejects with a user-facing message. */
+      // Mirrors the server's draft requirements so the author sees every missing field at once.
+      const missingFields = () => {
+        const values = new FormData(form);
+        const required: [string, string][] = [['title','заголовок'],['author','автор'],['rights_status','основание для публикации'],['body','текст статьи']];
+        return required.filter(([name]) => !String(values.get(name) ?? '').trim()).map(([, label]) => label);
+      };
       const saveDraft = async (): Promise<string> => {
         if (save.disabled) throw new Error('Черновик уже сохраняется, подожди секунду.');
+        const missing = missingFields();
+        if (missing.length) {
+          const message = 'Для черновика не хватает: ' + missing.join(', ') + '.';
+          status.textContent = message;
+          throw new Error(message);
+        }
         save.disabled = true;
         submit.disabled = true;
         status.textContent = 'Сохранение черновика…';
@@ -90,10 +102,8 @@
         if (save.disabled) return;
         saveDraft().catch(() => { /* message already shown in the status line */ });
       });
-      // Used by the illustrations panel: an image is attached to a saved article,
-      // so the first upload quietly creates the draft instead of asking the author to save first.
-      (form as HTMLFormElement & { ensureArticleSaved?: () => Promise<string> }).ensureArticleSaved =
-        async () => articleId || saveDraft();
+      // Used by the illustrations panel to re-save the text after it swaps temporary image marks for real ones.
+      (form as HTMLFormElement & { saveArticleDraft?: () => Promise<string> }).saveArticleDraft = saveDraft;
 
       submit.addEventListener('click', async () => {
         if (!articleId || !version || submit.disabled) return;
