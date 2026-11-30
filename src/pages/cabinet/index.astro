@@ -1,4 +1,5 @@
 ---
+import {countLabel} from '../../lib/plural.ru';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import { authEnabled, database } from '../../server/db';
@@ -56,7 +57,7 @@ const dateLabel = (value:string|null) => value ? new Date(value).toLocaleDateStr
       <p class="account-note" role="status">{unavailable?'Сервис временно недоступен.':!enabled?'Кабинет сейчас недоступен.':'После входа здесь появятся твои материалы.'}</p>
       <div class="account-form__actions"><a class="account-action" href="/login">Войти</a><a class="account-action account-action--secondary" href="/register">Зарегистрироваться</a></div>
     </section> : <>
-      {queueCount !== null && queueCount > 0 && <p class="account-note" role="status">На проверке {queueCount} материал(ов). <a href="/cabinet/moderation">Открыть очередь</a></p>}
+      {queueCount !== null && queueCount > 0 && <p class="account-note" role="status">На проверке {countLabel(queueCount,['материал','материала','материалов'])}. <a href="/cabinet/moderation">Открыть очередь</a></p>}
       <nav aria-label="Фильтр материалов" class="cabinet-tabs">
         {categories.map(category=><a class="cabinet-tabs__link" href={category.key==='all'?'/cabinet':'/cabinet?s='+category.key} aria-current={filter.key===category.key?'page':undefined}>{category.label} · {ownArticles.filter(item=>category.match(item.status)).length}</a>)}
       </nav>
