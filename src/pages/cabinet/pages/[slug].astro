@@ -33,7 +33,7 @@ try{
 <section class="account-panel">
 <form data-page-form class="account-fields">
 <Field id="page-title" label="Заголовок" name="title" required maxlength={PAGE_TITLE_MAX} value={page.title}/>
-<Field id="page-body" label="Текст" name="body" multiline rows={18} maxlength={PAGE_BODY_MAX} required>{page.body}</Field>
+<Field id="page-body" label="Текст" name="body" multiline rows={18} maxlength={PAGE_BODY_MAX} required value={page.body}/>
 <p class="account-field__hint">Формат: <code>## Раздел</code>, <code>- пункт</code>, <code>**жирный**</code>, <code>*курсив*</code>, <code>[ссылка](https://…)</code>. Абзацы разделяй пустой строкой.</p>
 <EditorToolbar><Button type="submit">Сохранить страницу</Button><FormStatus data-page-status/></EditorToolbar>
 </form>

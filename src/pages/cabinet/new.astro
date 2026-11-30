@@ -74,7 +74,7 @@ const editable = !stale && !!account && !unavailable && (!requestedId || !!artic
               </div>
             </details>
           </div>
-          <Field id="article-text" label="Текст статьи" name="body" multiline rows={12} required hint="Абзацы разделяй пустой строкой.">{article?.body??''}</Field>
+          <Field id="article-text" label="Текст статьи" name="body" multiline rows={12} required hint="Абзацы разделяй пустой строкой." value={article?.body??''}/>
           {editable&&<MediaEditor articleId={article?.id??''}/>}
           </fieldset>
           <div class="cabinet-editor__actions"><EditorToolbar>

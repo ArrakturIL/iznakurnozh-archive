@@ -43,6 +43,7 @@ test('publish, edit privately, review differences and replace illustration',asyn
   await expect(page).toHaveURL(/\/cabinet\/new\?id=/);
   await expect(page.getByText('Ты правишь опубликованный материал.',{exact:false})).toBeVisible();
   await expect(page.locator('[data-media-id]')).toHaveCount(2);
+  await expect(page.locator('#article-text')).toHaveValue('Исходный абзац.\n\n[[рис. 1]]\n[[рис. 2]]');
   page.once('dialog',dialog=>dialog.accept());
   await page.locator('[data-media-id]').filter({has:page.locator('[data-media-marker]',{hasText:'рис. 1'})}).locator('.media-tile__delete').click();
   await expect(page.locator('[data-media-id]')).toHaveCount(1);
