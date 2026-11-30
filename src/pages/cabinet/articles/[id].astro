@@ -42,7 +42,8 @@ if(authEnabled()){
 }
 const isAuthor=!!account&&article?.submitterId===account.id;
 const staff=!!account&&can(account.role,'article:review');
-const history=staff?events:events.filter(e=>AUTHOR_DECISION_EVENTS.has(e.eventType));
+const history=events.filter(e=>AUTHOR_DECISION_EVENTS.has(e.eventType));
+const technical=staff?events.filter(e=>!AUTHOR_DECISION_EVENTS.has(e.eventType)):[];
 function historyDescription(value:string|null):string{
  return (value??'').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,id=>{
   const item=media.find(m=>m.id===id);return item?'рис. '+item.seq:'';
@@ -82,6 +83,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
        <h2 class="account-panel__title">История решений</h2>
        <ol class="cabinet-recent">{history.map(e=><li><time datetime={e.createdAt}>{date(e.createdAt)}</time><div><strong>{EVENT_LABELS[e.eventType]??e.eventType}</strong> · {e.actorLogin??'Система'}{historyDescription(e.description)&&<p>{historyDescription(e.description)}</p>}</div></li>)}</ol>
      </section>}
+     {technical.length>0&&<section class="account-panel"><details><summary><strong>Технический журнал редакции</strong></summary><ol class="cabinet-recent">{technical.map(e=><li><time datetime={e.createdAt}>{date(e.createdAt)}</time><div><strong>{EVENT_LABELS[e.eventType]??e.eventType}</strong> · {e.actorLogin??'Система'}{historyDescription(e.description)&&<p>{historyDescription(e.description)}</p>}</div></li>)}</ol></details></section>}
      {(staff||canAppeal||appeals.length>0)&&<section class="account-panel">
        <h2 class="account-panel__title">Обжалования</h2>
        {appeals.map(a=><div class="cabinet-appeal-entry"><p><strong>{a.status==='pending'?'На рассмотрении':a.status==='upheld'?'Удовлетворено':'Отклонено'}</strong> · {date(a.createdAt)}</p><p>{a.explanation}</p>{a.response&&<p><strong>Ответ редакции:</strong> {a.response}</p>}</div>)}

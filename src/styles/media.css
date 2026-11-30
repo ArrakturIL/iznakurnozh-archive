@@ -56,3 +56,5 @@
 .media-panel__actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .media-panel__actions .account-action{font-size:13px;min-height:40px}
 .media-panel__actions .account-action[hidden]{display:none}
+
+.media-progress{display:grid;gap:6px;padding:12px;border:1px solid var(--kraft);border-radius:4px;background:var(--surface);font:13px/1.4 var(--f-mono);overflow-wrap:anywhere}.media-progress[hidden]{display:none}.media-progress progress{width:100%;height:14px;accent-color:var(--accent)}.media-progress span{font-weight:600}.media-tile__caption{display:block;font:12px/1.4 var(--f-mono);overflow-wrap:anywhere;margin-top:5px}

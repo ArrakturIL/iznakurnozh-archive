@@ -67,6 +67,7 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
   await page.locator('[data-media-caption]').press('Enter');
   expect((await patched).status()).toBe(200);
   await expect(page.locator('[data-media-saved]')).toHaveText('Сохранено');
+  await expect(page.locator('.media-tile__caption')).toContainText(['Подпись 1','Подпись 2']);
   // Removing the marks from the text offers «insert» again.
   await page.locator('#article-text').fill('Первый абзац.\nВторой абзац.');
   await expect(page.locator('[data-media-marker]').first()).toHaveText('рис. 1 · не в тексте');

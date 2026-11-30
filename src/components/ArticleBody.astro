@@ -5,17 +5,18 @@ interface Props{body:string;items:MediaItem[];staff?:boolean;className?:string;t
 const {body,items,staff=false,className='prose',title}=Astro.props;
 const parts=articleBodyParts(body,items);
 const refs=referencedItemIds(body,items);
+const description=(item:MediaItem)=>item.caption.trim()||item.alt.trim();
 const figures=parts.flatMap(p=>p.kind==='image'?[p]:p.kind==='gallery'?p.images:[]);
 ---
 <div class:list={[className,'article-body']} data-article-viewer>
  {parts.map(part=>part.kind==='text'?<div class="article-body__text">{part.text}</div>:part.kind==='image'?<figure class="article-figure">
- <a href={mediaUrl(part.item.sha256)} target="_blank" rel="noopener" data-figure={part.number} data-caption={part.item.caption}><img src={mediaUrl(part.item.sha256)} width={part.item.width} height={part.item.height} loading="lazy" decoding="async" alt={figureAlt(part.item,part.number,title)}/></a>
- <figcaption>Рис. {part.number}{part.item.caption.trim()?'. '+part.item.caption:''}</figcaption>
+ <a href={mediaUrl(part.item.sha256)} target="_blank" rel="noopener" data-figure={part.number} data-caption={description(part.item)}><img src={mediaUrl(part.item.sha256)} width={part.item.width} height={part.item.height} loading="lazy" decoding="async" alt={figureAlt(part.item,part.number,title)}/></a>
+ <figcaption>Рис. {part.number}{description(part.item)?'. '+description(part.item):''}</figcaption>
  </figure>:part.kind==='gallery'?<figure class="article-figure article-gallery">
- <div class:list={['article-gallery__grid',part.images.length===2&&'article-gallery__grid--pair']}>{part.images.map(({item,number})=><a href={mediaUrl(item.sha256)} target="_blank" rel="noopener" data-figure={number} data-caption={item.caption}><img src={mediaUrl(item.sha256)} width={item.width} height={item.height} loading="lazy" decoding="async" alt={figureAlt(item,number,title)}/><span class="article-gallery__badge" aria-hidden="true">{number}</span></a>)}</div>
- <figcaption>Рис. {part.images[0].number}–{part.images[part.images.length-1].number}{part.images.some(p=>p.item.caption.trim())?' · '+part.images.filter(p=>p.item.caption.trim()).map(p=>p.number+' — '+p.item.caption).join('; '):''}</figcaption>
+ <div class:list={['article-gallery__grid',part.images.length===2&&'article-gallery__grid--pair']}>{part.images.map(({item,number})=><a href={mediaUrl(item.sha256)} target="_blank" rel="noopener" data-figure={number} data-caption={description(item)}><img src={mediaUrl(item.sha256)} width={item.width} height={item.height} loading="lazy" decoding="async" alt={figureAlt(item,number,title)}/><span class="article-gallery__badge" aria-hidden="true">{number}</span></a>)}</div>
+ <figcaption>Рис. {part.images[0].number}–{part.images[part.images.length-1].number}{part.images.some(p=>description(p.item))?' · '+part.images.filter(p=>description(p.item)).map(p=>p.number+' — '+description(p.item)).join('; '):''}</figcaption>
  </figure>:staff?<p class="account-note" role="status">Иллюстрация из этой редакции недоступна.</p>:null)}
- {staff&&items.some(item=>!refs.has(item.id))&&<section class="article-figure__unreferenced"><h3>Не вставлены в текст</h3>{items.filter(item=>!refs.has(item.id)).map(item=><figure class="article-figure"><a href={mediaUrl(item.sha256)} target="_blank" rel="noopener"><img src={mediaUrl(item.sha256)} width={item.width} height={item.height} loading="lazy" decoding="async" alt={item.alt.trim()||item.caption.trim()||'Иллюстрация'}/></a><figcaption>{item.caption||'Без подписи'}</figcaption></figure>)}</section>}
+ {staff&&items.some(item=>!refs.has(item.id))&&<section class="article-figure__unreferenced"><h3>Не вставлены в текст</h3>{items.filter(item=>!refs.has(item.id)).map(item=><figure class="article-figure"><a href={mediaUrl(item.sha256)} target="_blank" rel="noopener"><img src={mediaUrl(item.sha256)} width={item.width} height={item.height} loading="lazy" decoding="async" alt={item.alt.trim()||item.caption.trim()||'Иллюстрация'}/></a><figcaption>{description(item)||'Без подписи'}</figcaption></figure>)}</section>}
  {figures.length>0&&<dialog class="figure-viewer" aria-label="Иллюстрации к статье">
  <div class="figure-viewer__bar"><span data-viewer-number aria-live="polite"></span><button type="button" data-viewer-close autofocus>Закрыть ×</button></div>
  <div class="figure-viewer__stage"><img data-viewer-image alt=""/></div>
