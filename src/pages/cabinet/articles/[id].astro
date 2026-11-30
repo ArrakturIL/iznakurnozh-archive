@@ -1,7 +1,7 @@
 ---
 import CabinetLayout from '../../../layouts/CabinetLayout.astro';
 import ArticleBody from '../../../components/ArticleBody.astro';
-import {listArticleMedia} from '../../../server/media-service';
+import {listArticleMedia,listPublishedMedia} from '../../../server/media-service';
 import StatusChip from '../../../components/StatusChip.astro';
 import {authEnabled,database} from '../../../server/db';
 import {getCurrentAccount} from '../../../server/account-service';
@@ -32,7 +32,7 @@ if(authEnabled()){
    if(account&&/^[a-f0-9-]{36}$/i.test(id)){
      article=await readArticleCase(database(),account.id,id);
      if(article){
-       media=await listArticleMedia(database(),id);
+       media=await (['published','hidden','removed'].includes(article.status)?listPublishedMedia:listArticleMedia)(database(),id);
        edit=await getLatestEdit(database(),id);
        if (can(account.role,'article:review')) rubrics = await listRubrics(database());
        events=await readArticleHistory(database(),account.id,id);

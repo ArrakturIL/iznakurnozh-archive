@@ -109,7 +109,8 @@ export async function changeEditStatus(db:Writer,userId:string,articleId:string,
  }catch(e){await tx.rollback().catch(()=>{});throw e;}
 }
 export async function listEditQueue(db:Reader,actorId:string,role:string){
- if(!isRole(role)||!canModerate(role,'take'))throw new ReviewDenied();
+ const current=(await db.execute({sql:"SELECT role FROM users WHERE id=? AND status='active'",args:[actorId]})).rows[0]?.role;
+ if(!isRole(current)||current!==role||!canModerate(current,'take'))throw new ReviewDenied();
  const r=await db.execute({sql:select+"WHERE e.status IN ('submitted','under_review') AND (?='superuser' OR e.created_by<>?) ORDER BY e.submitted_at,e.id LIMIT 100",args:[role,actorId]});
  return r.rows.map(project);
 }
@@ -121,6 +122,7 @@ export async function reviewEdit(db:Writer,actorId:string,editId:string,version:
   const e=await getEditById(tx,editId);if(!e)throw new ReviewConflict();
   if(e.submitterId===actorId&&role!=='superuser')throw new ReviewDenied();
   if(e.originalStatus!=='published'||e.version!==version||!['submitted','under_review'].includes(e.status)||action==='take'&&e.status!=='submitted')throw new ReviewConflict();
+  if(action==='take'&&e.originalVersion!==e.baseVersion)throw new ReviewConflict();
   if(action==='approved'){
    if(!rightsConfirmed||!['own','permission'].includes(e.rightsStatus))throw new ReviewValidationError('Подтверди права на публикацию.');
    await validateRubric(tx,e.rubricSlug,true);

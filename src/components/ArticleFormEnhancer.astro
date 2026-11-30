@@ -93,6 +93,7 @@
           version = article.version;
           form.dataset.articleId=articleId;
           form.dataset.articleVersion=String(version);
+          if(editId)document.querySelectorAll<HTMLElement>('[data-edit-actions]').forEach(box=>{if(box.dataset.editId===editId)box.dataset.editVersion=String(version);});
           dirty = false;
           status.textContent = 'Сохранено в ' + new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
           syncSubmit();

@@ -30,7 +30,8 @@ if (enabled) {
 }
 const original=article;
 if(edit)article=edit;
-const editable = !!account && !unavailable && (!requestedId || !!article && ['draft','changes_requested'].includes(article.status));
+const stale=!!edit&&edit.originalVersion!==edit.baseVersion;
+const editable = !stale && !!account && !unavailable && (!requestedId || !!article && ['draft','changes_requested'].includes(article.status));
 
 ---
 <CabinetLayout account={account} title="Редактор — Изнакурнож" description="Создание и редактирование статьи.">
@@ -41,6 +42,7 @@ const editable = !!account && !unavailable && (!requestedId || !!article && ['dr
       <h1 class="account-title">{article ? "Редактировать материал" : "Новый материал"}</h1>
       <p class="account-intro">Сохрани черновик и отправь его на проверку. После одобрения статья появится в архиве.</p>
     </header>
+    {stale&&<p class="account-note account-note--important">Исходный материал изменился. Отмени правку и создай новую.</p>}
     {edit&&<p class="account-note account-note--important">Ты правишь опубликованный материал. Читатели видят прежнюю версию, пока редакция не одобрит изменения.</p>}
     {original&&['published','submitted','under_review'].includes(original.status)&&<EditActions article={original} edit={edit}/>}
     <div class="cabinet-editor">

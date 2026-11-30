@@ -5,7 +5,7 @@ import ArticleEditDiff from '../../components/ArticleEditDiff.astro';
 import {listEditQueue,listEditMedia,type ArticleEdit} from '../../server/article-edits';
 import {readArticleCase,type OwnArticle} from '../../server/article-service';
 import {listRubrics} from '../../server/public-articles';
-import {listArticleMedia} from '../../server/media-service';
+import {listArticleMedia,listPublishedMedia} from '../../server/media-service';
 import StatusChip from '../../components/StatusChip.astro';
 import '../../styles/account.css';
 import ModerationEnhancer from '../../components/ModerationEnhancer.astro';
@@ -37,7 +37,8 @@ let original:OwnArticle|null=null;
 let oldMedia:Awaited<ReturnType<typeof listArticleMedia>>=[];
 let rubrics:Awaited<ReturnType<typeof listRubrics>>=[];
 let media:Awaited<ReturnType<typeof listArticleMedia>>=[];
-if(allowed&&selected&&account){try{if(selected.edit){original=await readArticleCase(database(),account.id,selected.originalId);if(!original)throw new Error('Missing original');oldMedia=await listArticleMedia(database(),selected.originalId);const ids=new Set((await database().execute({sql:'SELECT media_id FROM article_edit_media WHERE edit_id=? AND new_upload=1',args:[selected.edit.editId]})).rows.map(r=>String(r.media_id)));oldMedia=oldMedia.filter(m=>!ids.has(m.id));media=await listEditMedia(database(),selected.edit.editId);rubrics=await listRubrics(database());}else media=await listArticleMedia(database(),selected.id);}catch{unavailable=true;}}
+if(allowed&&selected&&account){try{if(selected.edit){original=await readArticleCase(database(),account.id,selected.originalId);if(!original)throw new Error('Missing original');oldMedia=await listPublishedMedia(database(),selected.originalId);media=await listEditMedia(database(),selected.edit.editId);rubrics=await listRubrics(database());}else media=await listArticleMedia(database(),selected.id);}catch{unavailable=true;}}
+const stale=!!selected?.edit&&selected.edit.originalVersion!==selected.edit.baseVersion;
 const mobileDetail = !!requestId;
 const done = Astro.url.searchParams.get('done');
 ---
@@ -56,6 +57,7 @@ const done = Astro.url.searchParams.get('done');
         </nav>
         {selected && <section class="cabinet-master-detail__detail" aria-labelledby="review-title">
           <a class="cabinet-master-detail__back" href="/cabinet/moderation">← Вся очередь</a>
+          {stale&&<p class="account-note">Исходная версия изменилась. Правку нельзя одобрить; верни её автору или отклони.</p>}
           {selected.edit&&<p class="account-note">Правка опубликованного{selected.edit.originalStatus!=='published'?' · Заморожена':''}</p>}
           <h2 id="review-title">{selected.title}</h2>
           <p class="account-note">Автор: {selected.attributedAuthor}</p>
@@ -71,8 +73,8 @@ const done = Astro.url.searchParams.get('done');
             </div>
             {canModerate(account?.role??'user','approved') && <label><input name="rightsConfirmed" type="checkbox" value="yes"/> Я проверил права на публикацию.</label>}
             <div class="cabinet-decision__actions">
-              {selected.status==='submitted'&&<button class="account-action account-action--secondary" type="submit" name="action" value="take" formnovalidate>Взять на проверку</button>}
-              {canModerate(account?.role??'user','approved') && <button class="account-action" type="submit" name="action" value="approved">{selected.edit?'Одобрить правку':'Опубликовать'}</button>}
+              {selected.status==='submitted'&&!stale&&<button class="account-action account-action--secondary" type="submit" name="action" value="take" formnovalidate>Взять на проверку</button>}
+              {!stale&&canModerate(account?.role??'user','approved') && <button class="account-action" type="submit" name="action" value="approved">{selected.edit?'Одобрить правку':'Опубликовать'}</button>}
               <button class="account-action account-action--secondary" type="submit" name="action" value="changes_requested">Вернуть на правки</button>
               <button class="account-action account-action--secondary" type="submit" name="action" value="rejected" data-confirm="Отклонить этот материал?">Отклонить</button>
             </div>
