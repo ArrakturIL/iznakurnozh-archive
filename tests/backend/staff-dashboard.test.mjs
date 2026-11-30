@@ -13,6 +13,7 @@ async function fixture(t){
   await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql','utf8'));
   await db.executeMultiple(readFileSync('db/migrations/0002_article_appeals.sql','utf8'));
   await db.executeMultiple(readFileSync('db/migrations/0003_removal_appeals.sql','utf8'));
+  await db.executeMultiple(readFileSync('db/migrations/0007_media.sql','utf8'));
   for(const [id,role] of [['u','user'],['m','moderator'],['a','admin'],['s','superuser']]){
     await db.execute({sql:'INSERT INTO users(id,login,email,password_hash,role) VALUES(?,?,?,?,?)',
       args:[id,id,id+'@example.org','testhash',role]});

@@ -1,5 +1,7 @@
 ---
 import CabinetLayout from '../../../layouts/CabinetLayout.astro';
+import ArticleBody from '../../../components/ArticleBody.astro';
+import {listArticleMedia} from '../../../server/media-service';
 import StatusChip from '../../../components/StatusChip.astro';
 import {authEnabled,database} from '../../../server/db';
 import {getCurrentAccount} from '../../../server/account-service';
@@ -20,12 +22,14 @@ let events=[] as Awaited<ReturnType<typeof readArticleHistory>>;
 let appeals=[] as Awaited<ReturnType<typeof listOwnAppeals>>;
 let rubrics: Awaited<ReturnType<typeof listRubrics>> = [];
 let unavailable=false;
+let media:Awaited<ReturnType<typeof listArticleMedia>>=[];
 if(authEnabled()){
  try {
    account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
    if(account&&/^[a-f0-9-]{36}$/i.test(id)){
      article=await readArticleCase(database(),account.id,id);
      if(article){
+       media=await listArticleMedia(database(),id);
        if (can(account.role,'article:review')) rubrics = await listRubrics(database());
        events=await readArticleHistory(database(),account.id,id);
        try { appeals=(account.role==='admin'||account.role==='superuser'
@@ -63,7 +67,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
            <button class="account-action" type="submit">Изменить рубрику</button>
            <span data-case-status role="status"></span>
          </form>}
-       <div class="cabinet-prose">{article.body}</div>
+       <ArticleBody body={article.body} items={media} staff className="cabinet-prose"/>
        {['draft','changes_requested'].includes(article.status)&&isAuthor&&<a class="account-action" href={'/cabinet/new?id='+encodeURIComponent(article.id)}>Редактировать</a>}
        {article.status==='published'&&<a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(article.id)}>Посмотреть публичную страницу</a>}
      </section>

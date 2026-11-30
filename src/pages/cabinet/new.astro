@@ -2,6 +2,7 @@
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import '../../styles/account.css';
+import MediaEditor from '../../components/MediaEditor.astro';
 import ArticleFormEnhancer from '../../components/ArticleFormEnhancer.astro';
 import { authEnabled, database } from '../../server/db';
 import { getCurrentAccount } from '../../server/account-service';
@@ -56,7 +57,7 @@ const editable = !!account && !unavailable && (!requestedId || !!article && ['dr
           <div class="account-field">
             <label class="account-field__label" for="article-text">Текст статьи</label>
             <textarea class="account-field__input" id="article-text" name="body" rows="14" required>{article?.body ?? ''}</textarea>
-            <p class="account-field__hint">Разделяй абзацы пустой строкой. Изображения пока не поддерживаются.</p>
+            <p class="account-field__hint">Разделяй абзацы пустой строкой. Иллюстрации вставляются из панели ниже.</p>
           </div>
 
           <div class="account-field">
@@ -89,7 +90,7 @@ const editable = !!account && !unavailable && (!requestedId || !!article && ['dr
             <span class="account-field__hint" data-article-status role="status" aria-live="polite">{article ? "Черновик открыт" : "Ещё не сохранено"}</span>
           </div>
         </form>
-
+        {editable&&<MediaEditor articleId={article?.id??''}/>}
       </section>
       <aside class="account-side cabinet-editor__side" aria-label="Проверка редакцией">
         <h2>Карточка</h2>

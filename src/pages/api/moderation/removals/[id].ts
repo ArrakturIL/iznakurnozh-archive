@@ -1,3 +1,4 @@
+import {purgeArticleMediaCache} from '../../../../server/media-cache';
 import type { APIRoute } from 'astro';
 import {requireAccount} from '../../../../server/require-account';
 import {database} from '../../../../server/db';
@@ -14,7 +15,8 @@ export const POST:APIRoute=async({request,params})=>{
   if(!body || (body.decision!=='hide' && body.decision!=='reject') || typeof body.explanation!=='string')
     return jsonResult(400,{error:'Неверное решение.'});
   try{
-    await resolveRemoval(database(),account.id,params.id,body.decision,body.explanation);
+    const target=await resolveRemoval(database(),account.id,params.id,body.decision,body.explanation);
+    if(target)await purgeArticleMediaCache(target);
     return jsonResult(200,{processed:true});
   }catch(error){
     if(error instanceof RemovalDeniedError)return jsonResult(403,{error:error.message});

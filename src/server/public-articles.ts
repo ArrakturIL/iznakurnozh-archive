@@ -20,7 +20,7 @@ const columns = 'a.rubric_slug, r.label AS rubric_label, a.id AS id,a.title AS t
 const source = ' FROM articles a LEFT JOIN rubrics r ON r.slug=a.rubric_slug LEFT JOIN authors au ON au.id=a.author_id ' +
   'LEFT JOIN users u ON u.id=au.linked_user_id ' +
   'LEFT JOIN profiles p ON p.user_id=u.id ';
-const publicPredicate = "a.status = 'published' AND a.rights_verified_at IS NOT NULL " +
+export const publicPredicate = "a.status = 'published' AND a.rights_verified_at IS NOT NULL " +
   'AND a.rights_verified_by IS NOT NULL AND a.published_at IS NOT NULL';
 
 function project(row: Record<string, unknown>): PublishedArticle {

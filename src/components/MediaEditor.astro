@@ -1,0 +1,106 @@
+---
+import '../styles/media.css';
+interface Props{articleId?:string}
+const {articleId=''}=Astro.props;
+---
+<section class="media-panel" data-media-panel aria-labelledby="media-heading">
+  <h2 id="media-heading" class="account-panel__title">Иллюстрации</h2>
+  <p class="account-field__hint">До 20 изображений. Фото сжимаются в браузере до WebP, без исходных EXIF и GPS.</p>
+  <label class="account-field__label" for="media-upload">Добавить изображение</label>
+  <input id="media-upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-media-upload disabled={!articleId} class="account-field__input"/>
+  <p data-media-status role="status" aria-live="polite">{articleId?'':'Сначала сохрани черновик.'}</p>
+  <div data-media-list class="media-panel__list"></div>
+</section>
+<script>
+import {compressMedia} from '../lib/compress-media';
+import {mediaUrl,mediaToken,referencedMedia,type MediaItem} from '../lib/media';
+function bindMedia(){
+  document.querySelectorAll<HTMLElement>('[data-media-panel]').forEach(panel=>{
+    if(panel.dataset.bound)return;panel.dataset.bound='true';
+    const form=panel.parentElement?.querySelector<HTMLFormElement>('[data-article-editor]');
+    const body=form?.querySelector<HTMLTextAreaElement>('textarea[name=body]');
+    const input=panel.querySelector<HTMLInputElement>('[data-media-upload]');
+    const list=panel.querySelector<HTMLElement>('[data-media-list]');
+    const status=panel.querySelector<HTMLElement>('[data-media-status]');
+    if(!form||!body||!input||!list||!status)return;
+    const editor=form,textarea=body,upload=input,container=list,message=status;
+    let items:MediaItem[]=[],busy=false;
+    const endpoint=()=>'/api/articles/'+encodeURIComponent(editor.dataset.articleId??'')+'/media';
+    async function request(url:string,init?:RequestInit){
+      const response=await fetch(url,{credentials:'same-origin',...init});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error??'Действие не выполнено.');
+      return result;
+    }
+    function mark(){
+      const refs=new Set(referencedMedia(textarea.value));
+      container.querySelectorAll<HTMLElement>('[data-media-marker]').forEach(el=>el.textContent=refs.has(el.dataset.mediaMarker??'')?'В тексте':'Не в тексте');
+    }
+    function render(){
+      container.replaceChildren();
+      for(const item of items){
+        const card=document.createElement('div');card.className='media-panel__item';card.dataset.mediaId=item.id;
+        const img=document.createElement('img');img.src=mediaUrl(item.sha256);img.alt=item.alt||'Иллюстрация';img.width=item.width;img.height=item.height;img.loading='lazy';
+        const fields=document.createElement('div');fields.className='media-panel__fields';
+        const marker=document.createElement('span');marker.dataset.mediaMarker=item.id;marker.className='account-field__hint';
+        const field=(label:string,key:string,value:string)=>{
+          const wrap=document.createElement('label');wrap.className='account-field';
+          const text=document.createElement('span');text.className='account-field__label';text.textContent=label;
+          const control=document.createElement('input');control.className='account-field__input';control.name=key;control.value=value;control.maxLength=300;
+          wrap.append(text,control);fields.append(wrap);return control;
+        };
+        fields.append(marker);
+        const alt=field('Альтернативное описание (обязательно)','media-alt',item.alt);
+        const caption=field('Подпись','media-caption',item.caption);
+        const buttons=document.createElement('div');buttons.className='media-panel__actions';
+        function button(label:string,action:()=>void){
+          const b=document.createElement('button');b.type='button';b.className='account-action account-action--secondary';b.textContent=label;b.addEventListener('click',action);buttons.append(b);return b;
+        }
+        button('Сохранить описание',()=>void perform(async()=>{
+          const result=await request(endpoint()+'/'+item.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({alt:alt.value,caption:caption.value})});
+          items=items.map(x=>x.id===item.id?result.item:x);img.alt=result.item.alt||'Иллюстрация';message.textContent='Описание сохранено.';
+        }));
+        button('Вставить иллюстрацию',()=>{
+          const start=textarea.selectionStart,end=textarea.selectionEnd;
+          const before=start>0&&textarea.value[start-1]!=='\n'?'\n':'';
+          const after=end<textarea.value.length&&textarea.value[end]!=='\n'?'\n':'';
+          textarea.setRangeText(before+mediaToken(item.id)+after,start,end,'end');
+          textarea.dispatchEvent(new Event('input',{bubbles:true}));textarea.focus();mark();
+        });
+        button('Удалить',()=>{if(!confirm('Убрать иллюстрацию? Ссылка в тексте останется до правки текста.'))return;void perform(async()=>{
+          await request(endpoint()+'/'+item.id,{method:'DELETE'});items=items.filter(x=>x.id!==item.id);render();message.textContent='Иллюстрация удалена.';
+        });});
+        fields.append(buttons);card.append(img,fields);container.append(card);
+      }
+      mark();
+    }
+    function controls(){
+      upload.disabled=busy||!editor.dataset.articleId;
+      container.querySelectorAll<HTMLButtonElement>('button').forEach(button=>button.disabled=busy);
+    }
+    async function perform(action:()=>Promise<void>){
+      if(busy)return;
+      busy=true;controls();
+      try{await action();}
+      catch(e){message.textContent=e instanceof Error?e.message:'Не удалось выполнить действие.';}
+      finally{busy=false;controls();}
+    }
+    async function refresh(){if(!editor.dataset.articleId)return;await perform(async()=>{items=(await request(endpoint())).items;render();message.textContent='';});}
+    editor.addEventListener('article:saved',()=>{controls();void refresh();});
+    textarea.addEventListener('input',mark);
+    upload.addEventListener('change',()=>{
+      const file=upload.files?.[0];if(!file)return;
+      void perform(async()=>{
+        message.textContent='Сжимаем изображение…';
+        const compressed=await compressMedia(file);
+        message.textContent='Загружаем…';
+        const result=await request(endpoint(),{method:'POST',headers:{'Content-Type':'image/webp'},body:compressed});
+        if(!items.some(x=>x.id===result.item.id))items.push(result.item);
+        render();message.textContent=result.duplicate?'Такая иллюстрация уже есть.':'Иллюстрация добавлена. Заполни описание и вставь её в текст.';
+      }).finally(()=>{upload.value='';});
+    });
+    controls();void refresh();
+  });
+}
+document.addEventListener('astro:page-load',bindMedia);bindMedia();
+</script>

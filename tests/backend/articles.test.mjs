@@ -26,6 +26,7 @@ async function fixture(t) {
   t.after(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
   await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql', 'utf8'));
   await db.executeMultiple(readFileSync('db/migrations/0006_rubrics.sql', 'utf8'));
+  await db.executeMultiple(readFileSync('db/migrations/0007_media.sql','utf8'));
   for (const id of ['owner', 'other']) {
     await db.execute({
       sql: 'INSERT INTO users(id, login, email, password_hash) VALUES (?, ?, ?, ?)',
