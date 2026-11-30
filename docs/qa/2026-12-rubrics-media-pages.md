@@ -97,3 +97,16 @@ Production B: squash `f6cfa6106d50ca346c492c86a283211f8c344094`; [READY deployme
 ## C implementation
 
 Baseline production `/about` on f6cfa61 returned 200 with original four clauses. Seed generated directly from the original Astro source, no wording changes. The fallback and seed share text verified by test. Migration 0008, preview/production QA and deployment pending. No new dependencies.
+
+
+## C final release record (supersedes earlier pending notes)
+
+## C. Редактируемые страницы
+Миграция 0008 с точным исходным текстом «О проекте», безопасный markdown-рендерер без зависимостей, права admin/superuser, сохранение по version, история и восстановление с аудитом. Блок 7-И неизменяемый. Публичный fallback при отсутствии записи или БД. Тесты API/SQLite/браузер, до/после и редактор/история в артефактах. Доказательства A и B дополнены в docs/qa/2026-12-rubrics-media-pages.md.
+CI и Preview QA ещё не подтверждены; миграция не применена.
+
+CI #723 failed TypeScript nullability in nested async callback, fixed in `eff1168`. CI #724 success: https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/46460320474 ; screenshots https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/46460320474/artifacts/15399410695 . Preview READY on same SHA. Migration 0008 applied via five separate SQL statements (not atomic); before users/articles/media=2/2/0, after [[2,2,0,1,1,1]], migration [["0008_site_pages","2026-11-30T16:27:01.700Z"]]. Guest smoke [{"path":"/about","status":200,"clauses":4,"removal":true,"editor":false},{"path":"/cabinet/pages","status":403,"clauses":0,"removal":false,"editor":false},{"path":"/cabinet/pages/about","status":403,"clauses":1,"removal":false,"editor":true}]. Awaiting authenticated owner acceptance; production unchanged.
+
+Owner gave green light in chat. Production 0008 applied before merge via five exact SQL statements (separate calls). Existing counts unchanged: users/profiles/articles/revisions/media=2/1/3/0/0. One page and one matching initial revision verified. Migration [["0008_site_pages","2026-11-30T16:29:19.373Z"]]. Authenticated deployed Preview acceptance by owner; no independent authenticated browser access.
+
+Production READY: `1e65c9624e57b24fc18cdac1db9d20c70a31c4fe`, https://vercel.com/nemo-3e05/iznakurnozh-archive/Cjfc2uHY7K5bPnD1AxvkwcvFsPFb . Guest smoke: [{"path":"/","status":200},{"path":"/archive","status":200},{"path":"/archive/r/history","status":200},{"path":"/about","status":200,"clauses":4,"removal":true,"editLink":false},{"path":"/cabinet/pages","status":403},{"path":"/cabinet/pages/about","status":403},{"path":"/media/eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee.webp","status":404},{"path":"/sitemap.xml","status":200}]. No production editor writes performed.
