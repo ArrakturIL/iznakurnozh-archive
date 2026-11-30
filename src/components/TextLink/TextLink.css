@@ -1,3 +1,5 @@
 .ui-text-link{color:var(--ink);text-decoration:none;text-underline-offset:3px}
 .ui-text-link:hover,.ui-text-link:focus-visible{text-decoration:underline}
 .ui-text-link:focus-visible{outline:2px solid var(--color-focus);outline-offset:3px}
+
+@media(max-width:767px){.ui-text-link--target{display:inline-flex;align-items:center;min-height:44px;max-width:100%;overflow-wrap:anywhere}}

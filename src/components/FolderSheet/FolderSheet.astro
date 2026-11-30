@@ -1,6 +1,6 @@
 ---
 import './FolderSheet.css';
-interface Props{label:string}
-const {label}=Astro.props;
+interface Props{label:string;class?:string;tabsClass?:string;sheetClass?:string}
+const {label,class:className,tabsClass,sheetClass}=Astro.props;
 ---
-<section class="ui-folder" aria-label={label}><nav class="ui-folder__tabs" aria-label={label}><slot name="tabs"/></nav><div class="ui-folder__sheet"><slot/></div></section>
+<section class:list={["ui-folder",className]} aria-label={label}><nav class:list={["ui-folder__tabs",tabsClass]} aria-label={label}><slot name="tabs"/></nav><div class:list={["ui-folder__sheet",sheetClass]}><slot/></div></section>

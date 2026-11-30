@@ -5,3 +5,9 @@
 .ui-segmented__option:has(:checked),.ui-segmented__option[aria-current=page]{border-color:var(--ink);font-weight:700}
 .ui-segmented__option:focus-within,.ui-segmented__option:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 .ui-segmented__option input{accent-color:var(--ink)}
+
+.ui-segmented--stacked .ui-segmented__options{display:grid}
+.ui-segmented--stacked .ui-segmented__option{justify-content:flex-start;text-align:left;overflow-wrap:break-word}
+.ui-segmented__option:has(:checked),.ui-segmented__option[aria-current=page]{background:var(--ink);color:var(--bg)}
+.ui-segmented__option input{flex:none}
+.ui-segmented__option:has(:checked) input{accent-color:var(--bg)}

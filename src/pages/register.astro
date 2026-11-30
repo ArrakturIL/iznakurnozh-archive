@@ -1,4 +1,9 @@
 ---
+import FormStatus from '../components/FormStatus/FormStatus.astro';
+import FieldHint from '../components/FieldHint/FieldHint.astro';
+import FieldError from '../components/FieldError/FieldError.astro';
+import TextLink from '../components/TextLink/TextLink.astro';
+import Button from '../components/Button/Button.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/account.css';
 import AuthCaretEnhancer from '../components/AuthCaretEnhancer.astro';
@@ -13,45 +18,42 @@ const enabled = authEnabled();
     <header class="account-head">
       <div class="account-kicker">Личный состав · форма 02</div>
       <h1 class="account-title">Регистрация</h1>
-      <p class="account-intro">Создание учётной записи для будущей отправки статей в архив. Читать материалы можно и без регистрации.</p>
+      <p class="account-intro">Создание учётной записи для отправки статей в архив. Читать материалы можно и без регистрации.</p>
     </header>
     <div class="account-layout">
       <section class="account-panel account-panel--terminal" aria-labelledby="register-heading" data-auth-terminal>
         <div class="terminal__bar"><span class="terminal__lamp terminal__lamp--g" aria-hidden="true"></span><span class="terminal__lamp" aria-hidden="true"></span><span class="terminal__lamp terminal__lamp--r" aria-hidden="true"></span><span>ЭВМ «АЛДАН» · РЕГИСТРАЦИЯ ПРОПУСКА</span></div>
         <div class="account-panel__top"><span>Личное дело</span><span>Новый автор</span></div>
         <h2 id="register-heading" class="account-panel__title">Заполнить анкету</h2>
-        <p class="account-note account-note--important" role="status">{enabled ? 'Укажи логин, закрытую почту и пароль. Регистрация будет доступна только в разрешённой конфигурации.' : 'Регистрация станет доступна после выбора базы данных и системы авторизации. Сейчас данные не отправляются и не сохраняются.'}</p>
+        <p class="account-note account-note--important" role="status">{enabled ? 'Укажи логин, электронную почту и пароль. После регистрации откроется личный кабинет.' : 'Регистрация сейчас недоступна. Попробуй позже.'}</p>
         <form class="account-fields" data-auth-api="/api/auth/register" onsubmit="return false" autocomplete="on">
           <div class="account-field">
-            <label class="account-field__label" for="register-username">Логин</label>
-            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
-            <p class="account-field__hint">Логин будет вашим отображаемым именем в архиве. Не указывайте здесь электронную почту.</p>
+            <label class="account-field__label" for="register-username">Логин (обязательно)</label>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required  aria-describedby="register-username-hint register-username-error" /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span><FieldHint id="register-username-hint">Логин будет вашим отображаемым именем в архиве. Не указывайте здесь электронную почту.</FieldHint><FieldError id="register-username-error" hidden/>
           </div>
           <div class="account-field">
-            <label class="account-field__label" for="register-email">Электронная почта</label>
-            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-email" name="email" type="email" autocomplete="email" inputmode="email" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
-            <p class="account-field__hint">Только для связи и восстановления доступа. Не показывается другим пользователям.</p>
+            <label class="account-field__label" for="register-email">Электронная почта (обязательно)</label>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-email" name="email" type="email" autocomplete="email" inputmode="email" required  aria-describedby="register-email-hint register-email-error" /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span><FieldHint id="register-email-hint">Адрес для связи. По умолчанию скрыт; показать его можно в настройках профиля. Восстановление пароля пока недоступно.</FieldHint><FieldError id="register-email-error" hidden/>
           </div>
           <div class="account-field">
-            <label class="account-field__label" for="register-password">Пароль</label>
-            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
-            <p class="account-field__hint">От 8 до 256 символов. Рекомендуем использовать длинный уникальный пароль.</p>
+            <label class="account-field__label" for="register-password">Пароль (обязательно)</label>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="256" required  aria-describedby="register-password-hint register-password-error" /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span><FieldHint id="register-password-hint">От 8 до 256 символов. Рекомендуем использовать длинный уникальный пароль.</FieldHint><FieldError id="register-password-error" hidden/>
           </div>
           <div class="account-field">
-            <label class="account-field__label" for="register-password-confirm">Повторите пароль</label>
-            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" maxlength="256" required /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span>
+            <label class="account-field__label" for="register-password-confirm">Повторите пароль (обязательно)</label>
+            <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" maxlength="256" required  aria-describedby="register-password-confirm-error" /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span><FieldError id="register-password-confirm-error" hidden/>
           </div>
           <div class="account-form__actions">
-            <button class="account-action" type="submit" disabled={!enabled}>Оформить пропуск</button>
-            <a class="account-inline-link" href="/login">Пропуск уже есть? Ко входу</a>
+            <Button type="submit" disabled={!enabled}>Оформить пропуск</Button>
+            <TextLink class="ui-text-link--target" href="/login">Пропуск уже есть? Ко входу</TextLink>
           </div>
         </form>
-        <p class="account-field__hint" data-auth-status role="alert" aria-live="polite"></p>
+        <FormStatus error data-auth-status/>
       </section>
       <aside class="account-side" aria-label="Для чего нужен аккаунт">
         <h2>Кто здесь регистрируется?</h2>
         <p>Авторы и участники проекта, которые хотят подготовить текст к публикации, отслеживать его рассмотрение и управлять собственными материалами.</p>
-        <p>Статусы доступа и полномочия модераторов будут определены в серверной части. Регистрация сама по себе не даёт права публиковать чужие тексты.</p>
+        <p>Регистрация позволяет отправлять собственные материалы на проверку. Право на публикацию проверяет редакция.</p>
       </aside>
     </div>
   </div>

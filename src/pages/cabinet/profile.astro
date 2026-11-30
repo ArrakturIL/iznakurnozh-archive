@@ -1,4 +1,8 @@
 ---
+import FieldError from '../../components/FieldError/FieldError.astro';
+import FormStatus from '../../components/FormStatus/FormStatus.astro';
+import EditorToolbar from '../../components/EditorToolbar/EditorToolbar.astro';
+import Button from '../../components/Button/Button.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import AuthorDossier from '../../components/AuthorDossier.astro';
 import ProfileFormEnhancer from '../../components/ProfileFormEnhancer.astro';
@@ -45,15 +49,15 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
     <header class="account-head">
       <div class="account-kicker">Личное дело · отдел кадров НИИЧАВО</div>
       <h1 class="account-title">Мой профиль</h1>
-      <p class="account-intro">Расскажи о себе столько, сколько считаешь нужным. Все поля необязательны, подпись по умолчанию — твой логин.</p>
+      <p class="account-intro">Расскажи о себе столько, сколько считаешь нужным. Адрес страницы обязателен и уже заполнен. Остальные поля необязательны; подпись по умолчанию — твой логин.</p>
     </header>
     {!unavailable&&profile&&!dossier&&<p class="account-note">Пока твой аккаунт не связан с записью архивного автора. Заполнять профиль уже можно, но публичная страница появится после подтверждённой привязки авторства.</p>}
     {unavailable||!profile||!preview ? <p role="status" class="account-note">Профиль временно недоступен.</p> :
 <div class="profile-edit-wrap"><form class="profile-edit" data-profile-form data-profile-login={account?.username??''} data-profile-version={profile.version} data-mode="view" onsubmit="return false">
 <div class="profile-viewbar">
 <span class="profile-viewbar__status" data-profile-view-status role="status" aria-live="polite">{profile.updatedAt?'Так твоё личное дело видят другие.':'Личное дело пока пустое.'}</span>
-<button class="account-action" type="button" data-profile-edit>{profile.updatedAt?'Редактировать':'Заполнить личное дело'}</button>
-{dossier&&<a class="account-action account-action--secondary" data-profile-public-link href={'/authors/'+encodeURIComponent(profile.slug)} target="_blank" rel="noopener">Моя страница ↗</a>}
+<Button variant="secondary" type="button" data-profile-edit>{profile.updatedAt?'Редактировать':'Заполнить личное дело'}</Button>
+{dossier&&<Button variant="ghost" data-profile-public-link href={'/authors/'+encodeURIComponent(profile.slug)} target="_blank" rel="noopener">Моя страница ↗</Button>}
 </div>
 <div class="profile-edit__panel">
 {profile.hidden&&<p class="account-note account-note--important">Личное дело скрыто редакцией. Причина: {profile.hiddenReason??'не указана'}. Ты можешь отредактировать профиль, но публично он не показывается до решения редакции.</p>}
@@ -63,25 +67,25 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 <div class="profile-card__grid">
 <div class="account-field">
 <label class="account-field__label" for="profile-display">Подпись <span class="profile-card__optional">по желанию</span></label>
-<input class="account-field__input" id="profile-display" name="display_name" type="text" maxlength="60" value={profile.displayName} placeholder={profile.login}/>
+<input class="ui-field__control account-field__input" id="profile-display" name="display_name" type="text" maxlength="60" value={profile.displayName} placeholder={profile.login} aria-describedby="profile-display-error"/><FieldError id="profile-display-error" hidden/>
 <p class="account-field__hint">Пусто — подписываешься логином «{profile.login}».</p>
 </div>
 <div class="account-field">
 <label class="account-field__label" for="profile-position">Должность в НИИЧАВО</label>
-<input class="account-field__input" id="profile-position" name="position" maxlength="80" value={profile.position} placeholder="Младший хранитель невероятного"/>
+<input class="ui-field__control account-field__input" id="profile-position" name="position" maxlength="80" value={profile.position} placeholder="Младший хранитель невероятного" aria-describedby="profile-position-error"/><FieldError id="profile-position-error" hidden/>
 <p class="account-field__hint">В шутку или всерьёз.</p>
 </div>
 <div class="account-field">
 <label class="account-field__label" for="profile-occupation">Чем занимаешься в жизни</label>
-<input class="account-field__input" id="profile-occupation" name="occupation" maxlength="80" value={profile.occupation} placeholder="Инженер, учитель, пенсионер…"/>
+<input class="ui-field__control account-field__input" id="profile-occupation" name="occupation" maxlength="80" value={profile.occupation} placeholder="Инженер, учитель, пенсионер…" aria-describedby="profile-occupation-error"/><FieldError id="profile-occupation-error" hidden/>
 </div>
 <div class="account-field">
 <label class="account-field__label" for="profile-location">Откуда</label>
-<input class="account-field__input" id="profile-location" name="location" maxlength="60" value={profile.location} placeholder="Город или страна"/>
+<input class="ui-field__control account-field__input" id="profile-location" name="location" maxlength="60" value={profile.location} placeholder="Город или страна" aria-describedby="profile-location-error"/><FieldError id="profile-location-error" hidden/>
 </div>
 <div class="account-field profile-card__wide">
-<label class="account-field__label" for="profile-slug">Адрес страницы</label>
-<div class="profile-affix"><span class="profile-affix__prefix" aria-hidden="true">/authors/</span><input class="account-field__input profile-affix__input" id="profile-slug" name="slug" type="text" minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" required value={profile.slug} autocomplete="off" spellcheck="false"/></div>
+<label class="account-field__label" for="profile-slug">Адрес страницы (обязательно)</label>
+<div class="profile-affix"><span class="profile-affix__prefix" aria-hidden="true">/authors/</span><input class="ui-field__control account-field__input profile-affix__input" id="profile-slug" name="slug" type="text" minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" required value={profile.slug} autocomplete="off" spellcheck="false" aria-describedby="profile-slug-error"/><FieldError id="profile-slug-error" hidden/></div>
 <p class="account-field__hint">Латиница, цифры, дефис. Менять можно раз в 30 дней — старый адрес перенаправит на новый.</p>
 </div>
 </div>
@@ -117,7 +121,7 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 <header class="profile-card__head"><h2 class="profile-card__title" id="profile-bio-heading">О себе</h2><p class="profile-card__lead">Кто ты, о чём пишешь, почему здесь. Обычный текст, абзацы сохраняются.</p></header>
 <div class="account-field">
 <label class="visually-hidden" for="profile-bio">Текст о себе</label>
-<textarea class="account-field__input profile-bio" id="profile-bio" name="bio" maxlength="1500" rows="7">{profile.bio}</textarea>
+<textarea class="ui-field__control account-field__input profile-bio" aria-describedby="profile-bio-error" id="profile-bio" name="bio" maxlength="1500" rows="7">{profile.bio}</textarea><FieldError id="profile-bio-error" hidden/>
 <p class="account-field__hint profile-counter">Ссылки https:// станут кликабельными · <span data-profile-bio-count>{profile.bio.length}</span>/1500</p>
 </div>
 </section>
@@ -144,12 +148,12 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 </label>
 </section>
 
-<div class="profile-bar">
-<button class="account-action" type="submit" data-profile-save>Сохранить</button>
-<span class="profile-bar__status" data-profile-status role="status" aria-live="polite">{profile.updatedAt?'Сохранено':'Пока не сохранено'}</span>
-<button class="account-action account-action--secondary" type="button" data-profile-cancel>Отмена</button>
-<a class="account-action account-action--secondary profile-bar__peek" href="#profile-preview">Предпросмотр</a>
-</div>
+<div class="profile-bar"><EditorToolbar>
+<Button type="submit" data-profile-save>Сохранить</Button>
+<FormStatus class="profile-bar__status" data-profile-status>{profile.updatedAt?'Сохранено':'Пока не сохранено'}</FormStatus>
+<Button variant="secondary" type="button" data-profile-cancel>Отмена</Button>
+<Button variant="secondary" class="profile-bar__peek" href="#profile-preview">Предпросмотр</Button>
+</EditorToolbar></div>
 </div>
 <aside class="profile-edit__preview" id="profile-preview" aria-label="Предпросмотр публичного личного дела">
 <div class="profile-edit__preview-head"><h2 class="profile-card__title">Как видят другие</h2><span class="profile-edit__live">обновляется на лету</span></div>

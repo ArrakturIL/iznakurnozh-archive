@@ -1,4 +1,10 @@
 ---
+import FormStatus from '../../components/FormStatus/FormStatus.astro';
+import EditorToolbar from '../../components/EditorToolbar/EditorToolbar.astro';
+import SegmentedControl from '../../components/SegmentedControl/SegmentedControl.astro';
+import SelectField from '../../components/SelectField/SelectField.astro';
+import Field from '../../components/Field/Field.astro';
+import Button from '../../components/Button/Button.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import '../../styles/account.css';
@@ -49,60 +55,33 @@ const editable = !stale && !!account && !unavailable && (!requestedId || !!artic
       <section class="account-panel" aria-labelledby="new-article-heading">
         
         <h2 id="new-article-heading" class="account-panel__title">Текст и сведения</h2>
-        <p class="account-note account-note--important" role="status">{!enabled ? 'Редактор сейчас отключён.' : unavailable ? 'Редактор временно недоступен.' : !account ? 'Чтобы сохранить статью, войди в аккаунт.' : requestedId && !article ? 'Черновик не найден или недоступен.' : article && !editable ? 'Материал уже отправлен на проверку или опубликован. Редактировать его сейчас нельзя.' : 'Заполни карточку и текст, сохрани черновик и отправь на проверку.'}</p>
+        <p class="editor-context" role="status">{!enabled ? 'Редактор сейчас отключён.' : unavailable ? 'Редактор временно недоступен.' : !account ? 'Чтобы сохранить статью, войди в аккаунт.' : requestedId && !article ? 'Черновик не найден или недоступен.' : article && !editable ? 'Материал уже отправлен на проверку или опубликован. Редактировать его сейчас нельзя.' : 'Заполни карточку и текст, сохрани черновик и отправь на проверку.'}</p>
         <form class="account-fields" data-article-editor data-article-id={article?.id ?? ''} data-article-version={article?.version ?? ''} data-edit-id={edit?.editId??''} data-editor-editable={editable?'true':'false'} onsubmit="return false">
           <fieldset class="cabinet-editor__fields" disabled={!editable}>
           <div class="article-card">
-            <div class="account-field article-card__wide">
-              <label class="account-field__label" for="article-title">Заголовок</label>
-              <input class="account-field__input" id="article-title" name="title" type="text" maxlength="250" value={article?.title ?? ''} required />
-            </div>
-            <div class="account-field">
-              <label class="account-field__label" for="rubric">Рубрика</label>
-              <select class="account-field__input" name="rubric" id="rubric" required>
+            <Field fieldClass="article-card__wide" id="article-title" label="Заголовок" name="title" type="text" maxlength={250} value={article?.title??''} required/>
+            <SelectField name="rubric" id="rubric" label="Рубрика" required>
                 <option value="">Выберите рубрику</option>
                 {rubrics.map(r => <option value={r.slug} selected={r.slug === article?.rubricSlug}>{r.label}</option>)}
-              </select>
-            </div>
-            <div class="account-field">
-              <label class="account-field__label" for="article-author">Автор</label>
-              <input class="account-field__input" id="article-author" name="author" type="text" maxlength="150" autocomplete="name" value={article?.attributedAuthor ?? ''} required />
-            </div>
-            <div class="account-field article-card__wide">
-              <label class="account-field__label" for="article-rights">Основание для публикации</label>
-              <select class="account-field__input" id="article-rights" name="rights_status" required>
-                <option value="" selected>Выберите вариант</option>
-                <option value="own" selected={article?.rightsStatus === 'own'}>Я автор текста</option>
-                <option value="permission" selected={article?.rightsStatus === 'permission'}>Есть разрешение автора / правообладателя</option>
-                <option value="review" selected={article?.rightsStatus === 'review'}>Нужно уточнить права</option>
-              </select>
-            </div>
+              </SelectField>
+            <Field id="article-author" label="Автор" name="author" type="text" maxlength={150} autocomplete="name" value={article?.attributedAuthor??''} required/>
+            <div class="article-card__wide"><SegmentedControl id="article-rights" label="Основание для публикации" name="rights_status" required stacked value={article?.rightsStatus??''} options={[{value:'own',label:'Я автор текста'},{value:'permission',label:'Есть разрешение автора / правообладателя'},{value:'review',label:'Нужно уточнить права'}]}/></div>
             <details class="article-card__source article-card__wide" open={!!(article?.publishedAtSource || article?.sourceUrl)}>
               <summary>Источник — дата и ссылка на пост <span>(необязательно)</span></summary>
               <div class="article-card__source-fields">
-                <div class="account-field">
-                  <label class="account-field__label" for="article-published">Дата публикации в группе</label>
-                  <input class="account-field__input" id="article-published" name="published_at" type="date" value={article?.publishedAtSource ?? ''} />
-                </div>
-                <div class="account-field">
-                  <label class="account-field__label" for="article-source">Ссылка на оригинальный пост</label>
-                  <input class="account-field__input" id="article-source" name="source_url" type="url" placeholder="https://www.facebook.com/groups/..." value={article?.sourceUrl ?? ''} />
-                </div>
+                <Field id="article-published" label="Дата публикации в группе" name="published_at" type="date" value={article?.publishedAtSource??''} optional/>
+                <Field id="article-source" label="Ссылка на оригинальный пост" name="source_url" type="url" placeholder="https://www.facebook.com/groups/..." value={article?.sourceUrl??''} optional/>
               </div>
             </details>
           </div>
-          <div class="account-field">
-            <label class="account-field__label" for="article-text">Текст статьи</label>
-            <textarea class="account-field__input" id="article-text" name="body" rows="12" required>{article?.body ?? ''}</textarea>
-            <p class="account-field__hint">Абзацы разделяй пустой строкой.</p>
-          </div>
+          <Field id="article-text" label="Текст статьи" name="body" multiline rows={12} required hint="Абзацы разделяй пустой строкой.">{article?.body??''}</Field>
           {editable&&<MediaEditor articleId={article?.id??''}/>}
           </fieldset>
-          <div class="cabinet-editor__actions">
-            <button class="account-action account-action--secondary" data-save-draft formnovalidate type="submit" disabled={!editable}>{edit?'Сохранить правку':'Сохранить черновик'}</button>
-            <button class="account-action" data-submit-article type="button" disabled>{edit?'Отправить правку на проверку':'Отправить на проверку'}</button>
-            <span class="account-field__hint" data-article-status role="status" aria-live="polite">{edit?'Правка открыта':article?'Черновик открыт':'Ещё не сохранено'}</span>
-          </div>
+          <div class="cabinet-editor__actions"><EditorToolbar>
+            <Button variant="primary" data-save-draft formnovalidate type="submit" disabled={!editable}>{edit?'Сохранить правку':'Сохранить черновик'}</Button>
+            <Button variant="primary" data-submit-article type="button" disabled>{edit?'Отправить правку на проверку':'Отправить на проверку'}</Button>
+            <FormStatus data-article-status>{edit?'Правка открыта':article?'Черновик открыт':'Ещё не сохранено'}</FormStatus>
+          </EditorToolbar></div>
         </form>
       </section>
       <aside class="account-side cabinet-editor__side" aria-label="Проверка редакцией">
