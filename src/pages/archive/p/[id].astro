@@ -19,13 +19,13 @@ Astro.response.headers.set('X-Robots-Tag', 'noindex');
 const id = Astro.params.id ?? '';
 let article = null;
 let editedAt:string|null=null;
-let media:Awaited<ReturnType<typeof listArticleMedia>>=[];
+let media:Awaited<ReturnType<typeof listPublishedMedia>>=[];
 let author = null;
 let staff = false;
 if (publicArchiveEnabled()) {
   try {
     article = await getPublishedArticle(database(), id);
-    if(article){author=await authorForPublishedArticle(database(),id);media=await listArticleMedia(database(),id);const row=(await database().execute({sql:'SELECT * FROM articles WHERE id=?',args:[id]})).rows[0];editedAt=row?.edited_at==null?null:String(row.edited_at);}
+    if(article){author=await authorForPublishedArticle(database(),id);media=await listPublishedMedia(database(),id);const row=(await database().execute({sql:'SELECT * FROM articles WHERE id=?',args:[id]})).rows[0];editedAt=row?.edited_at==null?null:String(row.edited_at);}
   } catch { Astro.response.status = 503; }
 }
 if (article && sessionCookieValue(Astro.request)) {
