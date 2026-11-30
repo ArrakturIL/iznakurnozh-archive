@@ -147,3 +147,36 @@ jobs:
           path: test-results/design-foundation/
           retention-days: 90
           if-no-files-found: error
+
+  design-foundation-evidence:
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'gpt/design-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Capture current foundation
+        run: DESIGN_FOUNDATION_ONLY=1 STAMP_SCREENSHOT_DIR="$GITHUB_WORKSPACE/test-results/design-foundation/after" node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs
+      - name: Capture base foundation
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/design-before" "$BASE_SHA"
+          cp tests/fixtures/{design-foundation.e2e.ts,stamp-astro.config.mjs,stamp-playwright.config.ts,run-stamp-e2e.mjs} "$RUNNER_TEMP/design-before/tests/fixtures/"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/design-before/node_modules"
+          cd "$RUNNER_TEMP/design-before"
+          DESIGN_FOUNDATION_ONLY=1 STAMP_SCREENSHOT_DIR="$GITHUB_WORKSPACE/test-results/design-foundation/before" node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: design-foundation-before-after
+          path: test-results/design-foundation/
+          retention-days: 90
+          if-no-files-found: error
