@@ -199,7 +199,7 @@
 .article-card .account-field{gap:6px}
 .article-card__wide{grid-column:1/-1}
 .article-card__source summary{cursor:pointer;font:13px/1.4 var(--f-mono);color:var(--muted);padding:6px 0;min-height:32px}
-.article-card__source summary span{opacity:.75}
+.article-card__source summary span{color:var(--muted)}
 .article-card__source-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:14px 16px;margin-top:8px}
 @media(max-width:640px){
   .article-card,.article-card__source-fields{grid-template-columns:minmax(0,1fr)}

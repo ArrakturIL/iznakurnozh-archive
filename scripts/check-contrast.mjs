@@ -37,6 +37,16 @@ for(const color of ['violet','blue','red','black']){
   console.log(`${good?'PASS':'FAIL'} stamp: ${color}/paper: ${contrast.toFixed(2)}:1`);
   if(!good)failures++;
 }
+const tokenSource=readFileSync(new URL('../src/tokens/tokens.css',import.meta.url),'utf8');
+for(const mode of ['light','dark']){
+ const block=tokenSource.match(new RegExp(":root\\[data-theme='"+mode+"'\\]\\s*\\{([\\s\\S]*?)\\}"))?.[1];
+ const tokens=Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(m=>[m[1],m[2].trim()]));
+ const resolve=name=>{const v=tokens[name];if(!v)throw Error('Missing token '+name);return v.startsWith('var(')?resolve(v.slice(6,-1)):v;};
+ for(const [fg,bg,min]of [['request-ink','request-bg',4.5],['case-tab-ink','case-tab-bg',4.5],['control-border','surface',3],['control-border','bg',3],['color-focus','surface',3],['color-focus','bg',3]]){
+  const contrast=ratio(resolve(fg),resolve(bg));const good=contrast>=min;
+  console.log(`${good?'PASS':'FAIL'} ${mode}: ${fg}/${bg}: ${contrast.toFixed(2)}:1`);if(!good)failures++;
+ }
+}
 if (failures) {
   console.error(`${failures} pair(s) fail WCAG AA; the source palette is kept unchanged pending owner decision.`);
   process.exitCode = 1;

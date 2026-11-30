@@ -20,7 +20,7 @@ const noiseX=(hash>>>16)%64;
 const noiseY=(hash>>>24)%64;
 const letters=initials || name.trim().split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('').toUpperCase();
 ---
-<span class:list={['profile-stamp','profile-stamp--'+(isStampColor(color)?color:DEFAULT_STAMP_COLOR)]} data-stamp-size={size} style={`--profile-stamp-size:${size}px;--stamp-angle:${rotation.toFixed(1)}deg;--stamp-pressure-angle:${pressure}deg;--stamp-noise-x:${noiseX}px;--stamp-noise-y:${noiseY}px`} aria-label={`Штамп автора ${name}`} data-profile-stamp>
+<span class:list={['profile-stamp','profile-stamp--'+(isStampColor(color)?color:DEFAULT_STAMP_COLOR)]} data-stamp-size={size} style={`--profile-stamp-size:${size}px;--stamp-angle:${rotation.toFixed(1)}deg;--stamp-pressure-angle:${pressure}deg;--stamp-noise-x:${noiseX}px;--stamp-noise-y:${noiseY}px`} role="img" aria-label={`Штамп автора ${name}`} data-profile-stamp>
   <span class="profile-stamp__ink" aria-hidden="true">
     <span class="profile-stamp__ring"></span>
   <span class="profile-stamp__letters" data-profile-stamp-letters>{letters}</span>

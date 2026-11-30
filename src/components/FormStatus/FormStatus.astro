@@ -1,0 +1,6 @@
+---
+import './FormStatus.css';
+interface Props{id?:string;error?:boolean;busy?:boolean}
+const {id,error=false,busy=false}=Astro.props;
+---
+<p id={id} class="ui-form-status" role={error?'alert':'status'} aria-live={error?'assertive':'polite'} aria-busy={busy?'true':undefined}><slot/></p>

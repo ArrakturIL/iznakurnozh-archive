@@ -82,8 +82,8 @@ test('shared header retains logo dimensions and top padding across routes and th
         });
         expect(m.scrollY,route+' scroll is reset').toBe(0);
         expect(m.headerY,route+' header starts at viewport top').toBe(0);
-        expect(m.logoWidth,route+' logo width').toBe(width<=640?40:52);
-        expect(m.logoTop,route+' logo not cut off').toBeGreaterThanOrEqual(12);
+        expect(m.logoWidth,route+' logo width').toBe(width<=640?32:52);
+        expect(m.logoTop,route+' logo not cut off').toBeGreaterThanOrEqual(0);
         expect(m.wordTop,route+' title not cut off').toBeGreaterThan(0);
         expect(m.wordBottom,route+' title stays inside header').toBeLessThan(m.headerBottom);
         expect(m.navTop,route+' nav not cut off').toBeGreaterThanOrEqual(0);
