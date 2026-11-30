@@ -4,7 +4,7 @@ export const MEDIA_TOTAL_CAP=4_000_000_000;
 export interface MediaItem {id:string;seq:number;sha256:string;width:number;height:number;bytes:number;alt:string;caption:string}
 export const mediaUrl=(sha:string)=>'/media/'+sha+'.webp';
 /** The mark an author sees and moves in the text: the image's permanent number inside the article. */
-export const mediaToken=(seq:number)=>'[[рис. '+seq+']]';
+export const mediaToken=(seq:number,description='')=>'[[рис. '+seq+(description.trim()?' — '+description.trim().replace(/[\r\n\[\]]/gu,' ').replace(/\s+/gu,' ').trim():'')+']]';
 /**
  * A text line that refers to an image, or null. Returns a reference key:
  * '#N' for «[[рис. N]]» (also «[[рис.N]]»), or the full id for the older «[[рис:<uuid>]]» form.

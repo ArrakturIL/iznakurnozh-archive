@@ -17,3 +17,6 @@ test('single, pair, four, separated runs, blanks, missing, legacy, order',()=>{
 });
 test('Russian calendar date in UTC',()=>{assert.equal(formatRuDate('2026-11-30'),'30 ноября 2026');assert.equal(formatRuDate('2026-11-30T23:59:00Z'),'30 ноября 2026');});
 test('author history excludes technical events',()=>{for(const x of ['media.uploaded','media.removed','article.take','article.saved','appeal.submitted'])assert.equal(AUTHOR_DECISION_EVENTS.has(x),false);for(const x of ['article.rejected','article.approved','article.rubric_changed','appeal.denied'])assert.equal(AUTHOR_DECISION_EVENTS.has(x),true);});
+
+## Clarified owner acceptance criteria
+Technical history removed entirely from case page (audit records untouched). Caption appears within editable numbered mark, parser accepts optional descriptive suffix, legacy marks supported. Submission blocked while media work or pending uploads remain; existing unsaved draft gate retained. Upload indicator simplified. Retest pending.

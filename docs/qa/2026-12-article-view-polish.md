@@ -450,3 +450,5 @@ Production READY `76676422aef31c73312bfd4341ff9e6ec54f8a47` deployment `dpl_4PZN
 
 ## Owner Preview feedback
 History of decisions now contains only decisions for every role. Staff technical events remain in a separate collapsed log. Visible figure descriptions prefer caption, fall back to alt, in article/gallery/viewer; thumbnails also show the text. Upload indicator distinguishes local preparation and actual XHR byte progress, including first draft flush. No migration or API changes. Retest required.
+
+test('descriptive numbered marks retain permanent identity',()=>{assert.deepEqual(shape('[[рис. 5 — Вид на город]]\n[[рис. 1 — Подпись]]'),[['gallery',1,2]]);});

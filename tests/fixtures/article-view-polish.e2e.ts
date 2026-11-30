@@ -60,8 +60,8 @@ test('compact figures, gallery viewer and editorial cases',async({page,context,b
   }
   await page.goto('/archive/p/'+id);await expect(page.locator('.staff-strip')).toHaveCount(0);
   await s.goto('/cabinet/articles/'+id);await expect(s.getByRole('heading',{name:'История решений'})).toHaveCount(0);
-  await s.getByText('Технический журнал редакции',{exact:true}).click();
-  await expect(s.locator('.cabinet-recent')).toContainText('рис. 1');
-  expect(await s.locator('.cabinet-recent').innerText()).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
+  await expect(s.getByText('Технический журнал редакции',{exact:true})).toHaveCount(0);
+  await expect(s.getByText('Иллюстрация добавлена',{exact:false})).toHaveCount(0);
+  expect(await s.locator('.account-shell').innerText()).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
  }finally{await guest.close();await staff.close();}
 });
