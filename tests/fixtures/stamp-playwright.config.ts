@@ -3,10 +3,14 @@ export default defineConfig({
   testDir:'.',
   testMatch:'stamp-inks.e2e.ts',
   workers:1,
-  use:{baseURL:'http://localhost:4322',browserName:'chromium',trace:'retain-on-failure'},
+  use:{baseURL:'https://localhost:4322',ignoreHTTPSErrors:true,deviceScaleFactor:3,trace:'retain-on-failure',reducedMotion:'reduce'},
+  projects:(process.env.STAMP_BASELINE==='1'?['chromium']:['chromium','firefox','webkit']).map(browserName=>({
+    name:browserName,use:{browserName:browserName as 'chromium'|'firefox'|'webkit'},
+  })),
   webServer:{
     command:'npm run dev -- --host localhost --port 4322 --config tests/fixtures/stamp-astro.config.mjs',
-    url:'http://localhost:4322',
+    url:'https://localhost:4322',
+    ignoreHTTPSErrors:true,
     reuseExistingServer:false,
     timeout:60000,
   },

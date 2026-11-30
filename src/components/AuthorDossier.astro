@@ -10,7 +10,7 @@ const chunks=(profile.bio??'').split(/(https:\/\/[^\s<>]+)/gu).filter(Boolean).m
 ---
 <section class="profile-dossier" data-profile-preview={preview?'true':undefined} aria-label="Личное дело автора">
   <div class="profile-dossier__masthead">
-    <StampAvatar name={profile.name} initials={profile.avatar.initials} color={profile.avatar.color} emblem={profile.avatar.emblem} size={96}/>
+    <StampAvatar name={profile.name} identity={profile.slug} initials={profile.avatar.initials} color={profile.avatar.color} emblem={profile.avatar.emblem} size={96}/>
     <div class="profile-dossier__identity">
       <div class="kicker">Личное дело · НИИЧАВО</div>
       <h1 class="profile-dossier__name" data-profile-name>{profile.name}</h1>

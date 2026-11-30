@@ -90,7 +90,7 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 <section class="profile-card" aria-labelledby="profile-stamp-heading">
 <header class="profile-card__head"><h2 class="profile-card__title" id="profile-stamp-heading">Штамп</h2><p class="profile-card__lead">Ставится вместо аватарки: на твоей странице, под постами и в списке авторов.</p></header>
 <div class="stamp-editor">
-<div class="stamp-editor__preview" aria-hidden="true"><StampAvatar name={name} initials={profile.avatar.initials} color={profile.avatar.color} emblem={profile.avatar.emblem} size={96}/></div>
+<div class="stamp-editor__preview" aria-hidden="true"><StampAvatar name={name} identity={profile.slug} initials={profile.avatar.initials} color={profile.avatar.color} emblem={profile.avatar.emblem} size={96}/></div>
 <div class="stamp-editor__controls">
 <div class="account-field stamp-editor__initials">
 <label class="account-field__label" for="profile-initials">Инициалы</label>

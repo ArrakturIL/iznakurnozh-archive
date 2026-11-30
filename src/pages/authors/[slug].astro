@@ -63,7 +63,7 @@ if(dossier&&authEnabled()){
     ) : archived ? (
       <>
         <section class="profile-dossier">
-          <div class="profile-dossier__masthead"><StampAvatar name={archived.name} size={96}/><div>
+          <div class="profile-dossier__masthead"><StampAvatar name={archived.name} identity={archived.slug} size={96}/><div>
             <div class="kicker">Архивный автор · без аккаунта</div>
             <h1 class="profile-dossier__name">{archived.name}</h1>
             <p>Автор материалов, хранящихся в архиве. Личное дело участника не привязано.</p>

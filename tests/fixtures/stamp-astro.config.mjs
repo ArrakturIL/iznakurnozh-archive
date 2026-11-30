@@ -1,11 +1,12 @@
 // Test-only config: production database validation is unchanged.
 import {defineConfig} from 'astro/config';
 import {resolve} from 'node:path';
+import {readFileSync} from 'node:fs';
 import base from '../../astro.config.mjs';
 const dbPath=resolve('src/server/db.ts');
 export default defineConfig({
   ...base,
-  vite:{plugins:[{
+  vite:{server:{https:{key:readFileSync(process.env.STAMP_TEST_KEY),cert:readFileSync(process.env.STAMP_TEST_CERT)}},plugins:[{
     name:'stamp-local-sqlite-only',
     enforce:'pre',
     transform(_source,id){
