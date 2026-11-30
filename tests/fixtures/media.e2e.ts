@@ -102,7 +102,7 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
     await expect(page).toHaveURL(/\/cabinet\/?$/);
     const blocked=await page.request.post(api,{headers:{origin,'content-type':'image/webp'},data:Buffer.from('bad')});expect(blocked.status()).toBe(409);
     const staffPage=await staff.newPage();await staffPage.goto('/cabinet/moderation?item='+id);
-    await expect(staffPage.locator('.article-figure')).toHaveCount(2);
+    await expect(staffPage.locator('a[data-figure]')).toHaveCount(2);
     await staffPage.locator('textarea[name=reason]').fill('Права проверены в тестовой базе.');
     await staffPage.locator('input[name=rightsConfirmed]').check();
     await staffPage.getByRole('button',{name:'Опубликовать'}).click();
@@ -112,8 +112,8 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
       await publicPage.setViewportSize({width,height:900});
       await publicPage.goto('/archive/p/'+id);
       await publicPage.evaluate(value=>{localStorage.setItem('iznakurnozh-theme',value);document.documentElement.dataset.theme=value;},theme);
-      await expect(publicPage.locator('figure.article-figure')).toHaveCount(2);
-      await expect(publicPage.locator('figure.article-figure figcaption').first()).toHaveText('Рис. 1. Подпись 1');
+      await expect(publicPage.locator('a[data-figure]')).toHaveCount(2);
+      await expect(publicPage.locator('figure.article-figure figcaption').first()).toContainText(/Подпись 1/);
       await publicPage.locator('figure.article-figure').last().scrollIntoViewIfNeeded();
       await expect.poll(async()=>publicPage.locator('figure img').evaluateAll(imgs=>imgs.every(img=>(img as HTMLImageElement).naturalWidth>0))).toBe(true);
       await capture(publicPage.locator('article.case'),'test-results/screenshots/media-public-'+width+'-'+theme+'.jpg');

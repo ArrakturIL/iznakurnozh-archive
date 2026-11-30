@@ -26,7 +26,8 @@ export function referencedItemIds(body:string,items:readonly {id:string;seq:numb
   for(const ref of referencedMedia(body)){const item=resolveMediaRef(ref,items);if(item)ids.add(item.id);}
   return ids;
 }
-export type BodyPart={kind:'text';text:string}|{kind:'image';item:MediaItem;number:number}|{kind:'missing'};
+export type FigurePart={item:MediaItem;number:number};
+export type BodyPart={kind:'text';text:string}|{kind:'image';item:MediaItem;number:number}|{kind:'missing'}|{kind:'gallery';images:FigurePart[]};
 export function articleBodyParts(body:string,items:readonly MediaItem[]):BodyPart[]{
   const parts:BodyPart[]=[];
   let lines:string[]=[],number=0;
@@ -39,7 +40,20 @@ export function articleBodyParts(body:string,items:readonly MediaItem[]):BodyPar
     if(item)parts.push({kind:'image',item,number:++number});
     else parts.push({kind:'missing'});
   }
-  flush();return parts;
+  flush();
+  const grouped:BodyPart[]=[];
+  let run:FigurePart[]=[], blanks:BodyPart[]=[];
+  function finish(){
+    if(run.length===1)grouped.push({kind:'image',...run[0]});
+    else if(run.length>1)grouped.push({kind:'gallery',images:run});
+    grouped.push(...blanks);run=[];blanks=[];
+  }
+  for(const part of parts){
+    if(part.kind==='image'){run.push({item:part.item,number:part.number});blanks=[];}
+    else if(part.kind==='text'&&!part.text.trim()&&run.length)blanks.push(part);
+    else{finish();grouped.push(part);}
+  }
+  finish();return grouped;
 }
 /** Alt text is optional for authors: fall back to the caption, then to a neutral numbered description. */
 export function figureAlt(item:Pick<MediaItem,'alt'|'caption'>,number:number,title?:string):string{

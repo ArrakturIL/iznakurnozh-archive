@@ -26,6 +26,8 @@ jobs:
         run: node --experimental-strip-types --test tests/backend/rubrics.test.mjs
       - name: Test media migration, access, lifecycle and limits
         run: node --experimental-strip-types --test tests/backend/media.test.mjs
+      - name: Test figure grouping and Russian dates
+        run: node --experimental-strip-types --test tests/backend/article-view-polish.test.mjs
       - name: Test editable site pages, escaping and revision audit
         run: node --experimental-strip-types --test tests/backend/site-pages.test.mjs
       - name: Test draft lifecycle against local SQLite
@@ -92,6 +94,13 @@ jobs:
           name: media-test-diagnostics
           path: test-results/media.e2e.ts-*/
           if-no-files-found: ignore
+      - name: Upload article view polish screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: article-view-polish
+          path: test-results/screenshots/polish-*.jpg
+          if-no-files-found: error
       - name: Upload editable pages screenshots
         if: always()
         uses: actions/upload-artifact@v4

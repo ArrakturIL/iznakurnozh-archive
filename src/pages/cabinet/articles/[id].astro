@@ -11,7 +11,7 @@ import {readArticleHistory} from '../../../server/article-history';
 import {listOwnAppeals,listAppealsForReview} from '../../../server/appeal-service';
 import {listRubrics} from '../../../server/public-articles';
 import {can} from '../../../server/roles';
-import {EVENT_LABELS} from '../../../lib/strings.ru';
+import {EVENT_LABELS,AUTHOR_DECISION_EVENTS} from '../../../lib/strings.ru';
 export const prerender=false;
 Astro.response.headers.set('Cache-Control','private, no-store');
 Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
@@ -41,13 +41,20 @@ if(authEnabled()){
  }catch{unavailable=true;}
 }
 const isAuthor=!!account&&article?.submitterId===account.id;
+const staff=!!account&&can(account.role,'article:review');
+const history=staff?events:events.filter(e=>AUTHOR_DECISION_EVENTS.has(e.eventType));
+function historyDescription(value:string|null):string{
+ return (value??'').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,id=>{
+  const item=media.find(m=>m.id===id);return item?'рис. '+item.seq:'';
+ }).trim();
+}
 const isOwner=account?.role==='superuser';
 const canAppeal=isAuthor&&!!article&&['hidden','rejected','changes_requested'].includes(article.status)
   &&!appeals.some(item=>item.status==='pending');
 const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 ---
 <CabinetLayout account={account} title="Карточка материала — Изнакурнож">
- <div class="account-shell">
+ <div class="account-shell account-shell--stack">
    <div class="account-crumbs"><a href="/cabinet">Мои материалы</a> / Карточка</div>
    {!article||unavailable?<section class="account-panel"><h1 class="account-title">Материал недоступен</h1><p>{unavailable?'Сервис временно недоступен.':'Проверь вход и права доступа.'}</p></section>:<>
      <header class="account-head"><h1 class="account-title">{article.title}</h1><p><StatusChip status={article.status}/> · Обновлено {date(article.updatedAt)}</p></header>
@@ -71,11 +78,11 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
        {['draft','changes_requested'].includes(article.status)&&isAuthor&&<a class="account-action" href={'/cabinet/new?id='+encodeURIComponent(article.id)}>Редактировать</a>}
        {article.status==='published'&&<a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(article.id)}>Посмотреть публичную страницу</a>}
      </section>
-     {events.length>0&&<section class="account-panel">
+     {history.length>0&&<section class="account-panel">
        <h2 class="account-panel__title">История решений</h2>
-       <ol class="cabinet-recent">{events.map(e=><li><time datetime={e.createdAt}>{date(e.createdAt)}</time><div><strong>{EVENT_LABELS[e.eventType]??e.eventType}</strong> · {e.actorLogin??'Система'}{e.description&&<p>{e.description}</p>}</div></li>)}</ol>
+       <ol class="cabinet-recent">{history.map(e=><li><time datetime={e.createdAt}>{date(e.createdAt)}</time><div><strong>{EVENT_LABELS[e.eventType]??e.eventType}</strong> · {e.actorLogin??'Система'}{historyDescription(e.description)&&<p>{historyDescription(e.description)}</p>}</div></li>)}</ol>
      </section>}
-     <section class="account-panel">
+     {(staff||canAppeal||appeals.length>0)&&<section class="account-panel">
        <h2 class="account-panel__title">Обжалования</h2>
        {appeals.map(a=><div class="cabinet-appeal-entry"><p><strong>{a.status==='pending'?'На рассмотрении':a.status==='upheld'?'Удовлетворено':'Отклонено'}</strong> · {date(a.createdAt)}</p><p>{a.explanation}</p>{a.response&&<p><strong>Ответ редакции:</strong> {a.response}</p>}</div>)}
        {canAppeal&&<form class="account-fields" data-case-api={'/api/articles/'+encodeURIComponent(article.id)+'/appeal'}>
@@ -87,7 +94,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
          <p data-case-status role="status" aria-live="polite"></p>
        </form>}
        {!canAppeal&&appeals.length===0&&<p>Для этого материала нет открытых обжалований.</p>}
-     </section>
+     </section>}
      {isOwner&&article.status==='hidden'&&<section class="account-panel">
        <h2 class="account-panel__title">Пересмотреть скрытие</h2>
        <p>Перед восстановлением повторно проверь права на публикацию.</p>
