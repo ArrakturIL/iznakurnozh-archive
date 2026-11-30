@@ -14,22 +14,12 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
   await context.addCookies([{name:'__Host-izna_session',value:process.env.STAMP_TEST_SESSION!,url:origin,secure:true,httpOnly:true}]);
   await page.setViewportSize({width:375,height:900});
   await page.goto('/cabinet/new');
-  // The illustrations panel sits right under the text and works before the first manual save.
-  const panelBox=await page.locator('[data-media-panel]').boundingBox();
-  const textBox=await page.locator('#article-text').boundingBox();
-  const saveBox=await page.locator('[data-save-draft]').boundingBox();
-  expect(panelBox!.y).toBeGreaterThan(textBox!.y);
-  expect(panelBox!.y).toBeLessThan(saveBox!.y);
-  await expect(page.locator('[data-media-upload]')).toBeEnabled();
-  const tinyPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
-  await page.locator('[data-media-upload]').setInputFiles({name:'early.png',mimeType:'image/png',buffer:tinyPng});
-  await expect(page.locator('[data-media-status]')).toContainText('Заполни: заголовок, текст статьи, автор, основание для публикации.');
-  expect(new URL(page.url()).searchParams.get('id')).toBeNull();
-  await page.locator('#article-title').fill('Иллюстрации тестового архива');
-  await page.locator('#article-text').fill('Первый абзац.\nВторой абзац.');
-  await page.locator('#article-author').fill('Автор теста');
-  await page.locator('#rubric').selectOption('history');
-  await page.locator('#article-rights').selectOption('own');
+  // Layout: card fields above the text, illustrations right under the text, save buttons last.
+  const top=async(sel:string)=>(await page.locator(sel).boundingBox())!.y;
+  expect(await top('#article-author')).toBeLessThan(await top('#article-text'));
+  expect(await top('#article-rights')).toBeLessThan(await top('#article-text'));
+  expect(await top('[data-media-panel]')).toBeGreaterThan(await top('#article-text'));
+  expect(await top('[data-save-draft]')).toBeGreaterThan(await top('[data-media-panel]'));
   const jpeg=await page.evaluate(()=>{
     const c=document.createElement('canvas');c.width=3000;c.height=2000;const ctx=c.getContext('2d')!;
     ctx.fillStyle='#445566';ctx.fillRect(0,0,c.width,c.height);
@@ -39,40 +29,53 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
     ctx.fillStyle='#f3ecdd';ctx.fillRect(500,500,1300,600);
     return [first,c.toDataURL('image/jpeg',.92).split(',')[1]];
   });
-  // Caret after the first paragraph: both pictures must land there, in order, in one batch.
-  await page.locator('#article-text').click();
-  await page.locator('#article-text').evaluate((el:HTMLTextAreaElement)=>{el.setSelectionRange(14,14);el.dispatchEvent(new KeyboardEvent('keyup'));});
+  // Photos first, on an empty form: they stay in the browser and go into the text right away.
   let api='';
-  const uploads:Promise<unknown>[]=[];
-  page.on('response',r=>{if(/\/api\/articles\/[^/]+\/media$/.test(r.url())&&r.request().method()==='POST'){api=new URL(r.url()).pathname;uploads.push(Promise.resolve(expect(r.status()).toBe(201)));}});
+  page.on('response',r=>{if(/\/api\/articles\/[^/]+\/media$/.test(r.url())&&r.request().method()==='POST'){api=new URL(r.url()).pathname;expect(r.status()).toBe(201);}});
   await page.locator('[data-media-upload]').setInputFiles(jpeg.map((base64,i)=>({name:'archive-'+i+'.jpg',mimeType:'image/jpeg',buffer:Buffer.from(base64,'base64')})));
-  await expect(page.locator('[data-media-id]')).toHaveCount(2);
-  await expect(page.locator('[data-media-status]')).toHaveText('Добавлено: 2. ');
-  await Promise.all(uploads);
-  const ids=await page.locator('[data-media-id]').evaluateAll(els=>els.map(el=>(el as HTMLElement).dataset.mediaId));
-  await expect(page.locator('#article-text')).toHaveValue('Первый абзац.\n[[рис:'+ids[0]+']]\n[[рис:'+ids[1]+']]\nВторой абзац.');
-  await expect(page.locator('[data-media-marker]')).toHaveText(['Рис. 1','Рис. 2']);
-  // Caption saves itself on leaving the field; alt stays optional.
-  for(const i of [0,1]){
-    await page.locator('[data-media-id]').nth(i).locator('.media-tile__open').click();
-    const saved=page.waitForResponse(r=>r.request().method()==='PATCH');
-    await page.locator('[data-media-caption]').fill('Подпись '+(i+1));
-    await page.locator('[data-media-caption]').press('Enter');
-    expect((await saved).status()).toBe(200);
-    await expect(page.locator('[data-media-saved]')).toHaveText('Сохранено');
-  }
-  // Removing a token from the text offers the «insert» action again.
-  await page.locator('#article-text').fill('Первый абзац.\nВторой абзац.');
-  await expect(page.locator('[data-media-marker]').first()).toHaveText('не в тексте');
+  await expect(page.locator('[data-media-pending]')).toHaveCount(2);
+  await expect(page.locator('[data-media-status]')).toContainText('вместе с черновиком');
+  await expect(page.locator('#article-text')).toHaveValue('[[рис. 1]]\n[[рис. 2]]\n');
+  await expect(page.locator('[data-media-marker]')).toHaveText(['рис. 1','рис. 2']);
+  expect(api).toBe('');
   await page.locator('[data-media-id]').first().locator('.media-tile__open').click();
-  await page.locator('[data-media-insert]').click();
-  await page.locator('[data-media-id]').nth(1).locator('.media-tile__open').click();
-  await page.locator('[data-media-insert]').click();
-  await expect(page.locator('[data-media-marker]')).toHaveText(['Рис. 1','Рис. 2']);
-  // The first upload created the draft by itself.
+  await page.locator('[data-media-caption]').fill('Подпись 1');
+  await page.locator('[data-media-caption]').press('Enter');
+  await expect(page.locator('[data-media-saved]')).toHaveText('Запомнено, уйдёт с черновиком');
+  // A draft still needs its card: the save button names every missing field at once.
+  await page.locator('[data-save-draft]').click();
+  await expect(page.locator('[data-article-status]')).toHaveText('Для черновика не хватает: заголовок, автор, основание для публикации.');
+  expect(new URL(page.url()).searchParams.get('id')).toBeNull();
+  await page.locator('#article-title').fill('Иллюстрации тестового архива');
+  await page.locator('#article-author').fill('Автор теста');
+  await page.locator('#rubric').selectOption('history');
+  await page.locator('#article-rights').selectOption('own');
+  await page.locator('#article-text').fill('Первый абзац.\n[[рис. 1]]\n[[рис. 2]]\nВторой абзац.');
+  await page.locator('[data-save-draft]').click();
+  await expect(page.locator('[data-media-status]')).toHaveText('Иллюстрации сохранены вместе с черновиком.');
+  await expect(page.locator('[data-media-pending]')).toHaveCount(0);
+  await expect(page.locator('[data-media-id]')).toHaveCount(2);
+  await expect(page.locator('#article-text')).toHaveValue('Первый абзац.\n[[рис. 1]]\n[[рис. 2]]\nВторой абзац.');
+  await expect(page.locator('[data-article-status]')).toContainText('Сохранено');
   const id=new URL(page.url()).searchParams.get('id')!;
   expect(id).toBeTruthy();
   expect(api).toBe('/api/articles/'+id+'/media');
+  // Stored image: caption saves itself on the server.
+  await page.locator('[data-media-id]').nth(1).locator('.media-tile__open').click();
+  const patched=page.waitForResponse(r=>r.request().method()==='PATCH');
+  await page.locator('[data-media-caption]').fill('Подпись 2');
+  await page.locator('[data-media-caption]').press('Enter');
+  expect((await patched).status()).toBe(200);
+  await expect(page.locator('[data-media-saved]')).toHaveText('Сохранено');
+  // Removing the marks from the text offers «insert» again.
+  await page.locator('#article-text').fill('Первый абзац.\nВторой абзац.');
+  await expect(page.locator('[data-media-marker]').first()).toHaveText('рис. 1 · не в тексте');
+  await page.locator('#article-text').evaluate((el:HTMLTextAreaElement)=>{el.setSelectionRange(14,14);el.dispatchEvent(new KeyboardEvent('keyup'));});
+  for(const i of [0,1]){
+    await page.locator('[data-media-id]').nth(i).locator('.media-tile__open').click();
+    await page.locator('[data-media-insert]').click();
+  }
+  await expect(page.locator('[data-media-marker]')).toHaveText(['рис. 1','рис. 2']);
   expect((await page.request.get('/api/articles/'+id)).status()).toBe(200);
   const list=await page.request.get(api);expect(list.status()).toBe(200);
   const {items}=await list.json();expect(items).toHaveLength(2);

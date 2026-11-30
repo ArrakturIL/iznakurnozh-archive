@@ -12,7 +12,7 @@ const {articleId=''}=Astro.props;
       <span class="account-action account-action--secondary media-panel__pick" aria-hidden="true">+ Добавить</span>
     </label>
   </div>
-  <p class="account-field__hint" id="media-hint">Можно выбрать сразу несколько: картинки встанут в текст туда, где стоит курсор (или в конец) — метками «[[рис:…]]», их можно переносить как обычный текст. Нажми на картинку, чтобы добавить подпись. Фото сжимаются в браузере, без EXIF и GPS.</p>
+  <p class="account-field__hint" id="media-hint">Можно сразу несколько и в любой момент. Картинки встанут в текст туда, где стоит курсор (или в конец), метками «[[рис. 1]]», «[[рис. 2]]»… — их можно переносить как обычный текст. Нажми на картинку, чтобы подписать.</p>
   <p class="media-panel__status" data-media-status role="status" aria-live="polite"></p>
   <ul class="media-panel__grid" data-media-list aria-label="Загруженные иллюстрации"></ul>
   <div class="media-panel__detail" data-media-detail hidden>
@@ -39,7 +39,9 @@ const {articleId=''}=Astro.props;
 </section>
 <script>
 import {compressMedia} from '../lib/compress-media';
-import {mediaUrl,mediaToken,referencedMedia,type MediaItem} from '../lib/media';
+import {mediaUrl,mediaToken,referencedMedia,resolveMediaRef,tokenId,type MediaItem} from '../lib/media';
+/** An image on screen: either stored on the server, or (before the first draft save) held in the browser. */
+interface Entry {id:string;seq:number;src:string;caption:string;alt:string;pending?:{blob:Blob;url:string}}
 function bindMedia(){
   document.querySelectorAll<HTMLElement>('[data-media-panel]').forEach(panel=>{
     if(panel.dataset.bound)return;panel.dataset.bound='true';
@@ -55,10 +57,11 @@ function bindMedia(){
     if(!form||!textarea||Object.values(found).some(el=>!el))return;
     const els=found as {[K in keyof typeof found]:NonNullable<(typeof found)[K]>};
     const {count,detail,detailTitle,caption,alt,insert,saved,close}=els;
-    const editor=form as HTMLFormElement&{ensureArticleSaved?:()=>Promise<string>};
+    const editor=form as HTMLFormElement&{saveArticleDraft?:()=>Promise<string>};
     const body=textarea,input=els.upload,list=els.grid,status=els.message;
     const max=Number(panel.dataset.mediaMax||20);
-    let items:MediaItem[]=[],busy=false,selected:string|null=null;
+    let entries:Entry[]=[],busy=false,selected:string|null=null,pendingSeq=0;
+    const saved_=()=>!!editor.dataset.articleId;
     // Where new pictures go: the last caret position in the text, or the end if the author never placed one.
     let caret:number|null=null;
     const remember=()=>{caret=body.selectionStart;};
@@ -71,60 +74,72 @@ function bindMedia(){
       if(!response.ok)throw new Error(result.error??'Действие не выполнено.');
       return result;
     }
+    const fromServer=(item:MediaItem):Entry=>({id:item.id,seq:item.seq,src:mediaUrl(item.sha256),caption:item.caption,alt:item.alt});
     function numbers(){
       const map=new Map<string,number>();let n=0;
-      for(const id of referencedMedia(body.value))if(!map.has(id))map.set(id,++n);
+      for(const ref of referencedMedia(body.value)){
+        const entry=resolveMediaRef(ref,entries);
+        if(entry&&!map.has(entry.id))map.set(entry.id,++n);
+      }
       return map;
     }
     function changed(){body.dispatchEvent(new Event('input',{bubbles:true}));}
-    function insertToken(id:string){
+    function insertToken(seq:number){
       const value=body.value;
       const at=Math.min(caret??value.length,value.length);
       const before=at>0&&value[at-1]!=='\n'?'\n':'';
       const after=value[at]==='\n'?'':'\n';
-      const text=before+mediaToken(id)+after;
+      const text=before+mediaToken(seq)+after;
       body.setRangeText(text,at,at,'end');
       caret=at+text.length;
       changed();
     }
-    function removeTokens(id:string){
-      const token=mediaToken(id);
-      const next=body.value.split(/\r?\n/u).filter(line=>line!==token).join('\n');
+    // Rewrites, in one pass, every line that refers to a given image: to a new mark, or drops it (null).
+    function rewriteTokens(changes:Map<string,string|null>){
+      const next=body.value.split(/\r?\n/u).flatMap(line=>{
+        const ref=tokenId(line);if(ref===null)return [line];
+        const entry=resolveMediaRef(ref,entries);
+        if(!entry||!changes.has(entry.id))return [line];
+        const replacement=changes.get(entry.id);
+        return replacement==null?[]:[replacement];
+      }).join('\n');
       if(next!==body.value){body.value=next;caret=null;changed();}
     }
     function render(){
       const refs=numbers();
-      count.textContent=items.length+' / '+max;
+      count.textContent=entries.length+' / '+max;
       list.replaceChildren();
-      for(const item of items){
-        const li=document.createElement('li');li.className='media-tile';li.dataset.mediaId=item.id;
-        const number=refs.get(item.id);
+      for(const entry of entries){
+        const li=document.createElement('li');li.className='media-tile';li.dataset.mediaId=entry.id;
+        if(entry.pending)li.dataset.mediaPending='true';
+        const number=refs.get(entry.id);
         const open=document.createElement('button');open.type='button';open.className='media-tile__open';
-        open.setAttribute('aria-pressed',String(selected===item.id));
-        open.setAttribute('aria-label',(number?'Рис. '+number:'Не в тексте')+(item.caption?': '+item.caption:'')+'. Открыть подпись');
-        const img=document.createElement('img');img.src=mediaUrl(item.sha256);img.alt='';img.loading='lazy';img.width=item.width;img.height=item.height;
+        open.setAttribute('aria-pressed',String(selected===entry.id));
+        open.setAttribute('aria-label','Рисунок '+entry.seq+(number?'':', не в тексте')+(entry.caption?': '+entry.caption:'')+'. Открыть подпись');
+        const img=document.createElement('img');img.src=entry.src;img.alt='';img.loading='lazy';
         const badge=document.createElement('span');badge.className='media-tile__badge'+(number?'':' media-tile__badge--off');
-        badge.dataset.mediaMarker=item.id;badge.textContent=number?'Рис. '+number:'не в тексте';
+        badge.dataset.mediaMarker=entry.id;badge.textContent=number?'рис. '+entry.seq:'рис. '+entry.seq+' · не в тексте';
         open.append(img,badge);
         const del=document.createElement('button');del.type='button';del.className='media-tile__delete';del.textContent='×';
-        del.setAttribute('aria-label','Удалить '+(number?'рис. '+number:'иллюстрацию'));
+        del.setAttribute('aria-label','Удалить рис. '+entry.seq);
         del.addEventListener('click',()=>{
-          if(!confirm('Удалить '+(number?'рис. '+number:'эту иллюстрацию')+'? Метка в тексте тоже уберётся.'))return;
+          if(!confirm('Удалить рис. '+entry.seq+'?'+(number?' Метка в тексте тоже уберётся.':'')))return;
           void perform(async()=>{
-            await request(endpoint()+'/'+item.id,{method:'DELETE'});
-            items=items.filter(x=>x.id!==item.id);removeTokens(item.id);
-            if(selected===item.id)selected=null;
+            if(entry.pending)URL.revokeObjectURL(entry.pending.url);
+            else await request(endpoint()+'/'+entry.id,{method:'DELETE'});
+            rewriteTokens(new Map([[entry.id,null]]));entries=entries.filter(x=>x.id!==entry.id);
+            if(selected===entry.id)selected=null;
             render();status.textContent='Иллюстрация удалена.';
           });
         });
-        open.addEventListener('click',()=>{selected=selected===item.id?null:item.id;render();});
+        open.addEventListener('click',()=>{selected=selected===entry.id?null:entry.id;render();});
         li.append(open,del);list.append(li);
       }
-      const current=items.find(x=>x.id===selected);
+      const current=entries.find(x=>x.id===selected);
       detail.hidden=!current;
       if(current){
         const number=refs.get(current.id);
-        detailTitle.textContent=number?'Рис. '+number:'Не вставлена в текст';
+        detailTitle.textContent='Рис. '+current.seq+(number?'':' — не в тексте');
         if(document.activeElement!==caption)caption.value=current.caption;
         if(document.activeElement!==alt)alt.value=current.alt;
         insert.hidden=!!number;
@@ -132,7 +147,7 @@ function bindMedia(){
       controls();
     }
     function controls(){
-      input.disabled=busy||items.length>=max;
+      input.disabled=busy||entries.length>=max;
       panel.querySelectorAll<HTMLButtonElement>('.media-tile__delete,[data-media-insert]').forEach(b=>b.disabled=busy);
     }
     async function perform(action:()=>Promise<void>){
@@ -141,13 +156,14 @@ function bindMedia(){
       catch(e){status.textContent=e instanceof Error?e.message:'Не удалось выполнить действие.';}
       finally{busy=false;controls();}
     }
-    // Caption and alt save themselves when the author leaves the field.
+    // Caption and alt save themselves when the author leaves the field (locally until the draft exists).
     async function saveDetail(){
-      const current=items.find(x=>x.id===selected);if(!current)return;
+      const current=entries.find(x=>x.id===selected);if(!current)return;
       if(current.caption===caption.value&&current.alt===alt.value)return;
+      if(current.pending){current.caption=caption.value;current.alt=alt.value;saved.textContent='Запомнено, уйдёт с черновиком';render();return;}
       try{
         const result=await request(endpoint()+'/'+current.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({alt:alt.value,caption:caption.value})});
-        items=items.map(x=>x.id===current.id?result.item:x);saved.textContent='Сохранено';render();
+        entries=entries.map(x=>x.id===current.id?fromServer(result.item):x);saved.textContent='Сохранено';render();
       }catch(e){saved.textContent=e instanceof Error?e.message:'Не сохранилось.';}
     }
     for(const field of [caption,alt]){
@@ -155,47 +171,75 @@ function bindMedia(){
       field.addEventListener('change',()=>void saveDetail());
       field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();field.blur();}});
     }
-    insert.addEventListener('click',()=>{if(selected){insertToken(selected);render();status.textContent='Метка вставлена в текст.';}});
+    insert.addEventListener('click',()=>{const current=entries.find(x=>x.id===selected);if(current){insertToken(current.seq);render();status.textContent='Метка вставлена в текст.';}});
     close.addEventListener('click',()=>{selected=null;render();});
-    async function refresh(){if(!editor.dataset.articleId)return;await perform(async()=>{items=(await request(endpoint())).items;render();});}
-    editor.addEventListener('article:saved',()=>void refresh());
+    async function refresh(){
+      if(!saved_())return;
+      const items:MediaItem[]=(await request(endpoint())).items;
+      entries=[...items.map(fromServer),...entries.filter(x=>x.pending)];render();
+    }
+    async function uploadOne(blob:Blob):Promise<MediaItem>{
+      return (await request(endpoint(),{method:'POST',headers:{'Content-Type':'image/webp'},body:blob})).item;
+    }
+    // After the first draft save: send the images held in the browser, swap their temporary marks for real ones,
+    // then save the text once more so the article refers to the stored images.
+    async function flushPending(){
+      const pending=entries.filter(x=>x.pending);if(!pending.length)return;
+      const failed:string[]=[];const marks=new Map<string,string|null>();const stored=new Map<string,Entry>();
+      for(const [index,entry] of pending.entries()){
+        status.textContent='Сохраняем иллюстрации: '+(index+1)+' из '+pending.length+'…';
+        try{
+          let item=await uploadOne(entry.pending!.blob);
+          if(entry.caption||entry.alt)item=(await request(endpoint()+'/'+item.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({alt:entry.alt,caption:entry.caption})})).item;
+          marks.set(entry.id,mediaToken(item.seq));stored.set(entry.id,fromServer(item));
+          URL.revokeObjectURL(entry.pending!.url);
+        }catch(e){failed.push((e instanceof Error?e.message:'ошибка'));}
+      }
+      // Server numbers normally equal the provisional ones; rewrite all marks at once in case they differ.
+      rewriteTokens(marks);
+      entries=entries.map(x=>stored.get(x.id)??x);
+      if(selected&&stored.has(selected))selected=stored.get(selected)!.id;
+      render();
+      if(editor.saveArticleDraft)await editor.saveArticleDraft().catch(()=>{});
+      status.textContent=failed.length?'Часть иллюстраций не сохранилась: '+failed.join('; '):'Иллюстрации сохранены вместе с черновиком.';
+    }
+    editor.addEventListener('article:saved',()=>{void perform(async()=>{
+      if(entries.some(x=>x.pending))await flushPending();else await refresh();
+    });});
     body.addEventListener('input',()=>{if(!busy)render();});
 
-    function missingDraftFields(){
-      const value=(name:string)=>String(new FormData(editor).get(name)??'').trim();
-      return ([['title','заголовок'],['body','текст статьи'],['author','автор'],['rights_status','основание для публикации']] as const)
-        .filter(([name])=>!value(name)).map(([,label])=>label);
-    }
     input.addEventListener('change',()=>{
       const files=[...(input.files??[])];if(!files.length)return;
       void perform(async()=>{
-        if(!editor.dataset.articleId){
-          const missing=missingDraftFields();
-          if(missing.length)throw new Error('Чтобы прикрепить иллюстрации, черновик нужно сохранить. Заполни: '+missing.join(', ')+'.');
-          status.textContent='Сохраняем черновик…';
-          if(!editor.ensureArticleSaved)throw new Error('Сначала сохрани черновик.');
-          await editor.ensureArticleSaved();
-        }
-        const room=max-items.length;
+        const room=max-entries.length;
         const batch=files.slice(0,Math.max(room,0));
         const failed:string[]=[];let added=0;
         for(const [index,file] of batch.entries()){
-          status.textContent='Загружаем '+(index+1)+' из '+batch.length+'…';
+          status.textContent='Готовим '+(index+1)+' из '+batch.length+'…';
           try{
-            const compressed=await compressMedia(file);
-            const result=await request(endpoint(),{method:'POST',headers:{'Content-Type':'image/webp'},body:compressed});
-            if(!items.some(x=>x.id===result.item.id))items.push(result.item);
-            if(!referencedMedia(body.value).includes(result.item.id))insertToken(result.item.id);
+            const blob=await compressMedia(file);
+            if(saved_()){
+              const item=await uploadOne(blob);
+              if(!entries.some(x=>x.id===item.id))entries.push(fromServer(item));
+              if(!numbers().has(item.id))insertToken(item.seq);
+            }else{
+              // Provisional number; the server assigns the same one when the draft is saved (first upload = 1, and so on).
+              const seq=Math.max(0,...entries.map(x=>x.seq))+1;
+              const url=URL.createObjectURL(blob);
+              entries.push({id:'new'+(++pendingSeq),seq,src:url,caption:'',alt:'',pending:{blob,url}});
+              insertToken(seq);
+            }
             added++;render();
           }catch(e){failed.push(file.name+': '+(e instanceof Error?e.message:'ошибка'));}
         }
         const skipped=files.length-batch.length;
         status.textContent=(added?'Добавлено: '+added+'. ':'')
+          +(added&&!saved_()?'Они уйдут на сайт вместе с черновиком. ':'')
           +(skipped?'Не влезло '+skipped+' (максимум '+max+'). ':'')
           +(failed.length?'Не получилось — '+failed.join('; '):'');
       }).finally(()=>{input.value='';});
     });
-    render();void refresh();
+    render();void perform(refresh);
   });
 }
 document.addEventListener('astro:page-load',bindMedia);bindMedia();

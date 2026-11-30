@@ -5,7 +5,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {createDraft,updateDraft,submitArticle} from '../../src/server/article-service.ts';
 import {uploadMedia,updateMedia,deleteMedia,listArticleMedia,serveMedia,mediaUsage} from '../../src/server/media-service.ts';
 import {inspectWebP} from '../../src/server/webp.ts';
-import {mediaToken,MEDIA_MAX_BYTES,articleBodyParts,figureAlt} from '../../src/lib/media.ts';
+import {mediaToken,MEDIA_MAX_BYTES,articleBodyParts,figureAlt,resolveMediaRef} from '../../src/lib/media.ts';
 import {consumeRateLimit} from '../../src/server/rate-limit.ts';
 import {permanentlyDeleteArticle} from '../../src/server/permanent-delete.ts';
 
@@ -32,6 +32,20 @@ function fixture(t,seeded=false){
   assert.equal(sqlite.prepare('SELECT count(*) n FROM articles').get().n,seeded?3:0);
   assert.equal(sqlite.prepare('SELECT count(*) n FROM profiles').get().n,seeded?1:0);
   assert.equal(sqlite.prepare("SELECT count(*) n FROM schema_migrations WHERE version='0007_media'").get().n,1);
+  if(seeded){
+    // Images stored before figure numbers existed get numbers in upload order, per article.
+    const blob=Buffer.from('x');
+    const add=sqlite.prepare("INSERT INTO media_files(id,sha256,article_id,uploader_id,mime,width,height,bytes,data,created_at,deleted_at) VALUES(?,?,?,'writer','image/webp',1,1,1,?,?,?)");
+    add.run('m-b','b'.repeat(64),'legacy-0',blob,'2026-11-30T10:00:02.000Z',null);
+    add.run('m-a','a'.repeat(64),'legacy-0',blob,'2026-11-30T10:00:01.000Z','2026-11-30T11:00:00.000Z');
+    add.run('m-c','c'.repeat(64),'legacy-1',blob,'2026-11-30T10:00:03.000Z',null);
+  }
+  sqlite.exec(readFileSync('db/migrations/0009_media_seq.sql','utf8'));
+  if(seeded){
+    assert.deepEqual(sqlite.prepare('SELECT id,seq FROM media_files ORDER BY id').all().map(r=>[r.id,r.seq]),[['m-a',1],['m-b',2],['m-c',1]]);
+    sqlite.exec("DELETE FROM media_files WHERE id LIKE 'm-%'");
+  }
+  assert.equal(sqlite.prepare("SELECT count(*) n FROM schema_migrations WHERE version='0009_media_seq'").get().n,1);
   return {db,sqlite,queries};
 }
 const fields={title:'Test article',body:'Text',author:'Writer',rubricSlug:'history',rightsStatus:'own'};
@@ -61,9 +75,9 @@ for(const seeded of [false,true])test('media migration, ownership, references, v
     assert.deepEqual(Buffer.from(await response.arrayBuffer()),data);
   }
   assert.equal((await serveMedia(db,item.sha256,'other',true)).status,404);
-  let current=await updateDraft(db,'writer',a.id,1,{...fields,body:'Text\n'+mediaToken('missing')});
+  let current=await updateDraft(db,'writer',a.id,1,{...fields,body:'Text\n'+mediaToken(99)});
   await assert.rejects(submitArticle(db,'writer',a.id,current.version),/недоступную иллюстрацию/);
-  current=await updateDraft(db,'writer',a.id,current.version,{...fields,body:'Text\n'+mediaToken(item.id)});
+  current=await updateDraft(db,'writer',a.id,current.version,{...fields,body:'Text\n'+mediaToken(item.seq)});
   await updateMedia(db,'writer',a.id,item.id,'','Caption');
   const unused=(await uploadMedia(db,'writer',a.id,webp(32,24,1))).item;
   for(let i=2;i<20;i++)await uploadMedia(db,'writer',a.id,webp(32,24,i));
@@ -72,6 +86,10 @@ for(const seeded of [false,true])test('media migration, ownership, references, v
   await deleteMedia(db,'writer',a.id,unused.id);
   assert.equal((await listArticleMedia(db,a.id)).length,19);
   assert.equal((await uploadMedia(db,'writer',a.id,webp(32,24,1))).item.id,unused.id);
+  // Figure numbers follow upload order and stay with the image, even across delete and restore.
+  const seqs=(await listArticleMedia(db,a.id)).map(m=>m.seq);
+  assert.deepEqual([...seqs].sort((x,y)=>x-y),Array.from({length:20},(_,i)=>i+1));
+  assert.equal((await listArticleMedia(db,a.id)).find(m=>m.id===unused.id).seq,2);
   current=await submitArticle(db,'writer',a.id,current.version);
   await assert.rejects(uploadMedia(db,'writer',a.id,webp(32,24,22)),{status:409});
   await assert.rejects(deleteMedia(db,'writer',a.id,item.id),{status:409});
@@ -114,4 +132,15 @@ test('alt text is optional: caption or numbered description stands in',()=>{
   assert.equal(figureAlt({alt:'',caption:' Подпись '},2,'Статья'),'Подпись');
   assert.equal(figureAlt({alt:'',caption:''},3,' Про звёзды '),'Иллюстрация 3 к статье «Про звёзды»');
   assert.equal(figureAlt({alt:'',caption:''},4),'Иллюстрация 4');
+});
+
+test('text marks are figure numbers, and older full-id marks still resolve',()=>{
+  const item={id:'92af7048-c4fa-4d94-ab73-9c7e7dd07577',seq:3,sha256:'a'.repeat(64),width:1,height:1,bytes:1,alt:'',caption:''};
+  assert.equal(mediaToken(3),'[[рис. 3]]');
+  assert.equal(resolveMediaRef('#3',[item]),item);
+  assert.equal(resolveMediaRef(item.id,[item]),item);
+  assert.equal(resolveMediaRef('#2',[item]),undefined);
+  const parts=articleBodyParts('A\n[[рис. 3]]\nB\n[[рис.3]]\nC\n[[рис:'+item.id+']]\n[[рис. 03]]',[item]);
+  assert.deepEqual(parts.filter(p=>p.kind==='image').map(p=>p.number),[1,2,3]);
+  assert.equal(parts.filter(p=>p.kind==='text').map(p=>p.text).join('|'),'A|B|C|[[рис. 03]]');
 });
