@@ -98,3 +98,14 @@ test('media parser and fixed-window rate',async t=>{
   for(let i=0;i<30;i++)assert.equal((await consumeRateLimit(db,'media-upload','a'.repeat(64))).allowed,true);
   const over=await consumeRateLimit(db,'media-upload','a'.repeat(64));assert.equal(over.allowed,false);assert.ok(over.retryAfter>0);
 });
+
+// Actual Chromium canvas.toDataURL('image/webp', .95), 32x32, solid RGB(0,80,180).
+const chromiumWebP=Buffer.from('UklGRi4CAABXRUJQVlA4WAoAAAAgAAAAHwAAHwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggQAAAAFADAJ0BKiAAIAA+GQqEQaEFAQAEAGEsoA7AH4AfoAAREJwAAP79Ccf//7Uqsq2V/+1LP//zXO5CI3/mgwAAAAA=','base64');
+test('accept browser WebP ICC profile, reject EXIF/XMP/animation and invalid ICC',()=>{
+  assert.deepEqual(inspectWebP(chromiumWebP),{width:32,height:32});
+  for(const flag of [0x08,0x04,0x02]){
+    const bytes=Buffer.from(chromiumWebP);bytes[20]|=flag;
+    assert.throws(()=>inspectWebP(bytes),{status:400});
+  }
+  const broken=Buffer.from(chromiumWebP);broken.write('BAD!',74);assert.throws(()=>inspectWebP(broken),{status:400});
+});

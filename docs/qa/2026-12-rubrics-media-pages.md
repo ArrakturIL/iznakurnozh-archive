@@ -63,3 +63,6 @@ MEDIA_MAX_BYTES = 1500000, capped per task. Cache decision: Vercel [all-plan tag
 B implementation/CI, Preview migration and verification, merge, production migration/deploy/smoke: pending. C: pending.
 
 Known A deviation: owner manually accepted deployed Preview; automated screenshots are local SQLite only; original exact Preview pre-migration command and schema output unavailable. HTTP status proof via Vercel GET connector instead of shell curl.
+
+
+CI #720 (32f5149): 37 normal E2E passed, all backend/type/lint/build checks passed; 2 new media browser scenarios failed on first real WebP upload (400). Reproduced with local Chromium canvas: 558-byte RIFF, VP8X flag 0x20, ICCP 456 bytes, VP8 64 bytes. Fix: permit structurally valid ICC colour profile while still refusing EXIF/XMP/animation. Actual browser-produced bytes added as regression fixture.

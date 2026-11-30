@@ -34,7 +34,9 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
     return [first,c.toDataURL('image/jpeg',.92).split(',')[1]];
   });
   for(const [i,base64] of jpeg.entries()){
+    const uploaded=page.waitForResponse(r=>r.url().endsWith(api)&&r.request().method()==='POST');
     await page.locator('[data-media-upload]').setInputFiles({name:'archive-'+i+'.jpg',mimeType:'image/jpeg',buffer:Buffer.from(base64,'base64')});
+    const response=await uploaded;expect(response.status(),await response.text()).toBe(201);
     await expect(page.locator('[data-media-id]')).toHaveCount(i+1);
     const row=page.locator('[data-media-id]').nth(i);
     await row.locator('[name=media-alt]').fill('Архивная фотография '+(i+1));
@@ -111,7 +113,7 @@ test('media endpoint rejects dangling references, missing alt, 21st file and rat
     return Array.from({length:21},(_,i)=>{ctx.fillStyle='rgb('+i*11+',80,180)';ctx.fillRect(0,0,32,32);return c.toDataURL('image/webp',.95).split(',')[1];});
   });
   const first=Buffer.from(images[0],'base64');
-  const created=await upload(first);expect(created.status()).toBe(201);
+  const created=await upload(first);expect(created.status(),await created.text()).toBe(201);
   const item=(await created.json()).item;
   const dupe=await upload(first);expect(dupe.status()).toBe(200);expect((await dupe.json()).item.id).toBe(item.id);
   for(const [body,error] of [['Текст\n[[рис:missing]]','недоступную иллюстрацию'],['Текст\n[[рис:'+item.id+']]','описание']]){

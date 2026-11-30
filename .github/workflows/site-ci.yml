@@ -77,11 +77,19 @@ jobs:
           path: test-results/screenshots/rubri*.jpg
           if-no-files-found: error
       - name: Upload article illustration screenshots
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: article-media-routes
           path: test-results/screenshots/media-*.jpg
           if-no-files-found: error
+      - name: Upload local media diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-test-diagnostics
+          path: test-results/media.e2e.ts-*/
+          if-no-files-found: ignore
       - name: Stamp screenshots before the change (base commit)
         if: always() && github.event_name == 'pull_request'
         env:
