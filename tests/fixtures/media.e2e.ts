@@ -14,16 +14,22 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
   await context.addCookies([{name:'__Host-izna_session',value:process.env.STAMP_TEST_SESSION!,url:origin,secure:true,httpOnly:true}]);
   await page.setViewportSize({width:375,height:900});
   await page.goto('/cabinet/new');
+  // The illustrations panel sits right under the text and works before the first manual save.
+  const panelBox=await page.locator('[data-media-panel]').boundingBox();
+  const textBox=await page.locator('#article-text').boundingBox();
+  const saveBox=await page.locator('[data-save-draft]').boundingBox();
+  expect(panelBox!.y).toBeGreaterThan(textBox!.y);
+  expect(panelBox!.y).toBeLessThan(saveBox!.y);
+  await expect(page.locator('[data-media-upload]')).toBeEnabled();
+  const tinyPng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
+  await page.locator('[data-media-upload]').setInputFiles({name:'early.png',mimeType:'image/png',buffer:tinyPng});
+  await expect(page.locator('[data-media-status]')).toContainText('Заполни: заголовок, текст статьи, автор, основание для публикации.');
+  expect(new URL(page.url()).searchParams.get('id')).toBeNull();
   await page.locator('#article-title').fill('Иллюстрации тестового архива');
   await page.locator('#article-text').fill('Первый абзац.\nВторой абзац.');
   await page.locator('#article-author').fill('Автор теста');
   await page.locator('#rubric').selectOption('history');
   await page.locator('#article-rights').selectOption('own');
-  await page.locator('[data-save-draft]').click();
-  await expect(page.locator('[data-media-upload]')).toBeEnabled();
-  const id=new URL(page.url()).searchParams.get('id')!;
-  expect(id).toBeTruthy();
-  const api='/api/articles/'+id+'/media';
   const jpeg=await page.evaluate(()=>{
     const c=document.createElement('canvas');c.width=3000;c.height=2000;const ctx=c.getContext('2d')!;
     ctx.fillStyle='#445566';ctx.fillRect(0,0,c.width,c.height);
@@ -33,10 +39,12 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
     ctx.fillStyle='#f3ecdd';ctx.fillRect(500,500,1300,600);
     return [first,c.toDataURL('image/jpeg',.92).split(',')[1]];
   });
+  let api='';
   for(const [i,base64] of jpeg.entries()){
-    const uploaded=page.waitForResponse(r=>r.url().endsWith(api)&&r.request().method()==='POST');
+    const uploaded=page.waitForResponse(r=>/\/api\/articles\/[^/]+\/media$/.test(r.url())&&r.request().method()==='POST');
     await page.locator('[data-media-upload]').setInputFiles({name:'archive-'+i+'.jpg',mimeType:'image/jpeg',buffer:Buffer.from(base64,'base64')});
     const response=await uploaded;expect(response.status(),await response.text()).toBe(201);
+    api=new URL(response.url()).pathname;
     await expect(page.locator('[data-media-id]')).toHaveCount(i+1);
     const row=page.locator('[data-media-id]').nth(i);
     await row.locator('[name=media-alt]').fill('Архивная фотография '+(i+1));
@@ -48,6 +56,11 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
     await row.getByRole('button',{name:'Вставить иллюстрацию'}).click();
     await expect(row.locator('[data-media-marker]')).toHaveText('В тексте');
   }
+  // The first upload created the draft by itself.
+  const id=new URL(page.url()).searchParams.get('id')!;
+  expect(id).toBeTruthy();
+  expect(api).toBe('/api/articles/'+id+'/media');
+  expect((await page.request.get('/api/articles/'+id)).status()).toBe(200);
   const list=await page.request.get(api);expect(list.status()).toBe(200);
   const {items}=await list.json();expect(items).toHaveLength(2);
   for(const item of items){expect(item.width).toBeLessThanOrEqual(1600);expect(item.height).toBeLessThanOrEqual(1600);expect(item.bytes).toBeLessThanOrEqual(MEDIA_MAX_BYTES);expect(item.data).toBeUndefined();}

@@ -3,12 +3,14 @@ import '../styles/media.css';
 interface Props{articleId?:string}
 const {articleId=''}=Astro.props;
 ---
-<section class="media-panel" data-media-panel aria-labelledby="media-heading">
-  <h2 id="media-heading" class="account-panel__title">Иллюстрации</h2>
-  <p class="account-field__hint">До 20 изображений. Фото сжимаются в браузере до WebP, без исходных EXIF и GPS.</p>
-  <label class="account-field__label" for="media-upload">Добавить изображение</label>
-  <input id="media-upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-media-upload disabled={!articleId} class="account-field__input"/>
-  <p data-media-status role="status" aria-live="polite">{articleId?'':'Сначала сохрани черновик.'}</p>
+<section class="media-panel" data-media-panel aria-labelledby="media-heading" data-article-id={articleId}>
+  <h3 id="media-heading" class="media-panel__title">Иллюстрации</h3>
+  <p class="account-field__hint">До 20 изображений. Фото сжимаются в браузере до WebP, без исходных EXIF и GPS. Черновик сохранится сам при первой загрузке.</p>
+  <label class="media-panel__upload">
+    <input id="media-upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif" data-media-upload class="media-panel__file" aria-label="Добавить изображение"/>
+    <span class="account-action account-action--secondary media-panel__pick" aria-hidden="true">Добавить изображение</span>
+  </label>
+  <p class="account-field__hint" data-media-status role="status" aria-live="polite"></p>
   <div data-media-list class="media-panel__list"></div>
 </section>
 <script>
@@ -17,13 +19,13 @@ import {mediaUrl,mediaToken,referencedMedia,type MediaItem} from '../lib/media';
 function bindMedia(){
   document.querySelectorAll<HTMLElement>('[data-media-panel]').forEach(panel=>{
     if(panel.dataset.bound)return;panel.dataset.bound='true';
-    const form=panel.parentElement?.querySelector<HTMLFormElement>('[data-article-editor]');
+    const form=panel.closest<HTMLFormElement>('[data-article-editor]')??panel.parentElement?.querySelector<HTMLFormElement>('[data-article-editor]');
     const body=form?.querySelector<HTMLTextAreaElement>('textarea[name=body]');
     const input=panel.querySelector<HTMLInputElement>('[data-media-upload]');
     const list=panel.querySelector<HTMLElement>('[data-media-list]');
     const status=panel.querySelector<HTMLElement>('[data-media-status]');
     if(!form||!body||!input||!list||!status)return;
-    const editor=form,textarea=body,upload=input,container=list,message=status;
+    const editor=form as HTMLFormElement&{ensureArticleSaved?:()=>Promise<string>},textarea=body,upload=input,container=list,message=status;
     let items:MediaItem[]=[],busy=false;
     const endpoint=()=>'/api/articles/'+encodeURIComponent(editor.dataset.articleId??'')+'/media';
     async function request(url:string,init?:RequestInit){
@@ -75,7 +77,7 @@ function bindMedia(){
       mark();
     }
     function controls(){
-      upload.disabled=busy||!editor.dataset.articleId;
+      upload.disabled=busy;
       container.querySelectorAll<HTMLButtonElement>('button').forEach(button=>button.disabled=busy);
     }
     async function perform(action:()=>Promise<void>){
@@ -85,12 +87,27 @@ function bindMedia(){
       catch(e){message.textContent=e instanceof Error?e.message:'Не удалось выполнить действие.';}
       finally{busy=false;controls();}
     }
+    // Mirrors the server's draft requirements so the author gets a precise hint instead of a failed save.
+    function missingDraftFields(){
+      const value=(name:string)=>String(new FormData(editor).get(name)??'').trim();
+      return ([['title','заголовок'],['body','текст статьи'],['author','автор'],['rights_status','основание для публикации']] as const)
+        .filter(([name])=>!value(name)).map(([,label])=>label);
+    }
     async function refresh(){if(!editor.dataset.articleId)return;await perform(async()=>{items=(await request(endpoint())).items;render();message.textContent='';});}
     editor.addEventListener('article:saved',()=>{controls();void refresh();});
     textarea.addEventListener('input',mark);
+    // Enter in alt/caption must not submit the surrounding article form.
+    panel.addEventListener('keydown',event=>{if(event.key==='Enter'&&event.target instanceof HTMLInputElement)event.preventDefault();});
     upload.addEventListener('change',()=>{
       const file=upload.files?.[0];if(!file)return;
       void perform(async()=>{
+        if(!editor.dataset.articleId){
+          const missing=missingDraftFields();
+          if(missing.length)throw new Error('Чтобы прикрепить иллюстрацию, черновик нужно сохранить. Заполни: '+missing.join(', ')+'.');
+          message.textContent='Сохраняем черновик…';
+          if(!editor.ensureArticleSaved)throw new Error('Сначала сохрани черновик.');
+          await editor.ensureArticleSaved();
+        }
         message.textContent='Сжимаем изображение…';
         const compressed=await compressMedia(file);
         message.textContent='Загружаем…';
