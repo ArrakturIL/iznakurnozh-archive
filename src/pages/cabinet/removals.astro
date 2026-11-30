@@ -49,7 +49,7 @@ const mobileDetail=!!requestId;
         <div class="cabinet-prose">{selected.reason}</div>
         {selected.resolvedAt&&<p class="account-note"><strong>Решение:</strong> {selected.status==='fulfilled'?(selected.articleStatus==='published'?'Ранее скрыт, затем восстановлен':'Материал скрыт'):'Заявление отклонено'} · {selected.resolverLogin??'Редакция'} · {selected.resolvedAt.slice(0,10)}{selected.resolutionReason&&' · '+selected.resolutionReason}</p>}
         {['pending','reviewing'].includes(selected.status)&&<form class="account-fields cabinet-decision" data-removal-review data-request-id={selected.id}>
-          <div class="account-field"><Field label="Обоснование решения" multiline  id={'explanation-'+selected.id} name="explanation" rows="3" maxlength="2000" required></Field>
+          <div class="account-field"><Field label="Обоснование решения" multiline  id={'explanation-'+selected.id} name="explanation" rows={3} maxlength="2000" required></Field>
           </div>
           <div class="cabinet-decision__actions">
             {selected.articleId&&<Button variant="danger"  type="submit" name="decision" value="hide">Скрыть материал</Button>}

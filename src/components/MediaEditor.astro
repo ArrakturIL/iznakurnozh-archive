@@ -10,7 +10,7 @@ const {articleId=''}=Astro.props;
     <h3 id="media-heading" class="media-panel__title">Иллюстрации <span class="media-panel__count" data-media-count>0 / {MEDIA_MAX_ACTIVE}</span></h3>
     <label class="media-panel__upload">
       <input id="media-upload" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" data-media-upload class="media-panel__file" aria-label="Добавить изображения" aria-describedby="media-hint"/>
-      <span class="account-action account-action--secondary media-panel__pick" aria-hidden="true">+ Добавить</span>
+      <span class="ui-button ui-button--secondary ui-button--md media-panel__pick" aria-hidden="true">+ Добавить</span>
     </label>
   </div>
   <p class="account-field__hint" id="media-hint">Можно сразу несколько и в любой момент. Картинки встанут в текст туда, где стоит курсор (или в конец), метками «[[рис. 1]]», «[[рис. 2]]»… — их можно переносить как обычный текст. Нажми на картинку, чтобы подписать.</p>

@@ -36,7 +36,7 @@ test('publish, edit privately, review differences and replace illustration',asyn
     const a=el.getBoundingClientRect(),w=wrap.getBoundingClientRect(),c=cell.getBoundingClientRect();
     return {lines:textRects.length,within:a.left>=w.left-1&&a.right<=w.right+1&&w.right<=c.right+1,font:getComputedStyle(el).textTransform};
    });
-   expect(layout.lines).toBe(1);expect(layout.within).toBe(true);expect(layout.font).toBe('none');
+   expect(layout.lines).toBe(1);expect(layout.within).toBe(true);expect(layout.font).toBe('uppercase');await expect(action).toHaveClass(/ui-button--secondary/);
    if(width!==320)await capture(row,'test-results/screenshots/edit-cabinet-'+width+'.jpg');
   }
   await action.click();

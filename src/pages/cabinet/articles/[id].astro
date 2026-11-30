@@ -96,7 +96,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
        <h2 class="account-panel__title">Обжалования</h2>
        {appeals.map(a=><div class="cabinet-appeal-entry"><p><strong>{a.status==='pending'?'На рассмотрении':a.status==='upheld'?'Удовлетворено':'Отклонено'}</strong> · {date(a.createdAt)}</p><p>{a.explanation}</p>{a.response&&<p><strong>Ответ редакции:</strong> {a.response}</p>}</div>)}
        {canAppeal&&<form class="account-fields" data-case-api={'/api/articles/'+encodeURIComponent(article.id)+'/appeal'}>
-         <Field label="Почему ты не согласен с решением?" multiline  name="explanation" id="appeal-explanation" rows="4" minlength="10" maxlength="2000" required placeholder="Укажи, какое решение оспариваешь и что редакция могла не учесть."></Field>
+         <Field label="Почему ты не согласен с решением?" multiline  name="explanation" id="appeal-explanation" rows={4} minlength="10" maxlength="2000" required placeholder="Укажи, какое решение оспариваешь и что редакция могла не учесть."></Field>
          <Field label="Ссылка на подтверждение" optional  name="evidenceUrl" id="appeal-evidence" type="url" placeholder="https://"/>
          <Button variant="primary" type="submit" >Оспорить решение</Button>
          <p data-case-status role="status" aria-live="polite"></p>

@@ -72,7 +72,7 @@ const done = Astro.url.searchParams.get('done');
           <a href={'/cabinet/articles/'+encodeURIComponent(selected.originalId)}>{selected.edit?'Карточка материала':'Карточка материала · изменить рубрику'}</a>
           {(!selected.edit||selected.edit.originalStatus==='published')?<form class="account-fields cabinet-decision" data-review-form data-article-id={selected.id} data-version={selected.version} data-review-edit={selected.edit?'true':'false'}>
             <div class="account-field">
-              <Field label="Комментарий автору" multiline  id={'reason-'+selected.id} name="reason" required minlength="5" maxlength="2000" rows="3" placeholder="Напиши коротко, почему текст можно публиковать и как проверены права. Если нужны правки или текст отклонён, объясни автору причину."></Field>
+              <Field label="Комментарий автору" multiline  id={'reason-'+selected.id} name="reason" required minlength="5" maxlength="2000" rows={3} placeholder="Напиши коротко, почему текст можно публиковать и как проверены права. Если нужны правки или текст отклонён, объясни автору причину."></Field>
             </div>
             {canModerate(account?.role??'user','approved') && <label><input name="rightsConfirmed" type="checkbox" value="yes"/> Я проверил права на публикацию.</label>}
             <div class="cabinet-decision__actions">

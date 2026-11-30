@@ -79,7 +79,7 @@ const editable = !stale && !!account && !unavailable && (!requestedId || !!artic
           </fieldset>
           <div class="cabinet-editor__actions"><EditorToolbar>
             <Button variant="primary" data-save-draft formnovalidate type="submit" disabled={!editable}>{edit?'Сохранить правку':'Сохранить черновик'}</Button>
-            <Button variant="primary" data-submit-article type="button" disabled>{edit?'Отправить правку на проверку':'Отправить на проверку'}</Button>
+            <Button variant="secondary" data-submit-article type="button" disabled>{edit?'Отправить правку на проверку':'Отправить на проверку'}</Button>
             <FormStatus data-article-status>{edit?'Правка открыта':article?'Черновик открыт':'Ещё не сохранено'}</FormStatus>
           </EditorToolbar></div>
         </form>
