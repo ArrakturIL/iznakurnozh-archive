@@ -6,7 +6,8 @@ import {mediaUrl,type MediaItem} from '../lib/media';
 interface Props{original:OwnArticle;edit:ArticleEdit;oldMedia:MediaItem[];newMedia:MediaItem[];rubrics:{slug:string;label:string}[]}
 const {original,edit,oldMedia,newMedia,rubrics}=Astro.props;
 const rubric=(slug:string|null)=>rubrics.find(r=>r.slug===slug)?.label??slug??'Без рубрики';
-const rights=(s:string)=>({own:'Авторство',permission:'Разрешение',review:'Требует проверки'}[s]??s);
+const rightsLabels:Record<string,string>={own:'Авторство',permission:'Разрешение',review:'Требует проверки'};
+const rights=(s:string)=>rightsLabels[s]??s;
 const fields=[['Заголовок',original.title,edit.title],['Рубрика',rubric(original.rubricSlug),rubric(edit.rubricSlug)],['Автор',original.attributedAuthor,edit.attributedAuthor],['Дата источника',original.publishedAtSource,edit.publishedAtSource],['Ссылка',original.sourceUrl,edit.sourceUrl],['Права',rights(original.rightsStatus),rights(edit.rightsStatus)]].filter(x=>x[1]!==x[2]);
 const diff=paragraphDiff(original.body,edit.body);
 const added=newMedia.filter(m=>!oldMedia.some(o=>o.id===m.id));

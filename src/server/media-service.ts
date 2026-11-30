@@ -14,6 +14,9 @@ export async function listArticleMedia(db:Reader,articleId:string):Promise<Media
   const result=await db.execute({sql:'SELECT '+FIELDS+' FROM media_files WHERE article_id=? AND deleted_at IS NULL ORDER BY created_at,id',args:[articleId]});
   return result.rows.map(project);
 }
+export async function listPublishedMedia(db:Reader,articleId:string):Promise<MediaItem[]>{
+  const result=await db.execute({sql:'SELECT '+FIELDS+' FROM media_files WHERE article_id=? AND deleted_at IS NULL AND pending_edit_id IS NULL ORDER BY created_at,id',args:[articleId]});return result.rows.map(project);
+}
 export async function mediaUsage(db:Reader):Promise<number>{
   return Number((await db.execute('SELECT coalesce(sum(bytes),0) AS n FROM media_files WHERE deleted_at IS NULL')).rows[0].n);
 }
@@ -47,7 +50,7 @@ export async function uploadMedia(db:Writer,actorId:string,articleId:string,byte
       const seq=Number((await tx.execute({sql:'SELECT coalesce(max(seq),0)+1 n FROM media_files WHERE article_id=?',args:[articleId]})).rows[0].n);
       await tx.execute({sql:"INSERT INTO media_files(id,seq,sha256,article_id,uploader_id,mime,width,height,bytes,data) VALUES(?,?,?,?,?,'image/webp',?,?,?,?)",args:[id,seq,sha,articleId,actorId,dims.width,dims.height,bytes.length,Buffer.from(bytes)]});
     }
-    if(editId)await tx.execute({sql:"INSERT INTO article_edit_media(edit_id,media_id,alt,caption,new_upload) SELECT ?,id,alt,caption,1 FROM media_files WHERE id=? ON CONFLICT(edit_id,media_id) DO UPDATE SET removed=0",args:[editId,id]});
+    if(editId){await tx.execute({sql:'UPDATE media_files SET pending_edit_id=? WHERE id=?',args:[editId,id]});await tx.execute({sql:"INSERT INTO article_edit_media(edit_id,media_id,alt,caption,new_upload) SELECT ?,id,alt,caption,1 FROM media_files WHERE id=? ON CONFLICT(edit_id,media_id) DO UPDATE SET removed=0",args:[editId,id]});}
     await audit(tx,actorId,articleId,'media.uploaded',id);
     const row=(await tx.execute({sql:'SELECT '+FIELDS+' FROM media_files WHERE id=?',args:[id]})).rows[0];
     await tx.commit();return {item:project(row),duplicate:!!existing};
@@ -101,7 +104,7 @@ export async function serveMedia(db:Reader,sha:string,viewerId:string|null,publi
   const missing=()=>new Response(null,{status:404,headers:base});
   if(!/^[0-9a-f]{64}$/.test(sha))return missing();
   const r=await db.execute({sql:`WITH candidates AS (
-      SELECT m.id,m.article_id,a.submitter_id,CASE WHEN ?=1 AND ${publicPredicate}
+      SELECT m.id,m.article_id,a.submitter_id,CASE WHEN ?=1 AND m.pending_edit_id IS NULL AND ${publicPredicate}
         AND (instr(char(10)||replace(a.body,char(13)||char(10),char(10))||char(10),char(10)||'[[рис:'||m.id||']]'||char(10))>0
           OR instr(char(10)||replace(a.body,char(13)||char(10),char(10))||char(10),char(10)||'[[рис. '||m.seq||']]'||char(10))>0
           OR instr(char(10)||replace(a.body,char(13)||char(10),char(10))||char(10),char(10)||'[[рис.'||m.seq||']]'||char(10))>0)

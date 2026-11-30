@@ -33,4 +33,6 @@ CREATE TABLE article_edit_media (
  new_upload INTEGER NOT NULL DEFAULT 0 CHECK(new_upload IN (0,1)),
  PRIMARY KEY(edit_id,media_id)
 );
+ALTER TABLE media_files ADD COLUMN pending_edit_id TEXT REFERENCES article_edits(id) ON DELETE SET NULL;
+CREATE INDEX idx_media_pending_edit ON media_files(pending_edit_id);
 INSERT INTO schema_migrations(version) VALUES ('0010_article_edits');
