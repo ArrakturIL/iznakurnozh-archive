@@ -1,4 +1,5 @@
 ---
+import {formatRuDate} from '../lib/ru-date';
 import EmptyState from './EmptyState/EmptyState.astro';
 import SearchSubmit from './SearchSubmit/SearchSubmit.astro';
 import SegmentedControl from './SegmentedControl/SegmentedControl.astro';
@@ -41,7 +42,7 @@ function filterUrl(slug: string) {
       <div class="grid">
         {articles.map(article => (
           <a class="post-card" href={`/archive/p/${encodeURIComponent(article.id)}`}>
-            <div class="post-card__head"><span>{article.author}</span><span>{article.publishedAt.slice(0,10)}</span></div>
+            <div class="post-card__head"><span>{article.author}</span><span>{formatRuDate(article.publishedAt)}</span></div>
             <small>{article.rubricLabel}</small>
             <h2 class="post-card__title">{article.title}</h2>
             <p class="post-card__excerpt">{article.body.slice(0,240)}</p>

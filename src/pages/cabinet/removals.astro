@@ -1,4 +1,5 @@
 ---
+import {formatRuDate} from '../../lib/ru-date';
 import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import Field from '../../components/Field/Field.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
@@ -37,18 +38,18 @@ const mobileDetail=!!requestId;
       <nav class="cabinet-master-detail__list" aria-label="Заявления"><h2>Заявления · {requests.length}</h2>
         {requests.map(item=><a class="cabinet-master-detail__item" href={'/cabinet/removals?item='+encodeURIComponent(item.id)} aria-current={selected?.id===item.id?'true':undefined}>
           <strong>{item.articleId?'Заявление по материалу':'Материал не найден'}</strong>
-          <span>{item.createdAt.slice(0,10)}</span><StatusChip status={item.status}/>
+          <span>{formatRuDate(item.createdAt)}</span><StatusChip status={item.status}/>
         </a>)}
       </nav>
       {selected&&<section class="cabinet-master-detail__detail">
         <a class="cabinet-master-detail__back" href="/cabinet/removals">← Все заявления</a>
         <h2>Заявление об изъятии</h2>
-        <p>Дата: {selected.createdAt.slice(0,10)}</p>
+        <p>Дата: {formatRuDate(selected.createdAt)}</p>
         <p>{selected.articleId?<TextLink href={'/cabinet/articles/'+encodeURIComponent(selected.articleId)}>Открыть материал</TextLink>:<TextLink href="/archive">Найти материал в архиве</TextLink>}</p>
         {selected.sourceUrl&&<p><TextLink href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Ссылка заявителя</TextLink></p>}
         <p class="account-note">Контакт: {selected.contact??'Не указан'}</p>
         <div class="cabinet-prose">{selected.reason}</div>
-        {selected.resolvedAt&&<p class="account-note"><strong>Решение:</strong> {selected.status==='fulfilled'?(selected.articleStatus==='published'?'Ранее скрыт, затем восстановлен':'Материал скрыт'):'Заявление отклонено'} · {selected.resolverLogin??'Редакция'} · {selected.resolvedAt.slice(0,10)}{selected.resolutionReason&&' · '+selected.resolutionReason}</p>}
+        {selected.resolvedAt&&<p class="account-note"><strong>Решение:</strong> {selected.status==='fulfilled'?(selected.articleStatus==='published'?'Ранее скрыт, затем восстановлен':'Материал скрыт'):'Заявление отклонено'} · {selected.resolverLogin??'Редакция'} · {formatRuDate(selected.resolvedAt)}{selected.resolutionReason&&' · '+selected.resolutionReason}</p>}
         {['pending','reviewing'].includes(selected.status)&&<form class="account-fields cabinet-decision" data-removal-review data-request-id={selected.id}>
           <div class="account-field"><Field label="Обоснование решения" multiline  id={'explanation-'+selected.id} name="explanation" rows={3} maxlength="2000" required></Field>
           </div>
