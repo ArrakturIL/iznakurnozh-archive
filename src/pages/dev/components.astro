@@ -10,7 +10,8 @@ import SelectField from "../../components/SelectField/SelectField.astro";
 import EmptyState from "../../components/EmptyState/EmptyState.astro";
 import FormStatus from "../../components/FormStatus/FormStatus.astro";
 import EditorToolbar from "../../components/EditorToolbar/EditorToolbar.astro";
-if(import.meta.env.PROD){Astro.response.status=404;return;}
+export const prerender=false;
+if(import.meta.env.PROD)return new Response(null,{status:404});
 ---
 <BaseLayout title="Компоненты — проверка разработки">
 <section class="component-showcase"><h1>Компоненты интерфейса</h1>
