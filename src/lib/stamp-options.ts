@@ -1,12 +1,11 @@
 /** Shared stamp palette and emblem artwork for the profile stamp and its picker. */
 import type { StampColor, StampEmblem } from '../server/profile-validation';
 
-export const STAMP_COLORS: ReadonlyArray<{ value: StampColor; label: string }> = [
-  { value: 'stamp', label: 'Фиолетовые чернила' },
-  { value: 'accent', label: 'Красный карандаш' },
-  { value: 'signal', label: 'Сигнальная лампа' },
-  { value: 'ink', label: 'Чёрная тушь' },
-];
+import {STAMP_INKS} from './stamp-inks';
+const inkLabels: Record<StampColor,string> = {
+  violet:'Фиолетовая',blue:'Синяя',red:'Красная',black:'Чёрная',
+};
+export const STAMP_COLORS = STAMP_INKS.map(value=>({value,label:inkLabels[value]}));
 
 /** Original line icons on a 24×24 grid, stroked with currentColor. */
 export const STAMP_EMBLEMS: ReadonlyArray<{ value: Exclude<StampEmblem, 'none'>; label: string; svg: string }> = [

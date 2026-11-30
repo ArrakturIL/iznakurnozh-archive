@@ -1,10 +1,27 @@
-/* Profile dossier and stamps reuse the approved NИИЧАВО token palette. */
-.profile-stamp{--stamp-color:var(--stamp);width:var(--profile-stamp-size);height:var(--profile-stamp-size);min-width:var(--profile-stamp-size);display:inline-flex;position:relative;align-items:center;justify-content:center;border:4px double currentColor;border-radius:50%;box-sizing:border-box;color:var(--stamp-color);font:500 clamp(18px,3vw,32px) var(--f-sign);transform:rotate(-5deg)}
-.profile-stamp--accent{--stamp-color:var(--accent)}
-.profile-stamp--signal{--stamp-color:var(--signal)}
-.profile-stamp--ink{--stamp-color:var(--ink)}
-.profile-stamp__emblem{position:absolute;width:28%;height:28%;bottom:3%;right:5%;background:var(--surface)}
-.profile-stamp__letters{font-size:min(calc(var(--profile-stamp-size)*.34),32px)}
+/* Profile stamp inks are physical pigment on paper, independent of the theme. */
+.profile-stamp,.swatch__dot{--stamp-ink-violet:#5B3F8C;--stamp-ink-blue:#2B4C8C;--stamp-ink-red:#B23A2E;--stamp-ink-black:#1F1D1A;--stamp-paper:#F3ECDD;--stamp-color:var(--stamp-ink-violet)}
+.profile-stamp{background:var(--stamp-paper);width:var(--profile-stamp-size);height:var(--profile-stamp-size);min-width:var(--profile-stamp-size);display:inline-flex;position:relative;align-items:center;justify-content:center;border-radius:50%;box-sizing:border-box;color:var(--stamp-color);font:500 clamp(18px,3vw,32px) var(--f-sign);transform:rotate(var(--stamp-angle,-5deg));isolation:isolate;--stamp-grain-size:64px;--stamp-pressure-light:.92;--stamp-grain:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cfilter%20id%3D%22g%22%20x%3D%220%22%20y%3D%220%22%20width%3D%22100%25%22%20height%3D%22100%25%22%20color-interpolation-filters%3D%22sRGB%22%3E%3CfeTurbulence%20type%3D%22fractalNoise%22%20baseFrequency%3D%22.72%22%20numOctaves%3D%222%22%20stitchTiles%3D%22stitch%22%2F%3E%3CfeColorMatrix%20type%3D%22matrix%22%20values%3D%220%200%200%200%201%200%200%200%200%201%200%200%200%200%201%201%200%200%200%200%22%2F%3E%3CfeComponentTransfer%3E%3CfeFuncA%20type%3D%22discrete%22%20tableValues%3D%22.12%20.24%20.55%20.87%201%201%201%201%201%201%22%2F%3E%3C%2FfeComponentTransfer%3E%3C%2Ffilter%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20filter%3D%22url(%23g)%22%2F%3E%3C%2Fsvg%3E")}
+.profile-stamp__ink{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:50%;mix-blend-mode:multiply;
+ -webkit-mask-image:var(--stamp-grain),linear-gradient(var(--stamp-pressure-angle,45deg),rgb(0 0 0 / var(--stamp-pressure-light)),#000 85%);
+ mask-image:var(--stamp-grain),linear-gradient(var(--stamp-pressure-angle,45deg),rgb(0 0 0 / var(--stamp-pressure-light)),#000 85%);
+ -webkit-mask-size:var(--stamp-grain-size) var(--stamp-grain-size),100% 100%;mask-size:var(--stamp-grain-size) var(--stamp-grain-size),100% 100%;
+ -webkit-mask-position:var(--stamp-noise-x) var(--stamp-noise-y),center;mask-position:var(--stamp-noise-x) var(--stamp-noise-y),center;
+ -webkit-mask-repeat:repeat,no-repeat;mask-repeat:repeat,no-repeat;-webkit-mask-composite:source-in;mask-composite:intersect}
+.profile-stamp__ring{position:absolute;inset:0;box-sizing:border-box;border:4px double currentColor;border-radius:50%;
+ -webkit-mask-image:var(--stamp-grain);mask-image:var(--stamp-grain);
+ -webkit-mask-size:var(--stamp-grain-size) var(--stamp-grain-size);mask-size:var(--stamp-grain-size) var(--stamp-grain-size);
+ -webkit-mask-position:calc(var(--stamp-noise-x) + 19px) calc(var(--stamp-noise-y) + 11px);mask-position:calc(var(--stamp-noise-x) + 19px) calc(var(--stamp-noise-y) + 11px)}
+.profile-stamp[data-stamp-size="56"],.profile-edit__preview .profile-stamp{--stamp-grain-size:44px;--stamp-pressure-light:.96}
+.profile-stamp[data-stamp-size="40"]{--stamp-grain-size:32px;--stamp-pressure-light:.98}
+.profile-stamp[data-stamp-size="40"] .profile-stamp__ring{border-width:3px;-webkit-mask-image:none;mask-image:none}
+.profile-edit[data-mode=view] .profile-edit__preview .profile-stamp{--stamp-grain-size:64px;--stamp-pressure-light:.92}
+
+.profile-stamp--violet{--stamp-color:var(--stamp-ink-violet)}
+.profile-stamp--blue{--stamp-color:var(--stamp-ink-blue)}
+.profile-stamp--red{--stamp-color:var(--stamp-ink-red)}
+.profile-stamp--black{--stamp-color:var(--stamp-ink-black)}
+.profile-stamp__emblem{position:absolute;width:28%;height:28%;bottom:7%;right:9%}
+.profile-stamp__letters{position:relative;font-size:min(calc(var(--profile-stamp-size)*.34),32px)}
 .profile-dossier{border:1px solid var(--line);border-left:12px solid var(--kraft);border-radius:6px;padding:28px;background:var(--surface);min-width:0}
 .profile-dossier__masthead{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
 .profile-dossier__identity{flex:1;min-width:0}
@@ -73,7 +90,7 @@
 .swatch{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);cursor:pointer;transition:border-color var(--m150,150ms) ease,background-color var(--m150,150ms) ease}
 .swatch:hover{border-color:color-mix(in srgb,var(--ink) 40%,var(--line))}
 .swatch__input,.emblem__input{position:absolute;opacity:0;pointer-events:none}
-.swatch__dot{flex:none;width:22px;height:22px;border-radius:50%;background:var(--stamp-color,var(--stamp));box-shadow:inset 0 0 0 3px var(--bg),0 0 0 1px var(--stamp-color,var(--stamp))}
+.swatch__dot{flex:none;width:22px;height:22px;border-radius:50%;background:var(--stamp-color);box-shadow:inset 0 0 0 3px var(--stamp-paper),0 0 0 1px var(--stamp-color)}
 .swatch__label{font:14px/1.3 var(--f-body)}
 .swatch:has(:checked){border-color:var(--ink);background:var(--surface);box-shadow:inset 0 0 0 1px var(--ink)}
 .swatch:has(:focus-visible),.emblem:has(:focus-visible){outline:2px solid var(--color-focus);outline-offset:2px}
@@ -147,4 +164,9 @@
 }
 @media(prefers-reduced-motion:reduce){
  .swatch,.emblem,.switch__track,.switch__thumb,.stamp-editor__preview .profile-stamp,.profile-edit .account-field__input{transition:none}
+}
+
+@media(max-width:640px){
+ .author-card .profile-stamp{--profile-stamp-size:40px!important;--stamp-grain-size:32px;--stamp-pressure-light:.98}
+ .author-card .profile-stamp__ring{border-width:3px;-webkit-mask-image:none;mask-image:none}
 }

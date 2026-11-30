@@ -2,6 +2,7 @@
 /** Progressive browser-only enhancement: no profile information is put in storage. */
 ---
 <script>
+  import {STAMP_INKS,DEFAULT_STAMP_COLOR,isStampColor} from '../lib/stamp-inks';
   type Entry={label:string;url:string};
   type Stamp={initials:string;color:string;emblem:string};
   type Draft={displayName:string;slug:string;position:string;occupation:string;location:string;
@@ -80,8 +81,8 @@
       setText('[data-profile-location]',draft.location,true);
       renderBio(draft.bio);renderLinks(draft.links);
       form.querySelectorAll<HTMLElement>('[data-profile-stamp]').forEach(avatar=>{
-        avatar.classList.remove('profile-stamp--stamp','profile-stamp--accent','profile-stamp--signal','profile-stamp--ink');
-        if(['stamp','accent','signal','ink'].includes(draft.avatar.color))avatar.classList.add('profile-stamp--'+draft.avatar.color);
+        avatar.classList.remove(...STAMP_INKS.map(color=>'profile-stamp--'+color));
+        avatar.classList.add('profile-stamp--'+(isStampColor(draft.avatar.color)?draft.avatar.color:DEFAULT_STAMP_COLOR));
         const letters=(draft.avatar.initials.trim()||name.split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('')).toUpperCase();
         const initials=avatar.querySelector<HTMLElement>('[data-profile-stamp-letters]');
         if(initials)initials.textContent=letters.slice(0,2);
