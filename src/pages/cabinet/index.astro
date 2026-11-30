@@ -1,4 +1,6 @@
 ---
+import EditActions from '../../components/EditActions.astro';
+import {getLatestEdit,type ArticleEdit} from '../../server/article-edits';
 import {countLabel} from '../../lib/plural.ru';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
@@ -14,6 +16,7 @@ Astro.response.headers.set('Cache-Control','private, no-store');
 Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
 let account = null;
 let ownArticles = [] as Awaited<ReturnType<typeof listOwnArticles>>;
+const edits=new Map<string,ArticleEdit|null>();
 let queueCount: number | null = null;
 let unavailable = false;
 const enabled = authEnabled();
@@ -22,6 +25,7 @@ if(enabled){
     account = await getCurrentAccount(database(),sessionCookieValue(Astro.request));
     if(account) {
       ownArticles = await listOwnArticles(database(),account.id);
+      for(const item of ownArticles)if(['published','hidden','removed'].includes(item.status))edits.set(item.id,await getLatestEdit(database(),item.id));
       if(can(account.role,'article:review')){
         try {const overview=await loadStaffOverview(database(),account.id);queueCount=overview.awaitingReview+overview.inReview;}
         catch { /* Queue indicator is optional. */ }
@@ -68,7 +72,7 @@ const dateLabel = (value:string|null) => value ? new Date(value).toLocaleDateStr
             <td data-label="Название"><a class="account-inline-link" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>{item.title}</a>{item.status==='changes_requested' && item.changeRequestComment && <p class="account-field__hint">Замечание редакции: {item.changeRequestComment}</p>}</td>
             <td data-label="Статус"><StatusChip status={item.status}/></td>
             <td data-label="Изменено"><time datetime={item.updatedAt}>{dateLabel(item.updatedAt)}</time></td>
-            <td data-label="Действие">{['draft','changes_requested'].includes(item.status) ? <a class="account-inline-link" href={'/cabinet/new?id='+encodeURIComponent(item.id)}>Редактировать</a> : item.status==='published' ? <a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(item.id)}>Открыть на сайте</a> : ['submitted','under_review'].includes(item.status)?'На проверке':<a class="account-inline-link" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>Просмотреть</a>}</td>
+            <td data-label="Действие">{['draft','changes_requested'].includes(item.status) ? <a class="account-inline-link" href={'/cabinet/new?id='+encodeURIComponent(item.id)}>Редактировать</a> : item.status==='published' ? <a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(item.id)}>Открыть на сайте</a> : ['submitted','under_review'].includes(item.status)?<a class="account-inline-link" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>На проверке</a>:<a class="account-inline-link" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>Просмотреть</a>}{['published','submitted','under_review','hidden','removed'].includes(item.status)&&<EditActions article={item} edit={edits.get(item.id)} compact/>}</td>
           </tr>)}</tbody>
         </table>
       </div> : <div class="cabinet-empty"><h2 class="account-panel__title">Пока пусто</h2><p>{filter.key==='all'?'У тебя ещё нет материалов.':'Материалов с таким статусом нет.'}</p><a class="account-action" href="/cabinet/new">Новый материал</a></div>}

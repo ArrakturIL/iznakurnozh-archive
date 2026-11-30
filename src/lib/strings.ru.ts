@@ -13,7 +13,7 @@ export const strings = {
 } as const;
 
 export const STATUS_LABELS: Record<string,string> = {
-  draft:'Черновик', submitted:'На проверке', under_review:'На проверке',
+  discarded:'Отменена', draft:'Черновик', submitted:'На проверке', under_review:'На проверке',
   changes_requested:'Нужны правки', approved:'Одобрено', published:'Опубликовано',
   rejected:'Отклонено', hidden:'Скрыто', removed:'Удалено',
   active:'Активен', suspended:'Доступ приостановлен',
@@ -26,6 +26,15 @@ export const ROLE_LABELS_UI = {
 export const EVENT_LABELS: Record<string,string> = {
   'page.updated':'изменил страницу сайта',
   'page.reverted':'восстановил версию страницы',
+  'article.withdrawn':'отозвал материал в черновики',
+  'article.edit.opened':'открыл правку опубликованного материала',
+  'article.edit.submit':'отправил правку на проверку',
+  'article.edit.withdraw':'отозвал правку',
+  'article.edit.discard':'отменил правку',
+  'article.edit.take':'взял правку на проверку',
+  'article.edit.approved':'одобрил правку',
+  'article.edit.rejected':'отклонил правку',
+  'article.edit.changes_requested':'вернул правку на доработку',
   'article.take':'взял материал на проверку',
   'article.approved':'опубликовал материал',
   'article.rejected':'отклонил материал',
@@ -54,4 +63,4 @@ export const EVENT_LABELS: Record<string,string> = {
 };
 export const APPEAL_LABELS: Record<string,string> = {pending:'На рассмотрении',upheld:'Удовлетворено',denied:'Отклонено'};
 
-export const AUTHOR_DECISION_EVENTS:ReadonlySet<string>=new Set(['article.approved','article.published','article.changes_requested','article.rejected','article.hidden','article.restored','article.rubric_changed','removal.hide','removal.reject','appeal.upheld','appeal.denied','removal.appeal.upheld','removal.appeal.denied']);
+export const AUTHOR_DECISION_EVENTS:ReadonlySet<string>=new Set(['article.withdrawn','article.edit.opened','article.edit.submit','article.edit.withdraw','article.edit.discard','article.edit.take','article.edit.approved','article.edit.rejected','article.edit.changes_requested','article.approved','article.published','article.changes_requested','article.rejected','article.hidden','article.restored','article.rubric_changed','removal.hide','removal.reject','appeal.upheld','appeal.denied','removal.appeal.upheld','removal.appeal.denied']);

@@ -15,7 +15,8 @@
       const status = form.parentElement?.querySelector<HTMLElement>('[data-article-status]');
       const save = form.querySelector<HTMLButtonElement>('[data-save-draft]');
       const submit = form.querySelector<HTMLButtonElement>('[data-submit-article]');
-      if (!status || !save || !submit) return;
+      if (!status || !save || !submit || form.dataset.editorEditable==='false') return;
+      const editId=form.dataset.editId||'';
       let articleId = form.dataset.articleId || '';
       let version = Number(form.dataset.articleVersion || '0');
       let dirty = false;
@@ -85,8 +86,8 @@
         status.textContent = 'Сохранение черновика…';
         try {
           const article = await send(
-            articleId ? `/api/articles/${encodeURIComponent(articleId)}` : '/api/articles',
-            articleId ? 'PATCH' : 'POST', { ...payload(), ...(articleId ? { version } : {}) },
+            editId ? `/api/articles/${encodeURIComponent(articleId)}/edit` : articleId ? `/api/articles/${encodeURIComponent(articleId)}` : '/api/articles',
+            editId?'POST':articleId ? 'PATCH' : 'POST', { ...payload(), ...(articleId ? { version } : {}), ...(editId?{editId,action:'save'}:{}) },
           );
           articleId = article.id;
           version = article.version;
@@ -118,7 +119,7 @@
         submit.disabled = true;
         status.textContent = 'Отправка на проверку…';
         try {
-          await send(`/api/articles/${encodeURIComponent(articleId)}/submit`, 'POST', { version });
+          await send(`/api/articles/${encodeURIComponent(articleId)}/${editId?'edit':'submit'}`, 'POST', {version,...(editId?{editId,action:'submit'}:{})});
           dirty = false;
           window.location.assign('/cabinet');
         } catch (error) {
