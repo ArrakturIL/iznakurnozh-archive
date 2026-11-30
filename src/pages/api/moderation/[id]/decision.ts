@@ -1,3 +1,4 @@
+import {purgeArticleMediaCache} from '../../../../server/media-cache';
 import type { APIRoute } from 'astro';
 import { reviewArticle, ReviewDenied, ReviewConflict, ReviewValidationError, type ReviewAction } from '../../../../server/moderation-service';
 import { requireAccount } from '../../../../server/require-account';
@@ -17,6 +18,7 @@ export const POST: APIRoute = async ({ request, params }) => {
     return jsonResult(400, { error: 'Неверные параметры решения.' });
   try {
     const result = await reviewArticle(database(), account.id, params.id, body.version, body.action as ReviewAction, body.reason, body.rightsConfirmed === true);
+    if(body.action==='hidden')await purgeArticleMediaCache(params.id);
     return jsonResult(200, { article: result });
   } catch (error) {
     if (error instanceof ReviewDenied) return jsonResult(403, { error: error.message });

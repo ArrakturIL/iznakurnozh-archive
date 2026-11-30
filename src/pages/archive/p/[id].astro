@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ArticleBody from '../../../components/ArticleBody.astro';
+import {listArticleMedia} from '../../../server/media-service';
 import AuthorTeaser from '../../../components/AuthorTeaser.astro';
 import '../../../styles/post.css';
 import '../../../styles/profile.css';
@@ -15,12 +17,13 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 Astro.response.headers.set('X-Robots-Tag', 'noindex');
 const id = Astro.params.id ?? '';
 let article = null;
+let media:Awaited<ReturnType<typeof listArticleMedia>>=[];
 let author = null;
 let staff = false;
 if (publicArchiveEnabled()) {
   try {
     article = await getPublishedArticle(database(), id);
-    if(article) author=await authorForPublishedArticle(database(),id);
+    if(article){author=await authorForPublishedArticle(database(),id);media=await listArticleMedia(database(),id);}
   } catch { Astro.response.status = 503; }
 }
 if (article && sessionCookieValue(Astro.request)) {
@@ -46,7 +49,7 @@ if (article) Astro.response.headers.delete('X-Robots-Tag');
         </dl>
         {staff && <a href={'/cabinet/articles/'+article.id}>Редакционная карточка · изменить рубрику</a>}
         <h1 class="post__title">{article.title}</h1>
-        <div class="prose" style="white-space:pre-wrap">{article.body}</div>
+        <ArticleBody body={article.body} items={media}/>
         {author&&<AuthorTeaser profile={author}/>}
         <p><a href={`/removal?url=${encodeURIComponent(Astro.url.origin + '/archive/p/' + article.id)}`}>Заявление об изъятии текста</a></p>
       </div></div>

@@ -1,5 +1,7 @@
 ---
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
+import ArticleBody from '../../components/ArticleBody.astro';
+import {listArticleMedia} from '../../server/media-service';
 import StatusChip from '../../components/StatusChip.astro';
 import '../../styles/account.css';
 import ModerationEnhancer from '../../components/ModerationEnhancer.astro';
@@ -24,6 +26,8 @@ if (authEnabled()) {
 const allowed = !!account && can(account.role,'article:review');
 const requestId = Astro.url.searchParams.get('item');
 const selected = articles.find(a=>a.id===requestId) ?? articles[0];
+let media:Awaited<ReturnType<typeof listArticleMedia>>=[];
+if(allowed&&selected){try{media=await listArticleMedia(database(),selected.id);}catch{unavailable=true;}}
 const mobileDetail = !!requestId;
 const done = Astro.url.searchParams.get('done');
 ---
@@ -46,7 +50,7 @@ const done = Astro.url.searchParams.get('done');
           <p class="account-note">Автор: {selected.attributedAuthor}</p>
           {selected.sourceUrl && <p><a class="account-inline-link" href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Открыть источник</a></p>}
           <p><StatusChip status={selected.status}/> · {selected.rightsStatus==='own'?'Заявлено авторство':selected.rightsStatus==='permission'?'Заявлено разрешение':'Права требуют проверки'}</p>
-          <div class="cabinet-prose">{selected.body}</div>
+          <ArticleBody body={selected.body} items={media} staff className="cabinet-prose"/>
           <a href={'/cabinet/articles/'+encodeURIComponent(selected.id)}>Карточка материала · изменить рубрику</a>
           <form class="account-fields cabinet-decision" data-review-form data-article-id={selected.id} data-version={selected.version}>
             <div class="account-field">

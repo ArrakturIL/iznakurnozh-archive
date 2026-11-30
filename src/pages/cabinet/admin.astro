@@ -34,6 +34,7 @@ if(account && can(account.role,'user:manage') && !unavailable){
     <header class="account-head"><h1 class="account-title">Сводка редакции</h1><p class="account-intro">Задачи на проверке и состояние архива.</p></header>
     {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Нужны права редакции.'}</p></section>:overview?<div>
       <div class="cabinet-stats">
+        <div class="cabinet-stat"><strong>{(overview.mediaBytes/1_000_000).toLocaleString('ru-RU',{maximumFractionDigits:1})} МБ</strong><span>Иллюстрации · из 4 ГБ</span></div>
         <a class="cabinet-stat" href="/cabinet/moderation"><strong>{overview.awaitingReview+overview.inReview}</strong><span>На проверке</span></a>
         <a class="cabinet-stat" href="/cabinet/removals"><strong>{overview.pendingRemovals}</strong><span>Изъятия</span></a>
         {overview.pendingArticleAppeals!==null&&overview.pendingRemovalAppeals!==null&&<a class="cabinet-stat" href="/cabinet/appeals"><strong>{overview.pendingArticleAppeals+overview.pendingRemovalAppeals}</strong><span>Обжалования на рассмотрении</span><small>Статей: {overview.pendingArticleAppeals} · Изъятий: {overview.pendingRemovalAppeals}</small></a>}

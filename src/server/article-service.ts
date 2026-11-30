@@ -1,6 +1,7 @@
 /** Private draft lifecycle. No publication action is exposed to submitters. */
 import { randomUUID } from 'node:crypto';
 import type { Client, Row } from '@libsql/client';
+import {validateMediaReferences} from './media-service.ts';
 
 export interface DraftInput {
   rubricSlug?: string | null;
@@ -175,22 +176,22 @@ export async function updateDraft(
 }
 
 export async function submitArticle(
-  db: Pick<Client, 'execute'>, userId: string, id: string, version: number,
+  db: Pick<Client, 'execute'|'transaction'>, userId: string, id: string, version: number,
 ): Promise<OwnArticle> {
   if (!Number.isSafeInteger(version) || version < 1) throw new DraftNotEditableError();
-  const result = await db.execute({
-    sql: `UPDATE articles SET status = 'submitted', submitted_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'),
-      updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), version = version + 1
-      WHERE id = ? AND submitter_id = ? AND version = ?
-      AND rubric_slug IN (SELECT slug FROM rubrics) AND status IN ('draft','changes_requested')`,
-    args: [id, userId, version],
-  });
-  if (result.rowsAffected !== 1) {
-    const own = await getOwnArticle(db, userId, id);
-    if (own?.version === version && ['draft','changes_requested'].includes(own.status) && !own.rubricSlug)
-      throw new ArticleValidationError('Выберите рубрику.');
-    throw new DraftNotEditableError();
-  }
+  const tx=await db.transaction('write');
+  try{
+    const own=await getOwnArticle(tx,userId,id);
+    if(!own||own.version!==version||!['draft','changes_requested'].includes(own.status))throw new DraftNotEditableError();
+    await validateRubric(tx,own.rubricSlug,true);
+    const problem=await validateMediaReferences(tx,id,own.body);
+    if(problem)throw new ArticleValidationError(problem);
+    const result=await tx.execute({sql:`UPDATE articles SET status='submitted',submitted_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+      updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1
+      WHERE id=? AND submitter_id=? AND version=? AND status IN ('draft','changes_requested')`,args:[id,userId,version]});
+    if(result.rowsAffected!==1)throw new DraftNotEditableError();
+    await tx.commit();
+  }catch(e){await tx.rollback().catch(()=>{});throw e;}
   const submitted = await getOwnArticle(db, userId, id);
   if (!submitted) throw new Error('Submitted article not found');
   return submitted;

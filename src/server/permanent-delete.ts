@@ -17,6 +17,7 @@ export async function permanentlyDeleteArticle(
     const a=await tx.execute({sql:"SELECT id,version FROM articles WHERE id=?",args:[articleId]});
     if(!a.rows[0]||Number(a.rows[0].version)!==expectedVersion)throw new AppealConflict();
     // Dependent editorial copies are removed in the same transaction.
+    await tx.execute({sql:"DELETE FROM media_files WHERE article_id=?",args:[articleId]});
     await tx.execute({sql:"DELETE FROM article_appeals WHERE article_id=?",args:[articleId]});
     await tx.execute({sql:"DELETE FROM article_revisions WHERE article_id=?",args:[articleId]});
     await tx.execute({sql:"DELETE FROM reviews WHERE article_id=?",args:[articleId]});

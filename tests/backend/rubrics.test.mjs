@@ -36,6 +36,7 @@ for (const seeded of [false,true]) test('rubric migration and lifecycle, seeded=
     for (let i=0;i<3;i++) sqlite.prepare("INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,status,rights_verified_by,rights_verified_at,published_at) VALUES(?,'writer','Legacy','Author','Text','own','published','staff','2026','2026')").run(String(i));
   }
   apply('0006_rubrics.sql');
+  apply('0007_media.sql');
   if (!seeded) users();
   const db=client(sqlite);
   assert.equal(sqlite.prepare('SELECT count(*) AS n FROM articles WHERE rubric_slug IS NULL').get().n,seeded?3:0);

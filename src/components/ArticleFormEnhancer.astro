@@ -64,10 +64,13 @@
           );
           articleId = article.id;
           version = article.version;
+          form.dataset.articleId=articleId;
+          form.dataset.articleVersion=String(version);
           dirty = false;
           status.textContent = 'Сохранено в ' + new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
           submit.disabled = false;
           history.replaceState(null, '', '/cabinet/new?id=' + encodeURIComponent(articleId));
+          form.dispatchEvent(new CustomEvent('article:saved'));
         } catch (error) {
           status.textContent = error instanceof Error ? error.message : 'Не удалось сохранить черновик.';
         } finally { save.disabled = false; }

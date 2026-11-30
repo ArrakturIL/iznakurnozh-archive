@@ -1,3 +1,4 @@
+import {purgeArticleMediaCache} from '../../../../../server/media-cache';
 import type {APIRoute} from 'astro';
 import {requireAccount} from '../../../../../server/require-account';
 import {database} from '../../../../../server/db';
@@ -14,6 +15,7 @@ export const POST:APIRoute=async({request,params})=>{
   if(typeof data.version!=='number')return jsonResult(400,{error:'Неверная версия материала.'});
   try{
     await permanentlyDeleteArticle(database(),account.id,params.id,data.version,data.confirmation,data.reason);
+    await purgeArticleMediaCache(params.id);
     return jsonResult(200,{ok:true});
   }catch(err){
     if(err instanceof AppealDenied)return jsonResult(403,{error:err.message});

@@ -109,7 +109,7 @@ export async function listRemovalRequests(
 export async function resolveRemoval(
   db: Pick<Client,'transaction'>, actorId: string, requestId: string,
   decision: 'hide' | 'reject', explanation: string,
-): Promise<void> {
+): Promise<string|null> {
   if (typeof explanation !== 'string' || explanation.trim().length < 5 || explanation.length > 2000)
     throw new RemovalValidationError('Добавь обоснование решения.');
   if (decision !== 'hide' && decision !== 'reject') throw new RemovalValidationError();
@@ -143,6 +143,7 @@ export async function resolveRemoval(
       args:[randomUUID(),actorId,'removal.'+decision,'removal_request',requestId,explanation.trim()],
     });
     await tx.commit();
+    return decision==='hide'?target:null;
   } catch(error){await tx.rollback().catch(()=>{});throw error;}
 }
 
