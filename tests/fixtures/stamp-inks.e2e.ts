@@ -108,7 +108,8 @@ for(const width of (baseline?[375]:[375,1280])){
         expect(textures.length).toBe(2);
         expect(new Set(textures).size).toBe(1);
         expect(textures[0]).toContain('feTurbulence');
-        await expect(page.locator('svg filter,svg mask')).toHaveCount(0);
+        // Scoped to stamps: the Astro dev toolbar injects its own SVG filters in dev mode.
+        await expect(page.locator('.profile-stamp filter,.profile-stamp mask')).toHaveCount(0);
         await page.evaluate(()=>document.fonts.ready);
         await page.locator('.grid').screenshot({path:join(screenshotDir,prefix+'-authors.png'),animations:'disabled',scale:'device'});
         await page.goto('/archive/p/00000000-0000-4000-8000-000000000001');
