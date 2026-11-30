@@ -65,7 +65,7 @@ function bind(){
     details.append(summary,h,content,button);history.append(details);
    }
   };
-  async function save(change:Record<string,unknown>){
+  const save=async(change:Record<string,unknown>)=>{
    if(busy)return;busy=true;status.textContent='Сохраняем…';root.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=true);title.readOnly=true;body.readOnly=true;
    try{
     const r=await fetch('/api/pages/'+encodeURIComponent(root.dataset.slug??''),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({version,...change})});
@@ -74,7 +74,7 @@ function bind(){
     version=result.page.version;root.dataset.version=String(version);title.value=result.page.title;body.value=result.page.body;dirty=false;render();drawHistory(result.history);status.textContent='Сохранено · версия '+version;
    }catch(e){status.textContent=e instanceof Error?e.message:'Не удалось сохранить страницу.';}
    finally{busy=false;title.readOnly=false;body.readOnly=false;root.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=false);}
-  }
+  };
   form.addEventListener('input',()=>{dirty=true;render();});
   form.addEventListener('submit',event=>{event.preventDefault();void save({title:title.value,body:body.value});});
   history.addEventListener('click',event=>{const button=event.target instanceof Element?event.target.closest<HTMLButtonElement>('[data-revert]'):null;if(button&&!busy&&confirm('Вернуть эту версию? Будет создана новая редакция.'))void save({revertTo:Number(button.dataset.revert)});});
