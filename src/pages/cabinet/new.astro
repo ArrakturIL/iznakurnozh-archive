@@ -5,6 +5,7 @@ import '../../styles/account.css';
 import ArticleFormEnhancer from '../../components/ArticleFormEnhancer.astro';
 import { authEnabled, database } from '../../server/db';
 import { getCurrentAccount } from '../../server/account-service';
+import { listRubrics } from '../../server/public-articles';
 import { getOwnArticle } from '../../server/article-service';
 import { sessionCookieValue } from '../../server/http';
 
@@ -13,11 +14,13 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
 const enabled = authEnabled();
 let account = null;
 let article = null;
+let rubrics: Awaited<ReturnType<typeof listRubrics>> = [];
 let unavailable = false;
 const requestedId = Astro.url.searchParams.get('id');
 if (enabled) {
   try {
     account = await getCurrentAccount(database(), sessionCookieValue(Astro.request));
+    if (account) rubrics = await listRubrics(database());
     if (account && requestedId) article = await getOwnArticle(database(), account.id, requestedId);
   } catch { unavailable = true; }
 }
@@ -42,6 +45,13 @@ const editable = !!account && !unavailable && (!requestedId || !!article && ['dr
           <div class="account-field">
             <label class="account-field__label" for="article-title">Заголовок</label>
             <input class="account-field__input" id="article-title" name="title" type="text" maxlength="250" value={article?.title ?? ''} required />
+          </div>
+          <div class="account-field">
+            <label class="account-field__label" for="rubric">Рубрика</label>
+            <select class="account-field__input" name="rubric" id="rubric" required>
+              <option value="">Выберите рубрику</option>
+              {rubrics.map(r => <option value={r.slug} selected={r.slug === article?.rubricSlug}>{r.label}</option>)}
+            </select>
           </div>
           <div class="account-field">
             <label class="account-field__label" for="article-text">Текст статьи</label>
@@ -74,7 +84,7 @@ const editable = !!account && !unavailable && (!requestedId || !!article && ['dr
           </div>
           </fieldset>
           <div class="cabinet-editor__actions">
-            <button class="account-action account-action--secondary" data-save-draft type="submit" disabled={!editable}>Сохранить черновик</button>
+            <button class="account-action account-action--secondary" data-save-draft formnovalidate type="submit" disabled={!editable}>Сохранить черновик</button>
             <button class="account-action" data-submit-article type="button" disabled>Отправить на проверку</button>
             <span class="account-field__hint" data-article-status role="status" aria-live="polite">{article ? "Черновик открыт" : "Ещё не сохранено"}</span>
           </div>

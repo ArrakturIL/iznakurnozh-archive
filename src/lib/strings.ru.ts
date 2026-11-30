@@ -28,6 +28,7 @@ export const EVENT_LABELS: Record<string,string> = {
   'article.approved':'опубликовал материал',
   'article.rejected':'отклонил материал',
   'article.changes_requested':'вернул материал на правки',
+  'article.rubric_changed':'изменил рубрику',
   'article.hidden':'скрыл материал',
   'role.changed':'изменил роль пользователя',
   'user.status_changed':'изменил доступ пользователя',

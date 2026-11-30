@@ -40,7 +40,7 @@ export interface PublicProfile {
   count: number;
   years: string[];
   firstPublication: string | null;
-  articles: {id:string;title:string;publishedAt:string}[];
+  articles: {id:string;title:string;rubricLabel:string;publishedAt:string}[];
 }
 const avatarDefault: ProfileAvatar = { initials: '', color: DEFAULT_STAMP_COLOR, emblem: 'none' };
 function decodeLinks(value: unknown): ProfileLink[] {
@@ -164,14 +164,14 @@ export async function publicDossierForUser(db: Pick<Client,'execute'>,userId:str
   const row=user.rows[0];
   if (!row || !isRole(row.role)) return null;
   const articles=await db.execute({
-    sql:'SELECT a.id,a.title,a.published_at,coalesce(a.source_published_at,a.published_at) AS dated FROM articles a '+
+    sql:'SELECT a.id,a.title,(SELECT label FROM rubrics WHERE slug=a.rubric_slug) AS rubric_label,a.published_at,coalesce(a.source_published_at,a.published_at) AS dated FROM articles a '+
       'JOIN authors au ON au.id=a.author_id WHERE au.linked_user_id=? AND '+articleVisiblePredicate('a')+
       ' ORDER BY a.published_at DESC,a.id DESC LIMIT 100',
     args:[userId],
   });
   const hidden=row.hidden_by_staff_at!==null;
   const name=!hidden && row.display_name?String(row.display_name):String(row.login);
-  const items=articles.rows.map(a=>({id:String(a.id),title:String(a.title),publishedAt:String(a.published_at)}));
+  const items=articles.rows.map(a=>({id:String(a.id),title:String(a.title),rubricLabel:String(a.rubric_label ?? 'Без рубрики'),publishedAt:String(a.published_at)}));
   const years=[...new Set(articles.rows.map(a=>String(a.dated).slice(0,4)))].sort();
   const dates=articles.rows.map(a=>String(a.dated)).sort();
   return {
@@ -225,7 +225,7 @@ export async function authorForPublishedArticle(db:Pick<Client,'execute'>, artic
 }
 export interface PublicAuthorCard { name:string;slug:string|null;position:string;initials:string;color:ProfileAvatar['color'];emblem:ProfileAvatar['emblem'];count:number;linked:boolean;hidden:boolean }
 export interface ArchiveAuthorDossier {
-  name:string; slug:string; articles:{id:string;title:string;publishedAt:string}[];
+  name:string; slug:string; articles:{id:string;title:string;rubricLabel:string;publishedAt:string}[];
 }
 export function archiveAuthorSlug(name:string,id:string):string {
   const suffix=id.replace(/[^a-z0-9]/gi,'').slice(-6).toLowerCase() || 'archive';
@@ -240,12 +240,12 @@ export async function getArchiveOnlyDossier(db:Pick<Client,'execute'>,slug:strin
     const id=String(row.id),name=String(row.display_name);
     if (archiveAuthorSlug(name,id)!==slug) continue;
     const articles=await db.execute({
-      sql:'SELECT a.id,a.title,a.published_at FROM articles a WHERE a.author_id=? AND '+
+      sql:'SELECT a.id,a.title,(SELECT label FROM rubrics WHERE slug=a.rubric_slug) AS rubric_label,a.published_at FROM articles a WHERE a.author_id=? AND '+
         articleVisiblePredicate('a')+' ORDER BY a.published_at DESC LIMIT 100',args:[id],
     });
     if (!articles.rows.length) return null;
     return {name,slug,articles:articles.rows.map(a=>({
-      id:String(a.id),title:String(a.title),publishedAt:String(a.published_at),
+      id:String(a.id),title:String(a.title),rubricLabel:String(a.rubric_label ?? 'Без рубрики'),publishedAt:String(a.published_at),
     }))};
   }
   return null;

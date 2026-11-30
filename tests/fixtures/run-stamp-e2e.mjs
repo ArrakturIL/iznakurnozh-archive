@@ -12,7 +12,7 @@ const db=createClient({url});
 const baseline=process.env.STAMP_BASELINE==='1';
 try{
   const migrations=['0001_initial','0002_article_appeals','0003_removal_appeals','0004_author_profiles'];
-  if(!baseline)migrations.push('0005_stamp_inks');
+  if(!baseline)migrations.push('0005_stamp_inks','0006_rubrics');
   for(const migration of migrations)await db.executeMultiple(readFileSync('db/migrations/'+migration+'.sql','utf8'));
   const key=join(dir,'localhost.key'),cert=join(dir,'localhost.crt');
   execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost','-keyout',key,'-out',cert],{stdio:'ignore'});

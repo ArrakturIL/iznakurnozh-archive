@@ -17,7 +17,7 @@ async function setup(t) {
   const db=createClient({url:'file:'+join(dir,'db.sqlite')});
   t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
   await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql','utf8'));
-  for (const migration of ['0002_article_appeals','0003_removal_appeals','0004_author_profiles']) {
+  for (const migration of ['0002_article_appeals','0003_removal_appeals','0004_author_profiles','0006_rubrics']) {
     await db.executeMultiple(readFileSync('db/migrations/'+migration+'.sql','utf8'));
   }
   for (const [id,login,role] of [['owner','немо','superuser'],['member','автор','user'],['editor','редактор','moderator'],['other','другой','user']]) {

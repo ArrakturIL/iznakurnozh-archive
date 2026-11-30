@@ -14,6 +14,7 @@ test('hidden, removed and unverified texts never appear in article, search, auth
  const db=createClient({url:'file:'+join(dir,'public.sqlite')});
  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
  await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql','utf8'));
+ await db.executeMultiple(readFileSync('db/migrations/0006_rubrics.sql','utf8'));
   await db.executeMultiple(readFileSync('db/migrations/0004_author_profiles.sql','utf8'));
  for(const [id,role] of [['writer','user'],['editor','admin']])
    await db.execute({sql:'INSERT INTO users(id,login,email,password_hash,role) VALUES(?,?,?,?,?)',args:[id,id,id+'@example.org','testhash',role]});

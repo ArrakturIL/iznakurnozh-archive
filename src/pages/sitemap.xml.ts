@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import {database} from '../server/db';
-import {publicArchiveEnabled} from '../server/public-articles';
+import {publicArchiveEnabled,listRubrics} from '../server/public-articles';
 import {publishedArticlePaths} from '../server/public-sitemap';
 import {listPublicAuthorCards} from '../server/profile-service';
 export const prerender=false;
@@ -10,6 +10,8 @@ export const GET:APIRoute=async({request})=>{
   if(publicArchiveEnabled()){
     try {
       urls.push(...await publishedArticlePaths(database()));
+      const rubrics=await listRubrics(database());
+      urls.push(...rubrics.filter(r=>r.count>0).map(r=>'/archive/r/'+r.slug));
       const authors=await listPublicAuthorCards(database());
       urls.push(...authors.filter(a=>a.linked&&!a.hidden&&a.count>0&&a.slug).map(a=>'/authors/'+encodeURIComponent(a.slug!)));
 

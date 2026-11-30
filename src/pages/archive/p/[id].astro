@@ -3,6 +3,9 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import AuthorTeaser from '../../../components/AuthorTeaser.astro';
 import '../../../styles/post.css';
 import '../../../styles/profile.css';
+import { getCurrentAccount } from '../../../server/account-service';
+import { sessionCookieValue } from '../../../server/http';
+import { can } from '../../../server/roles';
 import { database } from '../../../server/db';
 import { getPublishedArticle, publicArchiveEnabled } from '../../../server/public-articles';
 import { authorForPublishedArticle } from '../../../server/profile-service';
@@ -13,11 +16,17 @@ Astro.response.headers.set('X-Robots-Tag', 'noindex');
 const id = Astro.params.id ?? '';
 let article = null;
 let author = null;
+let staff = false;
 if (publicArchiveEnabled()) {
   try {
     article = await getPublishedArticle(database(), id);
     if(article) author=await authorForPublishedArticle(database(),id);
   } catch { Astro.response.status = 503; }
+}
+if (article && sessionCookieValue(Astro.request)) {
+  const account = await getCurrentAccount(database(),sessionCookieValue(Astro.request)).catch(()=>null);
+  staff = !!account && can(account.role,'article:review');
+  Astro.response.headers.set('Cache-Control','private, no-store');
 }
 if (!article && Astro.response.status !== 503) Astro.response.status = 404;
 if (article) Astro.response.headers.delete('X-Robots-Tag');
@@ -29,11 +38,13 @@ if (article) Astro.response.headers.delete('X-Robots-Tag');
       <div class="case__tab">Архивный материал</div>
       <div class="case__folder"><div class="case__sheet">
         <dl class="form">
+          <div class="form__cell"><dt class="form__label">Рубрика</dt><dd class="form__value">{article.rubricSlug ? <a href={'/archive/r/'+article.rubricSlug}>{article.rubricLabel}</a> : article.rubricLabel}</dd></div>
           <div class="form__cell"><dt class="form__label">Автор</dt><dd class="form__value">{article.author}</dd></div>
           <div class="form__cell"><dt class="form__label">В архиве с</dt><dd class="form__value">{article.publishedAt.slice(0,10)}</dd></div>
           {article.sourcePublishedAt && <div class="form__cell"><dt class="form__label">Дата источника</dt><dd class="form__value">{article.sourcePublishedAt}</dd></div>}
           {article.sourceUrl && <div class="form__cell"><dt class="form__label">Источник</dt><dd class="form__value"><a href={article.sourceUrl} rel="noopener noreferrer">{article.sourceUrl}</a></dd></div>}
         </dl>
+        {staff && <a href={'/cabinet/articles/'+article.id}>Редакционная карточка · изменить рубрику</a>}
         <h1 class="post__title">{article.title}</h1>
         <div class="prose" style="white-space:pre-wrap">{article.body}</div>
         {author&&<AuthorTeaser profile={author}/>}

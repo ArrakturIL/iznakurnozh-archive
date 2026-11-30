@@ -1,0 +1,56 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/archive.css';
+import type {loadArchive} from '../server/archive-page';
+type Props = Awaited<ReturnType<typeof loadArchive>>;
+const {canonicalSlug,current,missing,selected,articles,rubrics,unavailable}=Astro.props;
+function filterUrl(slug: string) {
+  const params = new URLSearchParams(Astro.url.searchParams);
+  if (slug) params.set('rubric',slug); else params.delete('rubric');
+  return '/archive' + (params.size ? '?' + params : '');
+}
+---
+<BaseLayout canonicalPath={current ? '/archive/r/'+current.slug : undefined} title={canonicalSlug ? (current?.label ?? "Рубрика не найдена") + " — Изнакурнож" : "Изнакурнож — архив"}>
+  <div class="crumbs"><a href="/">Главная</a> / Архив</div>
+  <div class="kicker" style="margin-top:18px">Генеральный каталог · все фонды</div>
+  <h1 class="page-title">{canonicalSlug ? current?.label ?? "Рубрика не найдена" : "Архив"}</h1>
+  {unavailable ? <p role="status">Каталог временно недоступен.</p> : missing ? null : (
+    <>
+      {canonicalSlug && <p>Материалов в рубрике: {current?.count}</p>}
+      <nav class="rubric-tabs" aria-label="Рубрики архива">
+        {[{slug:"",label:"Все рубрики"},...rubrics].map(r => <a href={filterUrl(r.slug)} aria-current={selected === r.slug ? "page" : undefined}>{r.label}</a>)}
+      </nav>
+      <form method="get" action="/archive" class="filter-bar" aria-label="Поиск опубликованных статей">
+        {selected && <input type="hidden" name="rubric" value={selected}/>}
+        <div class="field">
+          <label class="field__label" for="live-query">Поиск</label>
+          <input class="field__control" id="live-query" name="q" type="search" maxlength="100" value={Astro.url.searchParams.get('q') ?? ''} placeholder="Заголовок, текст или автор"/>
+        </div>
+        <div class="field">
+          <label class="field__label" for="live-year">Год</label>
+          <input class="field__control" id="live-year" name="year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value={Astro.url.searchParams.get('year') ?? ''} placeholder="2026"/>
+        </div>
+        <div class="field">
+          <label class="field__label" for="live-sort">Порядок</label>
+          <select class="field__control" id="live-sort" name="sort">
+            <option value="new">Сначала новые</option>
+            <option value="old" selected={Astro.url.searchParams.get('sort') === 'old'}>Сначала старые</option>
+          </select>
+        </div>
+        <button type="submit" class="pager__btn">Найти</button>
+      </form>
+      <div class="result-line">Публикаций найдено: {articles.length}{articles.length === 100 ? ' (первые 100)' : ''}</div>
+      <div class="grid">
+        {articles.map(article => (
+          <a class="post-card" href={`/archive/p/${encodeURIComponent(article.id)}`}>
+            <div class="post-card__head"><span>{article.author}</span><span>{article.publishedAt.slice(0,10)}</span></div>
+            <small>{article.rubricLabel}</small>
+            <h2 class="post-card__title">{article.title}</h2>
+            <p class="post-card__excerpt">{article.body.slice(0,240)}</p>
+          </a>
+        ))}
+      </div>
+      {!articles.length && <p>Пока нет опубликованных материалов.</p>}
+    </>
+  )}
+</BaseLayout>

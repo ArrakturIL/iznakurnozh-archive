@@ -38,6 +38,7 @@
       function payload() {
         const values = new FormData(form);
         return {
+          rubricSlug: values.get('rubric'),
           title: values.get('title'),
           author: values.get('author'),
           publishedAt: values.get('published_at'),

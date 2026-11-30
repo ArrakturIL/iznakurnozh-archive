@@ -47,6 +47,7 @@ const done = Astro.url.searchParams.get('done');
           {selected.sourceUrl && <p><a class="account-inline-link" href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Открыть источник</a></p>}
           <p><StatusChip status={selected.status}/> · {selected.rightsStatus==='own'?'Заявлено авторство':selected.rightsStatus==='permission'?'Заявлено разрешение':'Права требуют проверки'}</p>
           <div class="cabinet-prose">{selected.body}</div>
+          <a href={'/cabinet/articles/'+encodeURIComponent(selected.id)}>Карточка материала · изменить рубрику</a>
           <form class="account-fields cabinet-decision" data-review-form data-article-id={selected.id} data-version={selected.version}>
             <div class="account-field">
               <label class="account-field__label" for={'reason-'+selected.id}>Комментарий автору</label>
