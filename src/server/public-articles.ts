@@ -2,6 +2,8 @@
 import type { Client } from '@libsql/client';
 
 export interface PublishedArticle {
+  rubricSlug: string | null;
+  rubricLabel: string;
   id: string;
   title: string;
   author: string;
@@ -13,9 +15,9 @@ export interface PublishedArticle {
 const authorName = "CASE WHEN au.linked_user_id IS NOT NULL AND u.status='active' " +
   "AND p.hidden_by_staff_at IS NULL THEN coalesce(nullif(p.display_name,''),u.login) " +
   "ELSE a.attributed_author_name END";
-const columns = 'a.id AS id,a.title AS title,' + authorName + ' AS attributed_author_name,' +
+const columns = 'a.rubric_slug, r.label AS rubric_label, a.id AS id,a.title AS title,' + authorName + ' AS attributed_author_name,' +
   'a.body AS body,a.source_url AS source_url,a.source_published_at AS source_published_at,a.published_at AS published_at';
-const source = ' FROM articles a LEFT JOIN authors au ON au.id=a.author_id ' +
+const source = ' FROM articles a LEFT JOIN rubrics r ON r.slug=a.rubric_slug LEFT JOIN authors au ON au.id=a.author_id ' +
   'LEFT JOIN users u ON u.id=au.linked_user_id ' +
   'LEFT JOIN profiles p ON p.user_id=u.id ';
 const publicPredicate = "a.status = 'published' AND a.rights_verified_at IS NOT NULL " +
@@ -23,6 +25,8 @@ const publicPredicate = "a.status = 'published' AND a.rights_verified_at IS NOT 
 
 function project(row: Record<string, unknown>): PublishedArticle {
   return {
+    rubricSlug: row.rubric_slug == null ? null : String(row.rubric_slug),
+    rubricLabel: String(row.rubric_label ?? 'Без рубрики'),
     id: String(row.id), title: String(row.title),
     author: String(row.attributed_author_name), body: String(row.body),
     sourceUrl: row.source_url === null ? null : String(row.source_url),
@@ -53,12 +57,13 @@ export async function getPublishedArticle(
 }
 export async function searchPublishedArticles(
   db: Pick<Client,'execute'>,
-  options: {query?: string; year?: string; order?: 'new' | 'old'},
+  options: {rubric?: string; query?: string; year?: string; order?: 'new' | 'old'},
 ): Promise<PublishedArticle[]> {
   const query = options.query?.trim().slice(0,100) ?? '';
   const year = options.year && /^\d{4}$/.test(options.year) ? options.year : '';
   const args: string[] = [];
   let where = publicPredicate;
+  if (options.rubric) { where += ' AND a.rubric_slug=?'; args.push(options.rubric); }
   if (query) {
     const escapeLike = (text: string) => text.replaceAll('\\','\\\\')
       .replaceAll('%','\\%').replaceAll('_','\\_');
@@ -86,4 +91,11 @@ export function publicArchiveEnabled(): boolean {
   return process.env.PUBLIC_ARCHIVE_ENABLED === 'true' &&
     process.env.TAKEDOWN_ENABLED === 'true' &&
     process.env.AUTH_ENABLED === 'true';
+}
+
+export async function listRubrics(db: Pick<Client,'execute'>) {
+  const result = await db.execute(`SELECT r.slug,r.label,count(a.id) AS total
+    FROM rubrics r LEFT JOIN articles a ON a.rubric_slug=r.slug AND ${publicPredicate}
+    GROUP BY r.slug,r.label,r.sort_order ORDER BY r.sort_order,r.slug`);
+  return result.rows.map(row => ({slug: String(row.slug), label: String(row.label), count: Number(row.total)}));
 }

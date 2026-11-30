@@ -1,7 +1,7 @@
 import {defineConfig} from '@playwright/test';
 export default defineConfig({
   testDir:'.',
-  testMatch:'stamp-inks.e2e.ts',
+  testMatch:process.env.STAMP_BASELINE==='1' ? 'stamp-inks.e2e.ts' : ['stamp-inks.e2e.ts','rubrics.e2e.ts'],
   workers:1,
   use:{baseURL:'https://localhost:4322',ignoreHTTPSErrors:true,deviceScaleFactor:3,trace:'retain-on-failure',reducedMotion:'reduce'},
   projects:(process.env.STAMP_BASELINE==='1'?['chromium']:['chromium','firefox','webkit']).map(browserName=>({

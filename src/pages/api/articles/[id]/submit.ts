@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { submitArticle, DraftNotEditableError } from '../../../../server/article-service';
+import { submitArticle, ArticleValidationError, DraftNotEditableError } from '../../../../server/article-service';
 import { database } from '../../../../server/db';
 import { jsonResult, readJsonObject, validWriteOrigin } from '../../../../server/http';
 import { requireAccount } from '../../../../server/require-account';
@@ -18,6 +18,7 @@ export const POST: APIRoute = async ({ request, params }) => {
     const article = await submitArticle(database(), account.id, params.id, input.version as number);
     return jsonResult(200, { article });
   } catch (error) {
+    if (error instanceof ArticleValidationError) return jsonResult(400, { error: error.message });
     if (error instanceof DraftNotEditableError) return jsonResult(409, { error: error.message });
     return jsonResult(503, { error: 'Не удалось отправить статью.' });
   }

@@ -51,6 +51,7 @@ if (unavailable) Astro.response.status = 503;
           {articles.slice(0,12).map(article => (
             <a class="post-card" href={`/archive/p/${encodeURIComponent(article.id)}`}>
               <div class="post-card__head"><span>{article.author}</span><span>{article.publishedAt.slice(0,10)}</span></div>
+              <small>{article.rubricLabel}</small>
               <h3 class="post-card__title">{article.title}</h3>
               <p class="post-card__excerpt">{article.body.slice(0,240)}</p>
             </a>

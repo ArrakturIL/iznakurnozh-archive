@@ -56,7 +56,7 @@ if(dossier&&authEnabled()){
         {!dossier.profile.hidden&&<section class="profile-publications">
           <h2>Публикации в фондах</h2>
           {dossier.profile.articles.length ? <div class="profile-publications__list">{dossier.profile.articles.map(article=>
-            <a class="profile-publications__item" href={`/archive/p/${encodeURIComponent(article.id)}`}><strong>{article.title}</strong><p>{article.publishedAt.slice(0,10)}</p></a>
+            <a class="profile-publications__item" href={`/archive/p/${encodeURIComponent(article.id)}`}><strong>{article.title}</strong> <small>{article.rubricLabel}</small><p>{article.publishedAt.slice(0,10)}</p></a>
           )}</div> : <p>Опубликованных материалов пока нет.</p>}
         </section>}
       </>
@@ -70,7 +70,7 @@ if(dossier&&authEnabled()){
           </div></div>
         </section>
         <section class="profile-publications"><h2>Публикации в фондах</h2><div class="profile-publications__list">{archived.articles.map(article=>
-          <a class="profile-publications__item" href={`/archive/p/${encodeURIComponent(article.id)}`}><strong>{article.title}</strong></a>
+          <a class="profile-publications__item" href={`/archive/p/${encodeURIComponent(article.id)}`}><strong>{article.title}</strong> <small>{article.rubricLabel}</small></a>
         )}</div></section>
       </>
     ) : <h1 class="page-title">Такого дела в фондах нет</h1>

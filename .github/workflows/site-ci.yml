@@ -22,6 +22,8 @@ jobs:
         run: node --experimental-strip-types --test tests/backend/accounts.test.mjs
       - name: Test role permissions and owner isolation
         run: node --experimental-strip-types --test tests/backend/roles.test.mjs
+      - name: Test rubrics on fresh and populated SQLite
+        run: node --experimental-strip-types --test tests/backend/rubrics.test.mjs
       - name: Test draft lifecycle against local SQLite
         run: node --experimental-strip-types --test tests/backend/articles.test.mjs
       - name: Test moderation queue and role management
@@ -66,6 +68,12 @@ jobs:
       - run: npm run check:contrast
       - name: Stamp ink and texture browser regression (Chromium, Firefox, WebKit)
         run: node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs
+      - name: Upload rubric route screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: rubric-routes
+          path: test-results/screenshots/rubri*.jpg
+          if-no-files-found: error
       - name: Stamp screenshots before the change (base commit)
         if: always() && github.event_name == 'pull_request'
         env:

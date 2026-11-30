@@ -5,7 +5,7 @@ import SiteFooter from '../components/SiteFooter/SiteFooter.astro';
 import '../tokens/tokens.css';
 import '../tokens/reset.css';
 import '../tokens/typography.css';
-interface Props { title: string; description?: string; }
+interface Props { title: string; description?: string; canonicalPath?: string; }
 const { title, description = 'Архив текстов группы «Изнакурнож»' } = Astro.props;
 ---
 <!doctype html>
@@ -15,6 +15,7 @@ const { title, description = 'Архив текстов группы «Изна�
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="description" content={description} />
     <title>{title}</title>
+    {Astro.props.canonicalPath && <link rel="canonical" href={new URL(Astro.props.canonicalPath,Astro.site ?? Astro.url.origin)}/>}
     <script is:inline>
       (function () {
         var theme;
