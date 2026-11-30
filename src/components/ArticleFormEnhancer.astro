@@ -2,6 +2,7 @@
 // Runs in the browser only on an enabled, authenticated editor.
 ---
 <script>
+  import {canonicalMediaBody} from '../lib/media';
   interface SavedArticle {
     id: string;
     version: number;
@@ -49,7 +50,7 @@
           author: values.get('author'),
           publishedAt: values.get('published_at'),
           sourceUrl: values.get('source_url'),
-          body: values.get('body'),
+          body: canonicalMediaBody(String(values.get('body')??'')),
           rightsStatus: values.get('rights_status'),
         };
       }

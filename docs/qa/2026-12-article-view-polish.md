@@ -452,3 +452,6 @@ Production READY `76676422aef31c73312bfd4341ff9e6ec54f8a47` deployment `dpl_4PZN
 History of decisions now contains only decisions for every role. Staff technical events remain in a separate collapsed log. Visible figure descriptions prefer caption, fall back to alt, in article/gallery/viewer; thumbnails also show the text. Upload indicator distinguishes local preparation and actual XHR byte progress, including first draft flush. No migration or API changes. Retest required.
 
 test('descriptive numbered marks retain permanent identity',()=>{assert.deepEqual(shape('[[рис. 5 — Вид на город]]\n[[рис. 1 — Подпись]]'),[['gallery',1,2]]);});
+
+## Rejected Preview: caption marker identity
+Owner reproduced a decorated marker being marked unreferenced and failing to clear. Regex now explicitly accepts the decorated format. Display-only description is stripped from persisted article body (canonical marks keep existing SQL visibility checks intact), hydrated from media metadata on editor load. Tests cover set/clear/re-set before and after draft creation. Prior CI #737 also failed due to accidentally appended Markdown in the JS test; removed.

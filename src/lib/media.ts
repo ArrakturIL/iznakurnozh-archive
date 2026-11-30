@@ -10,7 +10,7 @@ export const mediaToken=(seq:number,description='')=>'[[рис. '+seq+(descripti
  * '#N' for «[[рис. N]]» (also «[[рис.N]]»), or the full id for the older «[[рис:<uuid>]]» form.
  */
 export function tokenId(line:string):string|null {
-  const numbered=/^\[\[рис\. ?([1-9][0-9]{0,3})\]\]$/u.exec(line);
+  const numbered=/^\[\[рис\. ?([1-9][0-9]{0,3})(?: — [^\r\n\[\]]*)?\]\]$/u.exec(line);
   if(numbered)return '#'+Number(numbered[1]);
   const legacy=/^\[\[рис:([^\]\r\n]*)\]\]$/u.exec(line);
   return legacy?legacy[1]:null;
@@ -60,4 +60,12 @@ export function figureAlt(item:Pick<MediaItem,'alt'|'caption'>,number:number,tit
   const own=item.alt.trim()||item.caption.trim();
   if(own)return own;
   return 'Иллюстрация '+number+(title?.trim()?' к статье «'+title.trim()+'»':'');
+}
+
+/** Strip display-only descriptions before persistence; legacy references are unchanged. */
+export function canonicalMediaBody(body:string):string{
+ return body.split('\n').map(line=>{
+  const ref=tokenId(line.replace(/\r$/u,''));
+  return ref?.startsWith('#')?mediaToken(Number(ref.slice(1)))+ (line.endsWith('\r')?'\r':''):line;
+ }).join('\n');
 }

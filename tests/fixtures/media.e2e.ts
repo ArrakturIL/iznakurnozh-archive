@@ -42,6 +42,13 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
   await page.locator('[data-media-caption]').fill('Подпись 1');
   await page.locator('[data-media-caption]').press('Enter');
   await expect(page.locator('[data-media-saved]')).toHaveText('Запомнено, уйдёт с черновиком');
+  await expect(page.locator('#article-text')).toHaveValue(/\[\[рис\. 1 — Подпись 1\]\]/);
+  await expect(page.locator('[data-media-marker]').first()).toHaveText('рис. 1');
+  await page.locator('[data-media-caption]').fill('');
+  await page.locator('[data-media-caption]').press('Enter');
+  await expect(page.locator('#article-text')).toHaveValue('[[рис. 1]]\n[[рис. 2]]\n');
+  await page.locator('[data-media-caption]').fill('Подпись 1');
+  await page.locator('[data-media-caption]').press('Enter');
   // A draft still needs its card: the save button names every missing field at once.
   await page.locator('[data-save-draft]').click();
   await expect(page.locator('[data-article-status]')).toHaveText('Для черновика не хватает: заголовок, автор, основание для публикации.');
@@ -55,7 +62,7 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
   await expect(page.locator('[data-media-status]')).toHaveText('Иллюстрации сохранены вместе с черновиком.');
   await expect(page.locator('[data-media-pending]')).toHaveCount(0);
   await expect(page.locator('[data-media-id]')).toHaveCount(2);
-  await expect(page.locator('#article-text')).toHaveValue('Первый абзац.\n[[рис. 1]]\n[[рис. 2]]\nВторой абзац.');
+  await expect(page.locator('#article-text')).toHaveValue('Первый абзац.\n[[рис. 1 — Подпись 1]]\n[[рис. 2]]\nВторой абзац.');
   await expect(page.locator('[data-article-status]')).toContainText('Сохранено');
   const id=new URL(page.url()).searchParams.get('id')!;
   expect(id).toBeTruthy();
@@ -68,6 +75,14 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
   expect((await patched).status()).toBe(200);
   await expect(page.locator('[data-media-saved]')).toHaveText('Сохранено');
   await expect(page.locator('.media-tile__caption')).toContainText(['Подпись 1','Подпись 2']);
+  await expect(page.locator('#article-text')).toHaveValue(/\[\[рис\. 2 — Подпись 2\]\]/);
+  await expect(page.locator('[data-media-marker]').nth(1)).toHaveText('рис. 2');
+  await page.locator('[data-media-caption]').fill('');
+  await page.locator('[data-media-caption]').press('Enter');
+  await expect(page.locator('#article-text')).toHaveValue(/\[\[рис\. 2\]\]/);
+  await expect(page.locator('[data-media-marker]').nth(1)).toHaveText('рис. 2');
+  await page.locator('[data-media-caption]').fill('Подпись 2');
+  await page.locator('[data-media-caption]').press('Enter');
   await expect(page.locator('#article-text')).toHaveValue(/\[\[рис\. 2 — Подпись 2\]\]/);
   // Removing the marks from the text offers «insert» again.
   await page.locator('#article-text').fill('Первый абзац.\nВторой абзац.');
