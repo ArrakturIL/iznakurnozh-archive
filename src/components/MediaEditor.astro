@@ -39,6 +39,7 @@ const {articleId=''}=Astro.props;
   </div>
 </section>
 <script>
+import {countLabel} from '../lib/plural.ru';
 import {compressMedia} from '../lib/compress-media';
 import {mediaUrl,mediaToken,referencedMedia,resolveMediaRef,tokenId,type MediaItem} from '../lib/media';
 /** An image on screen: either stored on the server, or (before the first draft save) held in the browser. */
@@ -270,9 +271,9 @@ function bindMedia(){
         }
         const skipped=files.length-batch.length;
         failedUpload=failed.length>0;
-        status.textContent=(added?'Добавлено: '+added+'. ':'')
-          +(added&&!saved_()?'Они уйдут на сайт вместе с черновиком. ':'')
-          +(skipped?'Не влезло '+skipped+' (максимум '+max+'). ':'')
+        status.textContent=(added?'Добавлено: '+countLabel(added,['иллюстрация','иллюстрации','иллюстраций'])+'. ':'')
+          +(added&&!saved_()?'Сохранение на сайте — вместе с черновиком. ':'')
+          +(skipped?'Не добавлено: '+countLabel(skipped,['иллюстрация','иллюстрации','иллюстраций'])+' (максимум '+max+'). ':'')
           +(failed.length?'Не получилось — '+failed.join('; '):'');
       }).finally(()=>{input.value='';});
     });

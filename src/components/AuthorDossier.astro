@@ -1,4 +1,5 @@
 ---
+import {countLabel,publicationForms} from '../lib/plural.ru';
 import StampAvatar from './StampAvatar.astro';
 import type { PublicProfile } from '../server/profile-service';
 interface Props { profile:PublicProfile; preview?:boolean }
@@ -32,7 +33,7 @@ const chunks=(profile.bio??'').split(/(https:\/\/[^\s<>]+)/gu).filter(Boolean).m
     <button class="profile-dossier__email" type="button" data-reveal-email data-slug={profile.slug} disabled={preview} hidden={!profile.showEmail}>Показать почту</button>
     <p class="profile-dossier__email-result" data-email-result role="status" aria-live="polite"></p>
     <dl class="profile-dossier__stats">
-      <div><dt>В фондах</dt><dd>{profile.count} публикаций</dd></div>
+      <div><dt>В фондах</dt><dd>{countLabel(profile.count,publicationForms)}</dd></div>
       <div><dt>Годы</dt><dd>{profile.years.join(', ')||'—'}</dd></div>
       <div><dt>Первая публикация</dt><dd>{profile.firstPublication?.slice(0,10)??'—'}</dd></div>
       <div><dt>В отделе с</dt><dd>{profile.joinedAt.slice(0,10)}</dd></div>

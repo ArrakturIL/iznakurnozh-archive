@@ -26,6 +26,8 @@ jobs:
         run: node --experimental-strip-types --test tests/backend/rubrics.test.mjs
       - name: Test media migration, access, lifecycle and limits
         run: node --experimental-strip-types --test tests/backend/media.test.mjs
+      - name: Test Russian noun agreement
+        run: node --experimental-strip-types --test tests/backend/plurals.test.mjs
       - name: Test figure grouping and Russian dates
         run: node --experimental-strip-types --test tests/backend/article-view-polish.test.mjs
       - name: Test editable site pages, escaping and revision audit
