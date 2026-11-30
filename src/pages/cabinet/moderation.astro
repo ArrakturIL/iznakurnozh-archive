@@ -1,6 +1,10 @@
 ---
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import ArticleBody from '../../components/ArticleBody.astro';
+import ArticleEditDiff from '../../components/ArticleEditDiff.astro';
+import {listEditQueue,listEditMedia,type ArticleEdit} from '../../server/article-edits';
+import {readArticleCase,type OwnArticle} from '../../server/article-service';
+import {listRubrics} from '../../server/public-articles';
 import {listArticleMedia} from '../../server/media-service';
 import StatusChip from '../../components/StatusChip.astro';
 import '../../styles/account.css';
@@ -15,19 +19,25 @@ export const prerender = false;
 Astro.response.headers.set('Cache-Control','private, no-store');
 let account = null;
 let articles = [] as Awaited<ReturnType<typeof listReviewQueue>>;
+let edits:ArticleEdit[]=[];
 let unavailable = false;
 if (authEnabled()) {
   try {
     account = await getCurrentAccount(database(),sessionCookieValue(Astro.request));
-    if (account && can(account.role,'article:review'))
-      articles = await listReviewQueue(database(),account);
+    if (account && can(account.role,'article:review')){
+      articles=await listReviewQueue(database(),account);edits=await listEditQueue(database(),account.id,account.role);
+    }
   } catch { unavailable = true; }
 }
 const allowed = !!account && can(account.role,'article:review');
 const requestId = Astro.url.searchParams.get('item');
-const selected = articles.find(a=>a.id===requestId) ?? articles[0];
+const queue=[...articles.map(a=>({...a,originalId:a.id,edit:null as ArticleEdit|null})),...edits.map(e=>({...e,id:e.editId,originalId:e.id,edit:e}))];
+const selected = queue.find(a=>a.id===requestId) ?? queue[0];
+let original:OwnArticle|null=null;
+let oldMedia:Awaited<ReturnType<typeof listArticleMedia>>=[];
+let rubrics:Awaited<ReturnType<typeof listRubrics>>=[];
 let media:Awaited<ReturnType<typeof listArticleMedia>>=[];
-if(allowed&&selected){try{media=await listArticleMedia(database(),selected.id);}catch{unavailable=true;}}
+if(allowed&&selected&&account){try{if(selected.edit){original=await readArticleCase(database(),account.id,selected.originalId);if(!original)throw new Error('Missing original');oldMedia=await listArticleMedia(database(),selected.originalId);const ids=new Set((await database().execute({sql:'SELECT media_id FROM article_edit_media WHERE edit_id=? AND new_upload=1',args:[selected.edit.editId]})).rows.map(r=>String(r.media_id)));oldMedia=oldMedia.filter(m=>!ids.has(m.id));media=await listEditMedia(database(),selected.edit.editId);rubrics=await listRubrics(database());}else media=await listArticleMedia(database(),selected.id);}catch{unavailable=true;}}
 const mobileDetail = !!requestId;
 const done = Astro.url.searchParams.get('done');
 ---
@@ -37,41 +47,44 @@ const done = Astro.url.searchParams.get('done');
     <header class="account-head"><h1 class="account-title">На проверке</h1><p class="account-intro">Прочитай материал, проверь права и выбери решение.</p></header>
     {!allowed || unavailable ? <section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Раздел доступен сотрудникам редакции.'}</p></section> : <>
       {done && ['approved','changes_requested','rejected'].includes(done) && <p class="account-note" role="status">Решение сохранено. Следующий материал уже в очереди.</p>}
-      {articles.length ? <div class={'cabinet-master-detail'+(mobileDetail?' cabinet-master-detail--selected':'')}>
+      {queue.length ? <div class={'cabinet-master-detail'+(mobileDetail?' cabinet-master-detail--selected':'')}>
         <nav class="cabinet-master-detail__list" aria-label="Материалы в очереди">
-          <h2>Ожидают решения · {articles.length}</h2>
-          {articles.map(item=><a class="cabinet-master-detail__item" href={'/cabinet/moderation?item='+encodeURIComponent(item.id)} aria-current={item.id===selected?.id?'true':undefined}>
-            <strong>{item.title}</strong><span>{item.attributedAuthor}</span><StatusChip status={item.status}/>
+          <h2>Ожидают решения · {queue.length}</h2>
+          {queue.map(item=><a class="cabinet-master-detail__item" href={'/cabinet/moderation?item='+encodeURIComponent(item.id)} aria-current={item.id===selected?.id?'true':undefined}>
+            {item.edit&&<span>Правка опубликованного{item.edit.originalStatus!=='published'?' · Заморожена':''}</span>}<strong>{item.title}</strong><span>{item.attributedAuthor}</span><StatusChip status={item.status}/>
           </a>)}
         </nav>
         {selected && <section class="cabinet-master-detail__detail" aria-labelledby="review-title">
           <a class="cabinet-master-detail__back" href="/cabinet/moderation">← Вся очередь</a>
+          {selected.edit&&<p class="account-note">Правка опубликованного{selected.edit.originalStatus!=='published'?' · Заморожена':''}</p>}
           <h2 id="review-title">{selected.title}</h2>
           <p class="account-note">Автор: {selected.attributedAuthor}</p>
           {selected.sourceUrl && <p><a class="account-inline-link" href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Открыть источник</a></p>}
           <p><StatusChip status={selected.status}/> · {selected.rightsStatus==='own'?'Заявлено авторство':selected.rightsStatus==='permission'?'Заявлено разрешение':'Права требуют проверки'}</p>
+          {selected.edit&&original&&<ArticleEditDiff original={original} edit={selected.edit} oldMedia={oldMedia} newMedia={media} rubrics={rubrics}/>}
           <ArticleBody body={selected.body} items={media} title={selected.title} staff className="cabinet-prose"/>
-          <a href={'/cabinet/articles/'+encodeURIComponent(selected.id)}>Карточка материала · изменить рубрику</a>
-          <form class="account-fields cabinet-decision" data-review-form data-article-id={selected.id} data-version={selected.version}>
+          <a href={'/cabinet/articles/'+encodeURIComponent(selected.originalId)}>Карточка материала</a>
+          {(!selected.edit||selected.edit.originalStatus==='published')?<form class="account-fields cabinet-decision" data-review-form data-article-id={selected.id} data-version={selected.version} data-review-edit={selected.edit?'true':'false'}>
             <div class="account-field">
               <label class="account-field__label" for={'reason-'+selected.id}>Комментарий автору</label>
               <textarea class="account-field__input" id={'reason-'+selected.id} name="reason" required minlength="5" maxlength="2000" rows="3" placeholder="Напиши коротко, почему текст можно публиковать и как проверены права. Если нужны правки или текст отклонён, объясни автору причину."></textarea>
             </div>
             {canModerate(account?.role??'user','approved') && <label><input name="rightsConfirmed" type="checkbox" value="yes"/> Я проверил права на публикацию.</label>}
             <div class="cabinet-decision__actions">
-              {canModerate(account?.role??'user','approved') && <button class="account-action" type="submit" name="action" value="approved">Опубликовать</button>}
+              {selected.status==='submitted'&&<button class="account-action account-action--secondary" type="submit" name="action" value="take" formnovalidate>Взять на проверку</button>}
+              {canModerate(account?.role??'user','approved') && <button class="account-action" type="submit" name="action" value="approved">{selected.edit?'Одобрить правку':'Опубликовать'}</button>}
               <button class="account-action account-action--secondary" type="submit" name="action" value="changes_requested">Вернуть на правки</button>
               <button class="account-action account-action--secondary" type="submit" name="action" value="rejected" data-confirm="Отклонить этот материал?">Отклонить</button>
             </div>
             <p class="account-field__hint" data-review-status role="status" aria-live="polite"></p>
-          </form>
+          </form>:<p>Материал скрыт или изъят. Решения по правке недоступны.</p>}
         </section>}
       </div> : <section class="cabinet-empty"><h2>Очередь пуста</h2><p>Сейчас нечего проверять.</p></section>}
     </>}
   </div>
   <dialog id="moderation-confirm" class="cabinet-dialog" aria-labelledby="moderation-confirm-title">
     <h2 id="moderation-confirm-title">Отклонить материал?</h2>
-    <p>Статья не появится в архиве. Укажи понятную причину отказа. Автоматические уведомления пока не подключены.</p>
+    <p>Отклонённый материал или правка не будут опубликованы. Укажи понятную причину отказа. Автоматические уведомления пока не подключены.</p>
     <form method="dialog" class="cabinet-decision__actions">
       <button class="account-action account-action--secondary" value="cancel">Отмена</button>
       <button class="account-action" value="confirm">Отклонить</button>

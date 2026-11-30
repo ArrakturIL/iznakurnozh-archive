@@ -18,13 +18,14 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 Astro.response.headers.set('X-Robots-Tag', 'noindex');
 const id = Astro.params.id ?? '';
 let article = null;
+let editedAt:string|null=null;
 let media:Awaited<ReturnType<typeof listArticleMedia>>=[];
 let author = null;
 let staff = false;
 if (publicArchiveEnabled()) {
   try {
     article = await getPublishedArticle(database(), id);
-    if(article){author=await authorForPublishedArticle(database(),id);media=await listArticleMedia(database(),id);}
+    if(article){author=await authorForPublishedArticle(database(),id);media=await listArticleMedia(database(),id);const row=(await database().execute({sql:'SELECT * FROM articles WHERE id=?',args:[id]})).rows[0];editedAt=row?.edited_at==null?null:String(row.edited_at);}
   } catch { Astro.response.status = 503; }
 }
 if (article && sessionCookieValue(Astro.request)) {
@@ -46,6 +47,7 @@ if (article) Astro.response.headers.delete('X-Robots-Tag');
           <div class="form__cell"><dt class="form__label">Рубрика</dt><dd class="form__value">{article.rubricSlug ? <a href={'/archive/r/'+article.rubricSlug}>{article.rubricLabel}</a> : article.rubricLabel}</dd></div>
           <div class="form__cell"><dt class="form__label">Автор</dt><dd class="form__value">{article.author}</dd></div>
           <div class="form__cell"><dt class="form__label">В архиве с</dt><dd class="form__value"><time datetime={article.publishedAt}>{formatRuDate(article.publishedAt)}</time></dd></div>
+          {editedAt&&<div class="form__cell"><dt class="form__label">Изменено</dt><dd class="form__value"><time datetime={editedAt}>{formatRuDate(editedAt)}</time></dd></div>}
           {article.sourcePublishedAt && <div class="form__cell"><dt class="form__label">Дата источника</dt><dd class="form__value"><time datetime={article.sourcePublishedAt}>{formatRuDate(article.sourcePublishedAt)}</time></dd></div>}
           {article.sourceUrl && <div class="form__cell"><dt class="form__label">Источник</dt><dd class="form__value"><a href={article.sourceUrl} rel="noopener noreferrer">{article.sourceUrl}</a></dd></div>}
         </dl>

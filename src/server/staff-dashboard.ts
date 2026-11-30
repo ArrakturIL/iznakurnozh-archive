@@ -48,6 +48,8 @@ export async function loadStaffOverview(
       GROUP BY status`,
   });
   const counts=new Map(articles.rows.map(row=>[String(row.status),Number(row.n)]));
+  const edits=(await db.execute({sql:"SELECT name FROM sqlite_master WHERE type='table' AND name='article_edits'"})).rows.length?await db.execute({sql:"SELECT e.status,COUNT(*) n FROM article_edits e JOIN articles a ON a.id=e.article_id WHERE e.status IN ('submitted','under_review') AND a.status='published' GROUP BY e.status"}):null;
+  for(const row of edits?.rows??[])counts.set(String(row.status),(counts.get(String(row.status))??0)+Number(row.n));
   const removals=await db.execute({
     sql:"SELECT COUNT(*) AS n FROM removal_requests WHERE status IN ('pending','reviewing')",
   });

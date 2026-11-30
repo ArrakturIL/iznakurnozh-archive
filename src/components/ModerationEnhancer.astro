@@ -39,14 +39,14 @@
             method: 'POST',
             credentials: 'same-origin',
             headers: {'Content-Type':'application/json'},
-            body: JSON.stringify({version,action,reason,rightsConfirmed}),
+            body: JSON.stringify({version,action,reason,rightsConfirmed,edit:form.dataset.reviewEdit==='true'}),
           });
           const result: { error?: string } = await response.json();
           if (!response.ok) {
             status.textContent = result.error ?? 'Решение отклонено.';
             return;
           }
-          window.location.assign('/cabinet/moderation?done=' + encodeURIComponent(action));
+          window.location.assign(action==='take'?'/cabinet/moderation?item='+encodeURIComponent(articleId):'/cabinet/moderation?done='+encodeURIComponent(action));
         } catch {
           status.textContent = 'Соединение недоступно.';
         } finally { pending = false; buttons.forEach(button => { button.disabled = false; }); }
