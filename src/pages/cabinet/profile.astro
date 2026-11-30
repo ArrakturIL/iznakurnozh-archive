@@ -85,7 +85,7 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 </div>
 <div class="account-field profile-card__wide">
 <label class="account-field__label" for="profile-slug">Адрес страницы (обязательно)</label>
-<div class="profile-affix"><span class="profile-affix__prefix" aria-hidden="true">/authors/</span><input class="ui-field__control account-field__input profile-affix__input" id="profile-slug" name="slug" type="text" minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" required value={profile.slug} autocomplete="off" spellcheck="false" aria-describedby="profile-slug-error"/><FieldError id="profile-slug-error" hidden/></div>
+<div class="profile-affix"><span class="profile-affix__prefix" aria-hidden="true">/authors/</span><input class="ui-field__control account-field__input profile-affix__input" id="profile-slug" name="slug" type="text" minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" required value={profile.slug} autocomplete="off" spellcheck="false" aria-describedby="profile-slug-error"/></div><FieldError id="profile-slug-error" hidden/>
 <p class="account-field__hint">Латиница, цифры, дефис. Менять можно раз в 30 дней — старый адрес перенаправит на новый.</p>
 </div>
 </div>
@@ -98,7 +98,7 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 <div class="stamp-editor__controls">
 <div class="account-field stamp-editor__initials">
 <label class="account-field__label" for="profile-initials">Инициалы</label>
-<input class="account-field__input" id="profile-initials" name="avatar_initials" maxlength="2" value={profile.avatar.initials} placeholder={name.trim().split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('').toUpperCase()}/>
+<input class="account-field__input" aria-describedby="profile-initials-error" id="profile-initials" name="avatar_initials" maxlength="2" value={profile.avatar.initials} placeholder={name.trim().split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('').toUpperCase()}/><FieldError id="profile-initials-error" hidden/>
 </div>
 <fieldset class="choice-group">
 <legend class="account-field__label">Чернила</legend>
@@ -128,7 +128,7 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 
 <section class="profile-card" aria-labelledby="profile-links-heading">
 <header class="profile-card__head"><h2 class="profile-card__title" id="profile-links-heading">Где ещё найти</h2><p class="profile-card__lead">До трёх ссылок: Facebook, Telegram, свой сайт. Только https.</p></header>
-<div class="profile-links">
+<div class="profile-links" id="profile-links" role="group" aria-label="Ссылки" aria-describedby="profile-links-error">
 {linkRows.map((link,i)=><div class="profile-links__row">
 <span class="profile-links__num" aria-hidden="true">{i+1}</span>
 <div class="account-field"><label class="visually-hidden" for={'profile-link-label-'+i}>{'Название ссылки '+(i+1)}</label>
@@ -136,7 +136,7 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 <div class="account-field"><label class="visually-hidden" for={'profile-link-url-'+i}>{'Адрес ссылки '+(i+1)}</label>
 <input class="account-field__input" id={'profile-link-url-'+i} name={'link_url_'+i} maxlength="300" type="url" placeholder="https://" value={link.url}/></div>
 </div>)}
-</div>
+</div><FieldError id="profile-links-error" hidden/>
 </section>
 
 <section class="profile-card" aria-labelledby="profile-email-heading">

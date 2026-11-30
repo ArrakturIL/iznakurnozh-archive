@@ -1,4 +1,5 @@
 ---
+import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import Field from '../../components/Field/Field.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
 import TextLink from '../../components/TextLink/TextLink.astro';
@@ -51,7 +52,7 @@ const date=(value:string)=>new Date(value).toLocaleDateString('ru-RU',{day:'2-di
               <Button variant="primary" type="submit" name="decision" value="upheld" >Удовлетворить</Button>
               <Button variant="danger" type="submit" name="decision" value="denied" >Отклонить</Button>
             </div>
-            <p data-appeal-status role="status" aria-live="polite"></p>
+            <FormStatus data-appeal-status/>
           </form>}
       </section>}
     </div>:<EmptyState title="Обжалований статей нет" description="Здесь появятся записи, когда они будут доступны."/>}
@@ -68,7 +69,7 @@ const date=(value:string)=>new Date(value).toLocaleDateString('ru-RU',{day:'2-di
           <div class="cabinet-decision__actions">
             <Button variant="primary"  type="submit" value="upheld">Принять доводы и вернуть заявление в работу</Button>
             <Button variant="danger"  type="submit" value="denied">Отклонить обжалование</Button>
-          </div><p data-removal-appeal-status role="status" aria-live="polite"></p>
+          </div><FormStatus data-removal-appeal-status/>
         </form>}
       </article>)}
     </section>}

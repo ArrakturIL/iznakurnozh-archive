@@ -1,4 +1,5 @@
 ---
+import FormStatus from '../../../components/FormStatus/FormStatus.astro';
 import SelectField from '../../../components/SelectField/SelectField.astro';
 import Field from '../../../components/Field/Field.astro';
 import Button from '../../../components/Button/Button.astro';
@@ -80,7 +81,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
              {rubrics.map(r=><option value={r.slug} selected={r.slug===article.rubricSlug}>{r.label}</option>)}
            </SelectField>
            <Button variant="primary"  type="submit">Изменить рубрику</Button>
-           <span data-case-status role="status"></span>
+           <FormStatus data-case-status/>
          </form>}
        {isAuthor&&<EditActions article={article} edit={edit}/>}
        {staff&&edit&&['draft','submitted','under_review','changes_requested'].includes(edit.status)&&<details><summary>Правка опубликованного: <StatusChip status={edit.status}/>{article.status!=='published'?' · Заморожена':''}</summary>{['submitted','under_review'].includes(edit.status)&&(account?.role==='superuser'||!isAuthor)&&<p><a href={'/cabinet/moderation?item='+edit.editId}>Очередь редакции</a></p>}<ArticleEditDiff original={article} edit={edit} oldMedia={media} newMedia={editMedia} rubrics={rubrics}/></details>}
@@ -99,7 +100,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
          <Field label="Почему ты не согласен с решением?" multiline  name="explanation" id="appeal-explanation" rows={4} minlength="10" maxlength="2000" required placeholder="Укажи, какое решение оспариваешь и что редакция могла не учесть."></Field>
          <Field label="Ссылка на подтверждение" optional  name="evidenceUrl" id="appeal-evidence" type="url" placeholder="https://"/>
          <Button variant="primary" type="submit" >Оспорить решение</Button>
-         <p data-case-status role="status" aria-live="polite"></p>
+         <FormStatus data-case-status/>
        </form>}
        {!canAppeal&&appeals.length===0&&<p>Для этого материала нет открытых обжалований.</p>}
      </section>}
@@ -111,7 +112,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
          <Field label="Основание восстановления" multiline id="restore-reason"  name="reason" required minlength="10" maxlength="2000"></Field>
          <label><input name="rightsConfirmed" type="checkbox" value="true" required/> Права на публикацию проверены повторно</label>
          <Button variant="primary"  type="submit">Восстановить публикацию</Button>
-         <p data-case-status role="status" aria-live="polite"></p>
+         <FormStatus data-case-status/>
        </form>
      </section>}
      {isOwner&&<section class="account-panel">
@@ -123,7 +124,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
            <Field label="Причина полного удаления" multiline name="reason" id="purge-reason"  required minlength="10" maxlength="2000"></Field>
            <Field label="Введи УДАЛИТЬ" name="confirmation" id="purge-confirm"  required pattern="УДАЛИТЬ" autocomplete="off"/>
            <Button variant="danger" type="submit" >Удалить навсегда</Button>
-           <p data-case-status role="status" aria-live="polite"></p>
+           <FormStatus data-case-status/>
          </form>
        </details>
      </section>}

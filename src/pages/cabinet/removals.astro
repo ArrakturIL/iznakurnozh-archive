@@ -1,4 +1,5 @@
 ---
+import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import Field from '../../components/Field/Field.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
 import TextLink from '../../components/TextLink/TextLink.astro';
@@ -55,7 +56,7 @@ const mobileDetail=!!requestId;
             {selected.articleId&&<Button variant="danger"  type="submit" name="decision" value="hide">Скрыть материал</Button>}
             <Button variant="danger"  type="submit" name="decision" value="reject">Отклонить заявление</Button>
           </div>
-          <p class="account-field__hint" data-removal-review-status role="status" aria-live="polite"></p>
+          <FormStatus class="account-field__hint" data-removal-review-status/>
         </form>}
       </section>}
     </div>:<EmptyState title="Новых заявлений нет" description="Здесь появятся записи, когда они будут доступны."/>}
