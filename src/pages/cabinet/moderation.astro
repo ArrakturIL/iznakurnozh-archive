@@ -65,7 +65,7 @@ const done = Astro.url.searchParams.get('done');
           <p><StatusChip status={selected.status}/> · {selected.rightsStatus==='own'?'Заявлено авторство':selected.rightsStatus==='permission'?'Заявлено разрешение':'Права требуют проверки'}</p>
           {selected.edit&&original&&<ArticleEditDiff original={original} edit={selected.edit} oldMedia={oldMedia} newMedia={media} rubrics={rubrics}/>}
           <ArticleBody body={selected.body} items={media} title={selected.title} staff className="cabinet-prose"/>
-          <a href={'/cabinet/articles/'+encodeURIComponent(selected.originalId)}>Карточка материала</a>
+          <a href={'/cabinet/articles/'+encodeURIComponent(selected.originalId)}>{selected.edit?'Карточка материала':'Карточка материала · изменить рубрику'}</a>
           {(!selected.edit||selected.edit.originalStatus==='published')?<form class="account-fields cabinet-decision" data-review-form data-article-id={selected.id} data-version={selected.version} data-review-edit={selected.edit?'true':'false'}>
             <div class="account-field">
               <label class="account-field__label" for={'reason-'+selected.id}>Комментарий автору</label>

@@ -44,7 +44,7 @@ test('publish, edit privately, review differences and replace illustration',asyn
   expect((await guest.request.get('/media/'+replacement.sha256+'.webp')).status()).toBe(404);
   await pub.reload();await expect(pub.locator('h1')).toHaveText(fields.title);await expect(pub.locator('a[data-figure]')).toHaveCount(2);
   expect((await guest.request.get('/media/'+images[0].sha256+'.webp')).status()).toBe(200);
-  for(const width of [375,1280]){await page.setViewportSize({width,height:900});await capture(page.locator('.cabinet-editor'),'test-results/screenshots/edit-editor-'+width+'.jpg');}
+  for(const width of [375,1280]){await page.setViewportSize({width,height:900});await capture(page.locator('.account-shell'),'test-results/screenshots/edit-editor-'+width+'.jpg');}
   await page.locator('[data-submit-article]').click();await expect(page).toHaveURL(/\/cabinet\/?$/);
   const review=await staff.newPage();await review.goto('/cabinet/moderation?item='+editId);
   await expect(review.locator('.edit-diff')).toBeVisible();

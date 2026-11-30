@@ -24,9 +24,18 @@ let author = null;
 let staff = false;
 if (publicArchiveEnabled()) {
   try {
-    article = await getPublishedArticle(database(), id);
-    if(article){author=await authorForPublishedArticle(database(),id);media=await listPublishedMedia(database(),id);const row=(await database().execute({sql:'SELECT * FROM articles WHERE id=?',args:[id]})).rows[0];editedAt=row?.edited_at==null?null:String(row.edited_at);}
-  } catch { Astro.response.status = 503; }
+    const tx=await database().transaction('read');
+    try {
+      article=await getPublishedArticle(tx,id);
+      if(article){
+        author=await authorForPublishedArticle(tx,id);
+        media=await listPublishedMedia(tx,id);
+        const row=(await tx.execute({sql:'SELECT edited_at FROM articles WHERE id=?',args:[id]})).rows[0];
+        editedAt=row?.edited_at==null?null:String(row.edited_at);
+      }
+      await tx.commit();
+    }catch(e){await tx.rollback().catch(()=>{});throw e;}
+  } catch { article=null;media=[];author=null;Astro.response.status=503; }
 }
 if (article && sessionCookieValue(Astro.request)) {
   const account = await getCurrentAccount(database(),sessionCookieValue(Astro.request)).catch(()=>null);

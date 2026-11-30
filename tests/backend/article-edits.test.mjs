@@ -15,9 +15,12 @@ function fixture(t,seeded=false){
  for(const name of readdirSync('db/migrations').filter(n=>n<'0010').sort())sqlite.exec(readFileSync('db/migrations/'+name,'utf8'));
  sqlite.exec("INSERT INTO users(id,login,email,password_hash,role) VALUES('writer','writer','w@example.org','test','user'),('other','other','o@example.org','test','user'),('mod','mod','m@example.org','test','moderator'),('staff','staff','s@example.org','test','admin')");
  if(seeded){sqlite.exec("INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at,rubric_slug) VALUES('legacy','writer','Legacy','Author','Text','own','published','2026','staff','2026','history')");}
+ if(seeded){sqlite.prepare("INSERT INTO media_files(id,sha256,article_id,uploader_id,mime,width,height,bytes,alt,caption,data,seq) VALUES('legacy-image',?,'legacy','writer','image/webp',32,24,?,'old alt','old caption',?,1)").run('a'.repeat(64),webp().length,webp());sqlite.exec("UPDATE articles SET body='Text'||char(10)||'[[рис. 1]]' WHERE id='legacy'");}
+ const beforeMedia=sqlite.prepare('SELECT id,article_id,sha256,seq,alt,caption,data,deleted_at FROM media_files').all();
  const before=sqlite.prepare('SELECT id,title,body,status,version,published_at FROM articles').all();
  sqlite.exec(readFileSync('db/migrations/0010_article_edits.sql','utf8'));
  assert.deepEqual(sqlite.prepare('SELECT id,title,body,status,version,published_at FROM articles').all(),before);
+ assert.deepEqual(sqlite.prepare('SELECT id,article_id,sha256,seq,alt,caption,data,deleted_at FROM media_files').all(),beforeMedia);
  assert.equal(sqlite.prepare('SELECT count(*) n FROM article_edits').get().n,0);
  assert.equal(sqlite.prepare("SELECT count(*) n FROM schema_migrations WHERE version='0010_article_edits'").get().n,1);
  return {db,sqlite};
@@ -41,8 +44,7 @@ for(const seeded of [false,true])test('published edit privacy, lifecycle, atomic
  const fresh=(await uploadMedia(db,'writer',id,webp(3),e.editId)).item;
  assert.equal(fresh.seq,3);assert.equal((await serveMedia(db,fresh.sha256,null,true)).status,404);
  assert.equal((await serveMedia(db,fresh.sha256,'other',true)).status,404);
- assert.equal((await serveMedia(db,fresh.sha256,'writer',true)).status,200);
- assert.equal((await serveMedia(db,fresh.sha256,'staff',true)).status,200);
+ for(const user of ['writer','staff']){const response=await serveMedia(db,fresh.sha256,user,true);assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'private, no-store');}
  assert.equal((await serveMedia(db,media[0].sha256,null,true)).status,200);
  assert.equal((await listPublishedMedia(db,id)).find(m=>m.id===media[1].id).caption,'old caption');
  assert.equal((await listPublishedMedia(db,id)).length,2);

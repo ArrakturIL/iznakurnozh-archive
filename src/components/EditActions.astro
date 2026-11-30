@@ -13,7 +13,7 @@ const {article,edit=null,compact=false}=Astro.props;
   {edit?.status==='under_review'&&<p>Материал уже на проверке.</p>}
   {!compact&&edit&&['draft','submitted','changes_requested'].includes(edit.status)&&<button type="button" class="account-action account-action--secondary" data-edit-action="discard">Отменить правку</button>}
  </>}
- {article.status==='submitted'&&<button type="button" class="account-action account-action--secondary" data-edit-action="withdrawArticle">Отозвать в черновики</button>}
+ {article.status==='submitted'&&<button type="button" class="account-action account-action--secondary" data-edit-action="withdrawArticle">Вернуть в черновик</button>}
  {article.status==='under_review'&&<span>Материал уже на проверке.</span>}
  {['hidden','removed'].includes(article.status)&&edit&&['draft','submitted','under_review','changes_requested'].includes(edit.status)&&<p>Правка заморожена: материал скрыт или изъят.</p>}
  <span role="status" aria-live="polite" data-edit-status></span>
