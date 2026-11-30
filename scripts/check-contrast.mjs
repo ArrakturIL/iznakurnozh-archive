@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 // WCAG AA audit of text/background pairs in the approved Tokens artboard.
 const palette = {
   light: { bg: '#F3ECDD', surface: '#FBF7EE', ink: '#1F1D1A', muted: '#6A6358', stamp: '#5B3F8C', accent: '#B23A2E' },
@@ -22,6 +23,19 @@ for (const [mode, colors] of Object.entries(palette)) {
     console.log(`${good ? 'PASS' : 'FAIL'} ${mode}: ${fg}/${bg}: ${contrast.toFixed(2)}:1`);
     if (!good) failures++;
   }
+}
+// Read the actual constant CSS tokens, rather than duplicating the ink palette.
+const stampCss=readFileSync(new URL('../src/styles/profile.css',import.meta.url),'utf8');
+function stampToken(name){
+  const value=stampCss.match(new RegExp('--stamp-'+name+':\\s*(#[0-9a-fA-F]{6})(?=\\s*[;}])'))?.[1];
+  if(!value)throw new Error('Missing stamp token: '+name);
+  return value;
+}
+for(const color of ['violet','blue','red','black']){
+  const contrast=ratio(stampToken('ink-'+color),stampToken('paper'));
+  const good=contrast>=4.5;
+  console.log(`${good?'PASS':'FAIL'} stamp: ${color}/paper: ${contrast.toFixed(2)}:1`);
+  if(!good)failures++;
 }
 if (failures) {
   console.error(`${failures} pair(s) fail WCAG AA; the source palette is kept unchanged pending owner decision.`);

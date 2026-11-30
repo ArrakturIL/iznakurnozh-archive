@@ -10,6 +10,8 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -61,4 +63,24 @@ jobs:
           name: approved-design-visual-matrix
           path: test-results/visual/
           if-no-files-found: ignore
+      - name: Stamp ink browser regression on isolated local SQLite
+        run: node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs
+      - name: Stamp screenshots before the change (base commit)
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/stamp-before" "$BASE_SHA"
+          mkdir -p "$RUNNER_TEMP/stamp-before/tests/fixtures"
+          cp tests/fixtures/{stamp-inks.e2e.ts,stamp-astro.config.mjs,stamp-playwright.config.ts,run-stamp-e2e.mjs} "$RUNNER_TEMP/stamp-before/tests/fixtures/"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/stamp-before/node_modules"
+          cd "$RUNNER_TEMP/stamp-before"
+          STAMP_BASELINE=1 STAMP_SCREENSHOT_DIR="$GITHUB_WORKSPACE/stamp-evidence/before" node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs
+      - name: Upload stamp before/after screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stamp-inks-before-after
+          path: stamp-evidence/
+          if-no-files-found: error
       - run: npm run check:contrast

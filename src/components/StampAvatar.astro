@@ -1,6 +1,7 @@
 ---
 import type { StampColor, StampEmblem } from '../server/profile-validation';
 import { STAMP_EMBLEMS } from '../lib/stamp-options';
+import {DEFAULT_STAMP_COLOR,isStampColor} from '../lib/stamp-inks';
 interface Props {
   name: string;
   initials?: string;
@@ -8,10 +9,10 @@ interface Props {
   emblem?: StampEmblem;
   size?: 40 | 56 | 96;
 }
-const {name,initials='',color='stamp',emblem='none',size=96}=Astro.props;
+const {name,initials='',color=DEFAULT_STAMP_COLOR,emblem='none',size=96}=Astro.props;
 const letters=initials || name.trim().split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('').toUpperCase();
 ---
-<span class:list={['profile-stamp','profile-stamp--'+color]} style={`--profile-stamp-size:${size}px`} aria-label={`Штамп автора ${name}`} data-profile-stamp>
+<span class:list={['profile-stamp','profile-stamp--'+(isStampColor(color)?color:DEFAULT_STAMP_COLOR)]} style={`--profile-stamp-size:${size}px`} aria-label={`Штамп автора ${name}`} data-profile-stamp>
   <span class="profile-stamp__letters" data-profile-stamp-letters>{letters}</span>
   <svg class="profile-stamp__emblem" data-profile-stamp-emblem viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style={emblem==='none'?'display:none':undefined}>
     {STAMP_EMBLEMS.map(item=><g data-emblem={item.value} style={emblem===item.value?undefined:'display:none'} set:html={item.svg}/>)}

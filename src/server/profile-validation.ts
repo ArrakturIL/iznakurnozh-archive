@@ -1,5 +1,6 @@
 /** Strict, portable profile input validation; safe for both SQLite and Turso. */
-export type StampColor = 'stamp' | 'accent' | 'signal' | 'ink';
+import {isStampColor,type StampColor} from '../lib/stamp-inks.ts';
+export type {StampColor} from '../lib/stamp-inks.ts';
 export type StampEmblem = 'none' | 'feather' | 'lamp' | 'key' | 'book' | 'owl' | 'hut';
 export interface ProfileLink { label: string; url: string }
 export interface ProfileAvatar { initials: string; color: StampColor; emblem: StampEmblem }
@@ -62,9 +63,8 @@ export function validateProfile(input: unknown): ProfileInput {
   const a = avatar as Record<string,unknown>;
   const initials = safeString(a.initials,'avatar',2).toUpperCase();
   if (initials && !/^[\p{L}\p{N}]{1,2}$/u.test(initials)) throw new ProfileValidationError('Штамп: одна или две буквы.', 'avatar');
-  const colors: readonly string[] = ['stamp','accent','signal','ink'];
   const emblems: readonly string[] = ['none','feather','lamp','key','book','owl','hut'];
-  if (!colors.includes(a.color as string) || !emblems.includes(a.emblem as string))
+  if (!isStampColor(a.color) || !emblems.includes(a.emblem as string))
     throw new ProfileValidationError('Недопустимый цвет или знак штампа.', 'avatar');
   if (typeof x.showEmail !== 'boolean') throw new ProfileValidationError('Неверная настройка почты.', 'showEmail');
   return {
