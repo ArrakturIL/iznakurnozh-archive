@@ -1,4 +1,5 @@
 ---
+import {formatRuDate} from '../lib/ru-date';
 import Button from './Button/Button.astro';
 import {countLabel,publicationForms} from '../lib/plural.ru';
 import StampAvatar from './StampAvatar.astro';
@@ -36,8 +37,8 @@ const chunks=(profile.bio??'').split(/(https:\/\/[^\s<>]+)/gu).filter(Boolean).m
     <dl class="profile-dossier__stats">
       <div><dt>В фондах</dt><dd>{countLabel(profile.count,publicationForms)}</dd></div>
       <div><dt>Годы</dt><dd>{profile.years.join(', ')||'—'}</dd></div>
-      <div><dt>Первая публикация</dt><dd>{profile.firstPublication?.slice(0,10)??'—'}</dd></div>
-      <div><dt>В отделе с</dt><dd>{profile.joinedAt.slice(0,10)}</dd></div>
+      <div><dt>Первая публикация</dt><dd>{(profile.firstPublication?formatRuDate(profile.firstPublication):undefined)??'—'}</dd></div>
+      <div><dt>В отделе с</dt><dd>{formatRuDate(profile.joinedAt)}</dd></div>
     </dl>
   </>}
 </section>

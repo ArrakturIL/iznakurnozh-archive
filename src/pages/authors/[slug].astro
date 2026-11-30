@@ -1,4 +1,5 @@
 ---
+import {formatRuDate} from '../../lib/ru-date';
 import Field from '../../components/Field/Field.astro';
 import Button from '../../components/Button/Button.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
@@ -55,7 +56,7 @@ if(dossier&&authEnabled()){
         {!dossier.profile.hidden&&<section class="profile-publications">
           <h2>Публикации в фондах</h2>
           {dossier.profile.articles.length ? <div class="profile-publications__list">{dossier.profile.articles.map(article=>
-            <a class="profile-publications__item" href={`/archive/p/${encodeURIComponent(article.id)}`}><strong>{article.title}</strong> <small>{article.rubricLabel}</small><p>{article.publishedAt.slice(0,10)}</p></a>
+            <a class="profile-publications__item" href={`/archive/p/${encodeURIComponent(article.id)}`}><strong>{article.title}</strong> <small>{article.rubricLabel}</small><p>{formatRuDate(article.publishedAt)}</p></a>
           )}</div> : <p>Опубликованных материалов пока нет.</p>}
         </section>}
       </>
