@@ -46,6 +46,7 @@ function fixture(t,seeded=false){
     sqlite.exec("DELETE FROM media_files WHERE id LIKE 'm-%'");
   }
   assert.equal(sqlite.prepare("SELECT count(*) n FROM schema_migrations WHERE version='0009_media_seq'").get().n,1);
+  sqlite.exec(readFileSync('db/migrations/0010_article_edits.sql','utf8'));
   return {db,sqlite,queries};
 }
 const fields={title:'Test article',body:'Text',author:'Writer',rubricSlug:'history',rightsStatus:'own'};

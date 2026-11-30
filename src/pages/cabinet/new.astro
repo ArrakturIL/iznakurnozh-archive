@@ -7,6 +7,8 @@ import ArticleFormEnhancer from '../../components/ArticleFormEnhancer.astro';
 import { authEnabled, database } from '../../server/db';
 import { getCurrentAccount } from '../../server/account-service';
 import { listRubrics } from '../../server/public-articles';
+import {getOpenEdit,type ArticleEdit} from '../../server/article-edits';
+import EditActions from '../../components/EditActions.astro';
 import { getOwnArticle } from '../../server/article-service';
 import { sessionCookieValue } from '../../server/http';
 
@@ -15,6 +17,7 @@ Astro.response.headers.set('Cache-Control', 'private, no-store');
 const enabled = authEnabled();
 let account = null;
 let article = null;
+let edit:ArticleEdit|null=null;
 let rubrics: Awaited<ReturnType<typeof listRubrics>> = [];
 let unavailable = false;
 const requestedId = Astro.url.searchParams.get('id');
@@ -22,10 +25,13 @@ if (enabled) {
   try {
     account = await getCurrentAccount(database(), sessionCookieValue(Astro.request));
     if (account) rubrics = await listRubrics(database());
-    if (account && requestedId) article = await getOwnArticle(database(), account.id, requestedId);
+    if (account && requestedId){article=await getOwnArticle(database(),account.id,requestedId);if(article?.status==='published')edit=await getOpenEdit(database(),requestedId);}
   } catch { unavailable = true; }
 }
-const editable = !!account && !unavailable && (!requestedId || !!article && ['draft','changes_requested'].includes(article.status));
+const original=article;
+if(edit)article=edit;
+const stale=!!edit&&edit.originalVersion!==edit.baseVersion;
+const editable = !stale && !!account && !unavailable && (!requestedId || !!article && ['draft','changes_requested'].includes(article.status));
 
 ---
 <CabinetLayout account={account} title="Редактор — Изнакурнож" description="Создание и редактирование статьи.">
@@ -36,12 +42,15 @@ const editable = !!account && !unavailable && (!requestedId || !!article && ['dr
       <h1 class="account-title">{article ? "Редактировать материал" : "Новый материал"}</h1>
       <p class="account-intro">Сохрани черновик и отправь его на проверку. После одобрения статья появится в архиве.</p>
     </header>
+    {stale&&<p class="account-note account-note--important">Исходный материал изменился. Отмени правку и создай новую.</p>}
+    {edit&&<p class="account-note account-note--important">Ты правишь опубликованный материал. Читатели видят прежнюю версию, пока редакция не одобрит изменения.</p>}
+    {original&&['published','submitted','under_review'].includes(original.status)&&<EditActions article={original} edit={edit}/>}
     <div class="cabinet-editor">
       <section class="account-panel" aria-labelledby="new-article-heading">
         
         <h2 id="new-article-heading" class="account-panel__title">Текст и сведения</h2>
         <p class="account-note account-note--important" role="status">{!enabled ? 'Редактор сейчас отключён.' : unavailable ? 'Редактор временно недоступен.' : !account ? 'Чтобы сохранить статью, войди в аккаунт.' : requestedId && !article ? 'Черновик не найден или недоступен.' : article && !editable ? 'Материал уже отправлен на проверку или опубликован. Редактировать его сейчас нельзя.' : 'Заполни карточку и текст, сохрани черновик и отправь на проверку.'}</p>
-        <form class="account-fields" data-article-editor data-article-id={article?.id ?? ''} data-article-version={article?.version ?? ''} onsubmit="return false">
+        <form class="account-fields" data-article-editor data-article-id={article?.id ?? ''} data-article-version={article?.version ?? ''} data-edit-id={edit?.editId??''} data-editor-editable={editable?'true':'false'} onsubmit="return false">
           <fieldset class="cabinet-editor__fields" disabled={!editable}>
           <div class="article-card">
             <div class="account-field article-card__wide">
@@ -90,9 +99,9 @@ const editable = !!account && !unavailable && (!requestedId || !!article && ['dr
           {editable&&<MediaEditor articleId={article?.id??''}/>}
           </fieldset>
           <div class="cabinet-editor__actions">
-            <button class="account-action account-action--secondary" data-save-draft formnovalidate type="submit" disabled={!editable}>Сохранить черновик</button>
-            <button class="account-action" data-submit-article type="button" disabled>Отправить на проверку</button>
-            <span class="account-field__hint" data-article-status role="status" aria-live="polite">{article ? "Черновик открыт" : "Ещё не сохранено"}</span>
+            <button class="account-action account-action--secondary" data-save-draft formnovalidate type="submit" disabled={!editable}>{edit?'Сохранить правку':'Сохранить черновик'}</button>
+            <button class="account-action" data-submit-article type="button" disabled>{edit?'Отправить правку на проверку':'Отправить на проверку'}</button>
+            <span class="account-field__hint" data-article-status role="status" aria-live="polite">{edit?'Правка открыта':article?'Черновик открыт':'Ещё не сохранено'}</span>
           </div>
         </form>
       </section>

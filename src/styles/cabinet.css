@@ -205,3 +205,8 @@
   .article-card,.article-card__source-fields{grid-template-columns:minmax(0,1fr)}
   .article-card{padding:12px;gap:12px}
 }
+
+/* Keep multiple article actions together in the value column, not in the label track. */
+.cabinet-table__actions{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.cabinet-table__actions>a{display:inline-flex;align-items:center;min-height:44px;max-width:100%}
+@media(max-width:767px){.cabinet-table__actions{grid-column:2;min-width:0;overflow-wrap:normal;word-break:normal}}

@@ -1,11 +1,14 @@
 ---
 import CabinetLayout from '../../../layouts/CabinetLayout.astro';
 import ArticleBody from '../../../components/ArticleBody.astro';
-import {listArticleMedia} from '../../../server/media-service';
+import {listArticleMedia,listPublishedMedia} from '../../../server/media-service';
 import StatusChip from '../../../components/StatusChip.astro';
 import {authEnabled,database} from '../../../server/db';
 import {getCurrentAccount} from '../../../server/account-service';
 import {sessionCookieValue} from '../../../server/http';
+import ArticleEditDiff from '../../../components/ArticleEditDiff.astro';
+import {getLatestEdit,listEditMedia,type ArticleEdit} from '../../../server/article-edits';
+import EditActions from '../../../components/EditActions.astro';
 import {readArticleCase} from '../../../server/article-service';
 import {readArticleHistory} from '../../../server/article-history';
 import {listOwnAppeals,listAppealsForReview} from '../../../server/appeal-service';
@@ -22,6 +25,8 @@ let events=[] as Awaited<ReturnType<typeof readArticleHistory>>;
 let appeals=[] as Awaited<ReturnType<typeof listOwnAppeals>>;
 let rubrics: Awaited<ReturnType<typeof listRubrics>> = [];
 let unavailable=false;
+let edit:ArticleEdit|null=null;
+let editMedia:Awaited<ReturnType<typeof listEditMedia>>=[];
 let media:Awaited<ReturnType<typeof listArticleMedia>>=[];
 if(authEnabled()){
  try {
@@ -29,8 +34,9 @@ if(authEnabled()){
    if(account&&/^[a-f0-9-]{36}$/i.test(id)){
      article=await readArticleCase(database(),account.id,id);
      if(article){
-       media=await listArticleMedia(database(),id);
-       if (can(account.role,'article:review')) rubrics = await listRubrics(database());
+       media=await (['published','hidden','removed'].includes(article.status)?listPublishedMedia:listArticleMedia)(database(),id);
+       edit=await getLatestEdit(database(),id);
+       if (can(account.role,'article:review')) {rubrics=await listRubrics(database());if(edit&&['draft','submitted','under_review','changes_requested'].includes(edit.status))editMedia=await listEditMedia(database(),edit.editId);}
        events=await readArticleHistory(database(),account.id,id);
        try { appeals=(account.role==='admin'||account.role==='superuser'
          ? await listAppealsForReview(database(),account.id)
@@ -74,6 +80,8 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
            <button class="account-action" type="submit">Изменить рубрику</button>
            <span data-case-status role="status"></span>
          </form>}
+       {isAuthor&&<EditActions article={article} edit={edit}/>}
+       {staff&&edit&&['draft','submitted','under_review','changes_requested'].includes(edit.status)&&<details><summary>Правка опубликованного: <StatusChip status={edit.status}/>{article.status!=='published'?' · Заморожена':''}</summary>{['submitted','under_review'].includes(edit.status)&&(account?.role==='superuser'||!isAuthor)&&<p><a href={'/cabinet/moderation?item='+edit.editId}>Очередь редакции</a></p>}<ArticleEditDiff original={article} edit={edit} oldMedia={media} newMedia={editMedia} rubrics={rubrics}/></details>}
        <ArticleBody body={article.body} items={media} title={article.title} staff className="cabinet-prose"/>
        {['draft','changes_requested'].includes(article.status)&&isAuthor&&<a class="account-action" href={'/cabinet/new?id='+encodeURIComponent(article.id)}>Редактировать</a>}
        {article.status==='published'&&<a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(article.id)}>Посмотреть публичную страницу</a>}

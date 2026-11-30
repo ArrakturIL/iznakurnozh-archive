@@ -26,6 +26,8 @@ jobs:
         run: node --experimental-strip-types --test tests/backend/rubrics.test.mjs
       - name: Test media migration, access, lifecycle and limits
         run: node --experimental-strip-types --test tests/backend/media.test.mjs
+      - name: Test published article edits and withdrawal on fresh and seeded SQLite
+        run: node --experimental-strip-types --test tests/backend/article-edits.test.mjs
       - name: Test Russian noun agreement
         run: node --experimental-strip-types --test tests/backend/plurals.test.mjs
       - name: Test figure grouping and Russian dates
@@ -102,6 +104,13 @@ jobs:
         with:
           name: article-view-polish
           path: test-results/screenshots/polish-*.jpg
+          if-no-files-found: error
+      - name: Upload published edit screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: article-edits-routes
+          path: test-results/screenshots/edit-*.jpg
           if-no-files-found: error
       - name: Upload editable pages screenshots
         if: always()
