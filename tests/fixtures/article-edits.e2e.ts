@@ -23,8 +23,23 @@ test('publish, edit privately, review differences and replace illustration',asyn
   const pub=await guest.newPage();await pub.goto('/archive/p/'+id);
   const publishedAt=await pub.locator('.form__cell').filter({hasText:'В архиве с'}).locator('time').getAttribute('datetime');
   await expect(pub.locator('a[data-figure]')).toHaveCount(2);
-  await page.goto('/cabinet/articles/'+id);
-  await page.locator('[data-edit-action="open"]').click();
+  await page.goto('/cabinet?s=published');
+  const row=page.locator('.cabinet-table tr').filter({has:page.locator('a[href="/cabinet/articles/'+id+'"]')});
+  const action=row.locator('[data-edit-action="open"]');
+  for(const width of [320,375,1280]){
+   await page.setViewportSize({width,height:900});
+   await expect(action).toBeVisible();
+   const layout=await action.evaluate(el=>{
+    const range=document.createRange();range.selectNodeContents(el);
+    const textRects=Array.from(range.getClientRects()).filter(r=>r.width>0&&r.height>0);
+    const cell=el.closest('td')!,wrap=el.closest('.cabinet-table__actions')!;
+    const a=el.getBoundingClientRect(),w=wrap.getBoundingClientRect(),c=cell.getBoundingClientRect();
+    return {lines:textRects.length,within:a.left>=w.left-1&&a.right<=w.right+1&&w.right<=c.right+1,font:getComputedStyle(el).textTransform};
+   });
+   expect(layout.lines).toBe(1);expect(layout.within).toBe(true);expect(layout.font).toBe('none');
+   if(width!==320)await capture(row,'test-results/screenshots/edit-cabinet-'+width+'.jpg');
+  }
+  await action.click();
   await expect(page).toHaveURL(/\/cabinet\/new\?id=/);
   await expect(page.getByText('Ты правишь опубликованный материал.',{exact:false})).toBeVisible();
   await expect(page.locator('[data-media-id]')).toHaveCount(2);
