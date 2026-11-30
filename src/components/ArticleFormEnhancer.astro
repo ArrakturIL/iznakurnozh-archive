@@ -59,7 +59,7 @@
       form.addEventListener('change', markDirty);
 
       /** Saves the draft; resolves with the article id, rejects with a user-facing message. */
-      async function saveDraft(): Promise<string> {
+      const saveDraft = async (): Promise<string> => {
         if (save.disabled) throw new Error('Черновик уже сохраняется, подожди секунду.');
         save.disabled = true;
         submit.disabled = true;
@@ -84,7 +84,7 @@
           status.textContent = message;
           throw new Error(message);
         } finally { save.disabled = false; }
-      }
+      };
       form.addEventListener('submit', (event) => {
         event.preventDefault();
         if (save.disabled) return;

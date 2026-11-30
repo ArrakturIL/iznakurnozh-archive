@@ -46,13 +46,17 @@ function bindMedia(){
     const form=panel.closest<HTMLFormElement>('[data-article-editor]');
     const q=<T extends Element>(s:string)=>panel.querySelector<T>(s);
     const textarea=form?.querySelector<HTMLTextAreaElement>('textarea[name=body]');
-    const upload=q<HTMLInputElement>('[data-media-upload]'),grid=q<HTMLElement>('[data-media-list]'),message=q<HTMLElement>('[data-media-status]');
-    const count=q<HTMLElement>('[data-media-count]'),detail=q<HTMLElement>('[data-media-detail]'),detailTitle=q<HTMLElement>('[data-media-detail-title]');
-    const caption=q<HTMLInputElement>('[data-media-caption]'),alt=q<HTMLInputElement>('[data-media-alt]'),insert=q<HTMLButtonElement>('[data-media-insert]');
-    const saved=q<HTMLElement>('[data-media-saved]'),close=q<HTMLButtonElement>('[data-media-close]');
-    if(!form||!textarea||!upload||!grid||!message||!count||!detail||!detailTitle||!caption||!alt||!insert||!saved||!close)return;
+    const found={
+      upload:q<HTMLInputElement>('[data-media-upload]'),grid:q<HTMLElement>('[data-media-list]'),message:q<HTMLElement>('[data-media-status]'),
+      count:q<HTMLElement>('[data-media-count]'),detail:q<HTMLElement>('[data-media-detail]'),detailTitle:q<HTMLElement>('[data-media-detail-title]'),
+      caption:q<HTMLInputElement>('[data-media-caption]'),alt:q<HTMLInputElement>('[data-media-alt]'),insert:q<HTMLButtonElement>('[data-media-insert]'),
+      saved:q<HTMLElement>('[data-media-saved]'),close:q<HTMLButtonElement>('[data-media-close]'),
+    };
+    if(!form||!textarea||Object.values(found).some(el=>!el))return;
+    const els=found as {[K in keyof typeof found]:NonNullable<(typeof found)[K]>};
+    const {count,detail,detailTitle,caption,alt,insert,saved,close}=els;
     const editor=form as HTMLFormElement&{ensureArticleSaved?:()=>Promise<string>};
-    const body=textarea,input=upload,list=grid,status=message;
+    const body=textarea,input=els.upload,list=els.grid,status=els.message;
     const max=Number(panel.dataset.mediaMax||20);
     let items:MediaItem[]=[],busy=false,selected:string|null=null;
     // Where new pictures go: the last caret position in the text, or the end if the author never placed one.
