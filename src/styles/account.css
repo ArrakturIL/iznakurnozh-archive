@@ -38,12 +38,14 @@
 .account-tile a{margin-top:auto;align-self:start}
 .account-rule{border:0;border-top:1px solid var(--line);margin:24px 0}
 @media (max-width:780px){.account-layout{grid-template-columns:minmax(0,1fr)}.account-side{order:2}}
-@media (max-width:640px){.account-shell{padding-top:24px}.account-panel{padding:22px 18px}.account-intro{font-size:16px}.account-form__actions{align-items:stretch}.account-form__actions .account-action{width:100%}}
+@media (max-width:640px){.account-shell{padding-top:24px}.account-panel{padding:22px 18px}.account-intro{font-size:16px}.account-form__actions{align-items:stretch}.account-form__actions .account-action,.account-form__actions .ui-button{width:100%}}
 
 /* Authentication follows the ЭВМ «Алдан» terminal on the homepage. */
 .account-panel--terminal{
   --auth-ink:var(--term-ink);
   --auth-dim:var(--term-dim);
+  --button-bg:var(--auth-ink);--button-fg:var(--term-bg);--button-border:var(--auth-ink);
+  --text-link-fg:var(--auth-ink);--field-hint-fg:var(--auth-dim);--field-error-fg:#e7c5a6;--form-status-fg:var(--auth-ink);--form-alert-fg:#e7c5a6;--color-focus:var(--auth-ink);
   background:var(--term-bg);
   color:var(--auth-ink);
   border:1px solid #2e3530;

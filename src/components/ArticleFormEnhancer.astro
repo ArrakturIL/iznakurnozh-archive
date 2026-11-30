@@ -57,7 +57,7 @@
       }
 
       const fieldIds:Record<string,string>={title:'article-title',author:'article-author',rights_status:'article-rights',body:'article-text'};
-      const clearLocal=(name:string)=>{const id=fieldIds[name];if(!id)return;const control=document.getElementById(id),error=document.getElementById(id+'-error');control?.removeAttribute('aria-invalid');if(error){error.hidden=true;error.textContent='';}};
+      const clearLocal=(name:string)=>{const id=fieldIds[name];if(!id)return;const control=document.getElementById(id),error=document.getElementById(id+'-error');control?.removeAttribute('aria-invalid');control?.querySelectorAll('input').forEach(el=>el.removeAttribute('aria-invalid'));if(error){error.hidden=true;error.textContent='';}};
       // The illustrations panel lives inside the form, but its own controls (file, alt, caption)
       // are saved through the media API and must not mark the article text as unsaved.
       function markDirty(event: Event) {
@@ -81,7 +81,7 @@
         const missing = missingFields();
         if (missing.length) {
           const values=new FormData(form);
-          for(const [name,id] of Object.entries(fieldIds)){if(!String(values.get(name)??'').trim()){const control=document.getElementById(id),error=document.getElementById(id+'-error');control?.setAttribute('aria-invalid','true');if(error){error.hidden=false;error.textContent='Заполни это поле.';}}}
+          for(const [name,id] of Object.entries(fieldIds)){if(!String(values.get(name)??'').trim()){const control=document.getElementById(id),error=document.getElementById(id+'-error');control?.setAttribute('aria-invalid','true');control?.querySelectorAll('input').forEach(el=>el.setAttribute('aria-invalid','true'));if(error){error.hidden=false;error.textContent='Заполни это поле.';}}}
           const message = 'Для черновика не хватает: ' + missing.join(', ') + '.';
           status.textContent = message;
           throw new Error(message);

@@ -1,2 +1,2 @@
-.ui-form-status{font:var(--type-meta);color:var(--ink);margin:0;overflow-wrap:anywhere}
-.ui-form-status[role=alert]{color:var(--accent)}
+.ui-form-status{font:var(--type-meta);color:var(--form-status-fg,var(--ink));margin:0;overflow-wrap:anywhere}
+.ui-form-status[role=alert]{color:var(--form-alert-fg,var(--accent))}
