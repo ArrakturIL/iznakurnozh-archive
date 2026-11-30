@@ -64,7 +64,7 @@ function bindMedia(){
     const max=Number(panel.dataset.mediaMax||20);
     let entries:Entry[]=[],busy=false,selected:string|null=null,pendingSeq=0,failedUpload=false,detailWrites=0;
     const description=(entry:Pick<Entry,'caption'|'alt'>)=>entry.caption.trim()||entry.alt.trim();
-    const state=()=>{editor.dataset.mediaBusy=String(busy||detailWrites>0);editor.dataset.mediaPending=String(entries.some(e=>e.pending));editor.dataset.mediaFailed=String(failedUpload);editor.dispatchEvent(new Event('media:state'));};
+    const state=()=>{editor.dataset.mediaBusy=String(busy||detailWrites>0);editor.dataset.mediaHasPending=String(entries.some(e=>e.pending));editor.dataset.mediaFailed=String(failedUpload);editor.dispatchEvent(new Event('media:state'));};
     const saved_=()=>!!editor.dataset.articleId;
     // Where new pictures go: the last caret position in the text, or the end if the author never placed one.
     let caret:number|null=null;
@@ -178,14 +178,14 @@ function bindMedia(){
       if(current.caption===caption.value&&current.alt===alt.value)return;
       const nextCaption=caption.value,nextAlt=alt.value;
       if(current.pending){current.caption=nextCaption;current.alt=nextAlt;rewriteTokens(new Map([[current.id,mediaToken(current.seq,description(current))]]));saved.textContent='Запомнено, уйдёт с черновиком';render();return;}
-      detailWrites++;state();
+      detailWrites++;controls();state();
       try{
         const result=await request(endpoint()+'/'+current.id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({alt:nextAlt,caption:nextCaption})});
         const updated=fromServer(result.item);
         rewriteTokens(new Map([[current.id,mediaToken(updated.seq,description(updated))]]));
         entries=entries.map(x=>x.id===current.id?updated:x);saved.textContent='Сохранено';render();
       }catch(e){saved.textContent=e instanceof Error?e.message:'Не сохранилось.';}
-      finally{detailWrites--;state();}
+      finally{detailWrites--;controls();state();}
     }
     for(const field of [caption,alt]){
       field.addEventListener('input',()=>{saved.textContent='';});

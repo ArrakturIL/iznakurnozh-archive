@@ -455,3 +455,5 @@ test('descriptive numbered marks retain permanent identity',()=>{assert.deepEqua
 
 ## Rejected Preview: caption marker identity
 Owner reproduced a decorated marker being marked unreferenced and failing to clear. Regex now explicitly accepts the decorated format. Display-only description is stripped from persisted article body (canonical marks keep existing SQL visibility checks intact), hydrated from media metadata on editor load. Tests cover set/clear/re-set before and after draft creation. Prior CI #737 also failed due to accidentally appended Markdown in the JS test; removed.
+
+CI #738: browser assertion counted the form's data-media-pending flag as a pending image even when false. Renamed the form flag to data-media-has-pending; kept the tile marker distinct. Added delayed upload test asserting visible progress and disabled submission until save completes. Owner accepted Preview 327411b. Migration ledger 0005 repaired on both databases after read-only confirmation of zero legacy color keys; only marker inserted, no profile writes.

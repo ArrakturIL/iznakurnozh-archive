@@ -21,7 +21,7 @@
       let dirty = false;
       let saving=false;
       const mediaBusy=()=>form.dataset.mediaBusy==='true';
-      const mediaPending=()=>form.dataset.mediaPending==='true';
+      const mediaPending=()=>form.dataset.mediaHasPending==='true';
       const mediaFailed=()=>form.dataset.mediaFailed==='true';
       const syncSubmit=()=>{submit.disabled=dirty||saving||!articleId||!version||mediaBusy()||mediaPending()||mediaFailed();};
       form.addEventListener('media:state',syncSubmit);

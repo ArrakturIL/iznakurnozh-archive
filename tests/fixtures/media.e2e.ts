@@ -58,8 +58,23 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
   await page.locator('#rubric').selectOption('history');
   await page.locator('#article-rights').selectOption('own');
   await page.locator('#article-text').fill('Первый абзац.\n[[рис. 1]]\n[[рис. 2]]\nВторой абзац.');
+  // Hold the first upload response to prove submission cannot race the batch.
+  let release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  let intercepted=false;
+  await page.route('**/api/articles/*/media',async route=>{
+    if(route.request().method()==='POST'&&!intercepted){intercepted=true;await held;}
+    await route.continue();
+  });
   await page.locator('[data-save-draft]').click();
+  try{
+    await expect.poll(()=>intercepted).toBe(true);
+    await expect(page.locator('[data-media-progress]')).toBeVisible();
+    await expect(page.locator('[data-submit-article]')).toBeDisabled();
+  }finally{release();}
   await expect(page.locator('[data-media-status]')).toHaveText('Иллюстрации сохранены вместе с черновиком.');
+  await expect(page.locator('[data-media-progress]')).toBeHidden();
+  await expect(page.locator('[data-submit-article]')).toBeEnabled();
   await expect(page.locator('[data-media-pending]')).toHaveCount(0);
   await expect(page.locator('[data-media-id]')).toHaveCount(2);
   await expect(page.locator('#article-text')).toHaveValue('Первый абзац.\n[[рис. 1 — Подпись 1]]\n[[рис. 2]]\nВторой абзац.');
