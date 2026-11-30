@@ -1,4 +1,5 @@
 ---
+import {formatRuDate} from '../../lib/ru-date';
 import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import Field from '../../components/Field/Field.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
@@ -26,7 +27,7 @@ if(authEnabled())try{
 }catch{unavailable=true;}
 const allowed=!!account&&['admin','superuser'].includes(account.role);
 const selected=appeals.find(a=>a.id===Astro.url.searchParams.get('item'))??appeals[0];
-const date=(value:string)=>new Date(value).toLocaleDateString('ru-RU',{day:'2-digit',month:'short',year:'numeric'});
+const date=(value:string)=>formatRuDate(value);
 ---
 <CabinetLayout account={account} title="Обжалования — Изнакурнож">
   <div class="account-shell">
