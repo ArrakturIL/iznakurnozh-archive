@@ -1,0 +1,9 @@
+.ui-button{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-2);min-height:44px;padding:var(--space-2) var(--space-4);border:1px solid var(--ink);border-radius:3px;background:var(--ink);color:var(--bg);font:var(--type-control);letter-spacing:.08em;text-transform:uppercase;text-decoration:none;text-align:center;cursor:pointer;white-space:normal;word-break:normal;max-width:100%}
+.ui-button--sm{min-height:40px;padding:var(--space-1) var(--space-3)}
+.ui-button--secondary{background:transparent;color:var(--ink)}
+.ui-button--ghost{background:transparent;border-color:transparent;color:var(--ink)}
+.ui-button--danger{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.ui-button:hover:not(:disabled):not([aria-disabled=true]){text-decoration:underline;text-underline-offset:3px}
+.ui-button:focus-visible{outline:2px solid var(--color-focus);outline-offset:3px}
+.ui-button:disabled,.ui-button[aria-disabled=true]{opacity:.53;cursor:not-allowed}
+@media(max-width:640px){.ui-button--sm{min-height:44px}}

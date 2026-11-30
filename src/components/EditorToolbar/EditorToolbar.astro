@@ -1,0 +1,6 @@
+---
+import './EditorToolbar.css';
+interface Props{label?:string}
+const {label='Действия редактора'}=Astro.props;
+---
+<div class="ui-editor-toolbar" role="group" aria-label={label}><slot/></div>

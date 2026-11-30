@@ -1,0 +1,6 @@
+---
+import './EmptyState.css';
+interface Props{title:string;description:string}
+const {title,description}=Astro.props;
+---
+<section class="ui-empty"><h2 class="ui-empty__title">{title}</h2><p>{description}</p><slot/></section>

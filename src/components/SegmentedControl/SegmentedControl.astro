@@ -1,0 +1,6 @@
+---
+import './SegmentedControl.css';
+interface Props{label:string;name:string;value:string;options:{value:string;label:string;href?:string}[]}
+const {label,name,value,options}=Astro.props;
+---
+<fieldset class="ui-segmented"><legend class="ui-segmented__legend">{label}</legend><div class="ui-segmented__options">{options.map(option=>option.href?<a href={option.href} aria-current={value===option.value?'page':undefined} class="ui-segmented__option">{option.label}</a>:<label class="ui-segmented__option"><input type="radio" name={name} value={option.value} checked={value===option.value}/><span>{option.label}</span></label>)}</div></fieldset>

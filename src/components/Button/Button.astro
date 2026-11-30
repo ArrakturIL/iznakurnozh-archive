@@ -1,0 +1,8 @@
+---
+import type {HTMLAttributes} from 'astro/types';
+import './Button.css';
+type Props = Omit<HTMLAttributes<'a'>,'type'> & HTMLAttributes<'button'> & { variant?:'primary'|'secondary'|'ghost'|'danger';size?:'sm'|'md'};
+const {href,variant='primary',size='md',class:className,type='button',disabled,...attrs}=Astro.props;
+const classes=['ui-button',`ui-button--${variant}`,`ui-button--${size}`,className];
+---
+{href ? <a {...attrs} href={disabled?undefined:href} aria-disabled={disabled?'true':undefined} class:list={classes}><slot/></a> : <button {...attrs} type={type} disabled={disabled} class:list={classes}><slot/></button>}

@@ -1,0 +1,6 @@
+---
+import './FieldHint.css';
+interface Props{id:string}
+const {id}=Astro.props;
+---
+<p id={id} class="ui-field-hint"><slot/></p>

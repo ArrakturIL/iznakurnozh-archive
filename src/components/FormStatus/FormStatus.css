@@ -1,0 +1,2 @@
+.ui-form-status{font:var(--type-meta);color:var(--ink);margin:0;overflow-wrap:anywhere}
+.ui-form-status[role=alert]{color:var(--accent)}

@@ -137,3 +137,13 @@ jobs:
           name: stamp-inks-before-after
           path: stamp-evidence/
           if-no-files-found: error
+
+
+      - name: Upload design foundation showcase
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-foundation-showcase
+          path: test-results/design-foundation/
+          retention-days: 90
+          if-no-files-found: error

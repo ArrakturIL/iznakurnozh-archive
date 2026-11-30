@@ -1,0 +1,6 @@
+---
+import './FolderTab.css';
+interface Props{href:string;active?:boolean}
+const {href,active=false}=Astro.props;
+---
+<a href={href} class:list={['ui-folder-tab',active&&'ui-folder-tab--active']} aria-current={active?'page':undefined}><slot/></a>

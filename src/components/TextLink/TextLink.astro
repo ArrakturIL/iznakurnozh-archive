@@ -1,0 +1,7 @@
+---
+import type {HTMLAttributes} from 'astro/types';
+import './TextLink.css';
+type Props=HTMLAttributes<'a'>;
+const {class:className,...attrs}=Astro.props;
+---
+<a {...attrs} class:list={['ui-text-link',className]}><slot/></a>
