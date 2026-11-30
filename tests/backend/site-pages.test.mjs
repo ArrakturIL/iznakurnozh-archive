@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {renderPageMarkdown} from '../../src/lib/page-markdown.ts';
+import {EDITABLE_PAGES,PAGE_CONFLICT} from '../../src/lib/site-pages.ts';
+import {changeSitePage,publicSitePage,pageHistory} from '../../src/server/site-page-service.ts';
+import {can} from '../../src/server/roles.ts';
+test('safe subset, clauses and literal unsafe markup',()=>{
+ const html=renderPageMarkdown('## One\n\n**bold** *italic* [link](https://example.org)\n\n- first\n- second\n\n## Two\n<script>alert(1)</script> [bad](javascript:alert) ![img](https://example.org/a) [mail](mailto:x@example.org)');
+ assert.match(html,/<strong>bold<\/strong> <em>italic<\/em>/);
+ assert.match(html,/§ 2/);assert.match(html,/<ul><li>first<\/li><li>second<\/li><\/ul>/);
+ assert.match(html,/rel="noopener" target="_blank"/);
+ assert.match(html,/&lt;script&gt;/);assert.match(html,/\[bad\]\(javascript:alert\)/);
+ assert.ok(!html.includes('<script>'));assert.ok(!html.includes('href="javascript:'));assert.ok(!html.includes('<img'));
+ assert.match(html,/href="mailto:x@example.org" rel="noopener"/);
+});
+test('seed matches fallback, permission, optimistic lock, revision and audit',async t=>{
+ const s=new DatabaseSync(':memory:');t.after(()=>s.close());
+ s.exec(readFileSync('db/migrations/0001_initial.sql','utf8'));
+ const db={async execute(stmt){const {sql,args=[]}=typeof stmt==='string'?{sql:stmt}:stmt;const q=s.prepare(sql);return q.columns().length?{rows:q.all(...args),rowsAffected:0}:{rows:[],rowsAffected:q.run(...args).changes};},async transaction(){s.exec('BEGIN IMMEDIATE');return{execute:db.execute,commit:async()=>s.exec('COMMIT'),rollback:async()=>s.exec('ROLLBACK')};}};
+ const fallback=await publicSitePage(db,'about');assert.equal(fallback.body,EDITABLE_PAGES.about.body);
+ const migration=readFileSync('db/migrations/0008_site_pages.sql','utf8');s.exec(migration);s.exec(migration);
+ assert.equal((await publicSitePage(db,'about')).body,fallback.body);
+ s.exec("INSERT INTO users(id,login,email,password_hash,role) VALUES('m','mod','m@example.org','x','moderator'),('a','admin','a@example.org','x','admin')");
+ assert.equal(can('moderator','pages:edit'),false);assert.equal(can('superuser','pages:edit'),true);
+ await assert.rejects(changeSitePage(db,'m','about',1,{title:'Changed',body:'Text'}),{status:403});
+ const changed=await changeSitePage(db,'a','about',1,{title:'Changed',body:'## New\nText'});
+ assert.equal(changed.version,2);
+ await assert.rejects(changeSitePage(db,'a','about',1,{title:'Lost',body:'Text'}),{status:409,message:PAGE_CONFLICT});
+ const reverted=await changeSitePage(db,'a','about',2,{revertTo:1});
+ assert.equal(reverted.version,3);assert.equal(reverted.body,fallback.body);
+ assert.deepEqual((await pageHistory(db,'a','about')).map(x=>x.version),[3,2,1]);
+ assert.deepEqual(s.prepare("SELECT event_type FROM audit_events ORDER BY rowid").all().map(x=>x.event_type),['page.updated','page.reverted']);
+ assert.equal((await publicSitePage({execute:async()=>{throw Error('offline');}},'about')).body,fallback.body);
+});

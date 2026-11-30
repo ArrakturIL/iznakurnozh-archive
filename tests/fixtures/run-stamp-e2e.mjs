@@ -12,7 +12,7 @@ const db=createClient({url});
 const baseline=process.env.STAMP_BASELINE==='1';
 try{
   const migrations=['0001_initial','0002_article_appeals','0003_removal_appeals','0004_author_profiles'];
-  for(const migration of ['0005_stamp_inks','0006_rubrics','0007_media'])if(existsSync('db/migrations/'+migration+'.sql'))migrations.push(migration);
+  for(const migration of ['0005_stamp_inks','0006_rubrics','0007_media','0008_site_pages'])if(existsSync('db/migrations/'+migration+'.sql'))migrations.push(migration);
   for(const migration of migrations)await db.executeMultiple(readFileSync('db/migrations/'+migration+'.sql','utf8'));
   const key=join(dir,'localhost.key'),cert=join(dir,'localhost.crt');
   execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost','-keyout',key,'-out',cert],{stdio:'ignore'});
@@ -33,10 +33,15 @@ try{
     await db.execute("INSERT INTO users(id,login,email,password_hash,role) VALUES('media-staff','media-staff','media-staff@example.invalid','testhash','admin')");
     await db.execute({sql:"INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES('media-staff-session','media-staff',?,?)",args:[staff.tokenHash,new Date(Date.now()+86400000).toISOString()]});
   }
+  const moderator=issueSessionToken();
+  if(!baseline){
+    await db.execute("INSERT INTO users(id,login,email,password_hash,role) VALUES('page-moderator','page-moderator','page-mod@example.invalid','testhash','moderator')");
+    await db.execute({sql:"INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES('page-mod-session','page-moderator',?,?)",args:[moderator.tokenHash,new Date(Date.now()+86400000).toISOString()]});
+  }
   db.close();
   const screenshots=resolve(process.env.STAMP_SCREENSHOT_DIR??'stamp-evidence/after');
   mkdirSync(screenshots,{recursive:true});
-  const env={...process.env,STAMP_TEST_DB:url,STAMP_TEST_KEY:key,STAMP_TEST_CERT:cert,STAMP_TEST_SESSION:token,MEDIA_TEST_STAFF_SESSION:staff.token,ABUSE_HASH_KEY:'local-fixture-only-32-byte-key-not-real',STAMP_SCREENSHOT_DIR:screenshots,AUTH_ENABLED:'true',PUBLIC_ARCHIVE_ENABLED:'true',TAKEDOWN_ENABLED:'true',SITE_URL:'https://localhost:4322'};
+  const env={...process.env,STAMP_TEST_DB:url,STAMP_TEST_KEY:key,STAMP_TEST_CERT:cert,STAMP_TEST_SESSION:token,MEDIA_TEST_STAFF_SESSION:staff.token,PAGE_TEST_MOD_SESSION:moderator.token,ABUSE_HASH_KEY:'local-fixture-only-32-byte-key-not-real',STAMP_SCREENSHOT_DIR:screenshots,AUTH_ENABLED:'true',PUBLIC_ARCHIVE_ENABLED:'true',TAKEDOWN_ENABLED:'true',SITE_URL:'https://localhost:4322'};
   delete env.TURSO_DATABASE_URL;
   delete env.TURSO_AUTH_TOKEN;
   const run=spawnSync(process.execPath,['node_modules/@playwright/test/cli.js','test','--config','tests/fixtures/stamp-playwright.config.ts'],{env,stdio:'inherit'});

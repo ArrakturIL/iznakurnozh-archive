@@ -26,6 +26,8 @@ jobs:
         run: node --experimental-strip-types --test tests/backend/rubrics.test.mjs
       - name: Test media migration, access, lifecycle and limits
         run: node --experimental-strip-types --test tests/backend/media.test.mjs
+      - name: Test editable site pages, escaping and revision audit
+        run: node --experimental-strip-types --test tests/backend/site-pages.test.mjs
       - name: Test draft lifecycle against local SQLite
         run: node --experimental-strip-types --test tests/backend/articles.test.mjs
       - name: Test moderation queue and role management
@@ -90,6 +92,13 @@ jobs:
           name: media-test-diagnostics
           path: test-results/media.e2e.ts-*/
           if-no-files-found: ignore
+      - name: Upload editable pages screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-pages-routes
+          path: test-results/screenshots/pages-*.jpg
+          if-no-files-found: error
       - name: Stamp screenshots before the change (base commit)
         if: always() && github.event_name == 'pull_request'
         env:
@@ -97,7 +106,7 @@ jobs:
         run: |
           git worktree add --detach "$RUNNER_TEMP/stamp-before" "$BASE_SHA"
           mkdir -p "$RUNNER_TEMP/stamp-before/tests/fixtures"
-          cp tests/fixtures/{stamp-inks.e2e.ts,stamp-astro.config.mjs,stamp-playwright.config.ts,run-stamp-e2e.mjs} "$RUNNER_TEMP/stamp-before/tests/fixtures/"
+          cp tests/fixtures/{stamp-inks.e2e.ts,about-baseline.e2e.ts,stamp-astro.config.mjs,stamp-playwright.config.ts,run-stamp-e2e.mjs} "$RUNNER_TEMP/stamp-before/tests/fixtures/"
           ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/stamp-before/node_modules"
           cd "$RUNNER_TEMP/stamp-before"
           STAMP_BASELINE=1 STAMP_SCREENSHOT_DIR="$GITHUB_WORKSPACE/stamp-evidence/before" node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs

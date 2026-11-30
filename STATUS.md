@@ -4,12 +4,12 @@
 
 ## Production
 
-- Рабочий сайт: https://iznakurnozh-archive.vercel.app, Vercel READY, deployment `dpl_98Favzu8weGZMGP3L726pV8v5u6F`, main `618576c747291e7dd8d26915e9f0a6a4b113b0a8` (PR #27). До рубрик на production был `a584109` (штампы, PR #26).
-- Turso `iznakurnozh-archive`: версии 0001–0004 и 0006; маркер 0005 отсутствует (не исправлялся в текущем ТЗ). До/после 0006: 2 пользователя, 1 профиль, 3 опубликованные статьи, 0 редакций; добавлено 8 рубрик, старые материалы без рубрики.
+- Рабочий сайт: https://iznakurnozh-archive.vercel.app, Vercel READY, deployment `dpl_3ExTE6Dj9hHsEqF6PdskVYJYMPd3`, main `f6cfa6106d50ca346c492c86a283211f8c344094` (PR #28). До рубрик на production был `a584109` (штампы, PR #26).
+- Turso `iznakurnozh-archive`: версии 0001–0004, 0006 и 0007; маркер 0005 отсутствует (не исправлялся в текущем ТЗ). До/после 0006: 2 пользователя, 1 профиль, 3 опубликованные статьи, 0 редакций; добавлено 8 рубрик, старые материалы без рубрики.
 - Три демонстрационных текста, не настоящие публикации Facebook, были записаны по поручению владельца на аккаунт немо: «Записка про трамвай номер семь», «Как мы чинили радиоприёмник», «О пользе длинных вечеров». Автоматического сбора Facebook нет.
 - A. Рубрики: [PR #27](https://github.com/ArrakturIL/iznakurnozh-archive/pull/27), [CI success](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/46444635712), Preview принят владельцем; 0006 на обеих БД. Production smoke: /archive, /archive?rubric=history, /archive/r/history, /sitemap.xml — 200, неизвестная рубрика — 404.
-- B. Иллюстрации: проба BLOB Preview 0,5/1,5/3 МБ успешна, лимит 1,5 МБ. Код на отдельной ветке `gpt/article-media`; CI, 0007, Preview QA и релиз пока не подтверждены.
-- C. Редактируемые страницы: после завершения B.
+- B. Иллюстрации: [PR #28](https://github.com/ArrakturIL/iznakurnozh-archive/pull/28), CI #721 success, 0007 на обеих БД, Preview принят владельцем, Production READY, smoke /, /archive, /about 200, случайный media hash 404.
+- C. Редактируемые страницы: реализация в gpt/site-pages, CI/миграция/приёмка ещё не подтверждены.
 
 ## Инфраструктура и открытые ограничения
 

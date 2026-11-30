@@ -24,6 +24,8 @@ export const ROLE_LABELS_UI = {
   user:'Пользователь',moderator:'Модератор',admin:'Администратор',superuser:'Владелец'
 } as const;
 export const EVENT_LABELS: Record<string,string> = {
+  'page.updated':'изменил страницу сайта',
+  'page.reverted':'восстановил версию страницы',
   'article.take':'взял материал на проверку',
   'article.approved':'опубликовал материал',
   'article.rejected':'отклонил материал',

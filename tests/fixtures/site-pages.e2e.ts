@@ -1,0 +1,63 @@
+import {test,expect,type Page,type Locator} from '@playwright/test';
+async function capture(target:Page|Locator,path:string){
+ for(const quality of [65,45,30,15]){
+  const bytes=await target.screenshot({path,quality,scale:'css'});
+  if(bytes.length<=300000)return;
+ }
+ throw Error('Screenshot exceeds 300 KB');
+}
+test('site page permissions, live preview, save, conflict, revert, original public text',async({page,context,browser,browserName})=>{
+ test.skip(browserName!=='chromium');test.setTimeout(120000);
+ const origin='https://localhost:4322',api='/api/pages/about';
+ const auth=(value:string)=>({name:'__Host-izna_session',value,url:origin,secure:true,httpOnly:true});
+ const guest=await browser.newContext({baseURL:origin,ignoreHTTPSErrors:true});
+ const moderator=await browser.newContext({baseURL:origin,ignoreHTTPSErrors:true});
+ await moderator.addCookies([auth(process.env.PAGE_TEST_MOD_SESSION!)]);
+ await context.addCookies([auth(process.env.MEDIA_TEST_STAFF_SESSION!)]);
+ try{
+  const g=await guest.newPage();await g.goto('/about');
+  const original=await g.locator('[data-about-body]').innerText();
+  await expect(g.locator('.clause')).toHaveCount(4);
+  await expect(g.getByRole('link',{name:'Править',exact:true})).toHaveCount(0);
+  const m=await moderator.newPage();await m.goto('/about');
+  await expect(m.getByRole('link',{name:'Править',exact:true})).toHaveCount(0);
+  expect((await m.goto('/cabinet/pages/about'))?.status()).toBe(403);
+  expect((await moderator.request.post(api,{headers:{origin},data:{version:1,title:'No',body:'No'}})).status()).toBe(403);
+  await page.goto('/about');await page.getByRole('link',{name:'Править',exact:true}).click();
+  await expect(page).toHaveURL(/\/cabinet\/pages\/about$/);
+  await expect(page.locator('[data-page-editor]')).toHaveAttribute('data-version','1');
+  const originalTitle=await page.locator('[name=title]').inputValue(),originalBody=await page.locator('[name=body]').inputValue();
+  await page.locator('[name=title]').fill('Проверка страницы');
+  await page.locator('[name=body]').fill('## Раздел\n\n**Жирный** и *курсив*\n\n- пункт\n\n<script>alert(1)</script> [опасно](javascript:alert)');
+  await expect(page.locator('[data-page-preview] strong')).toHaveText('Жирный');
+  await expect(page.locator('[data-page-preview] script')).toHaveCount(0);
+  await expect(page.locator('[data-page-preview] a')).toHaveCount(0);
+  await page.getByRole('button',{name:'Сохранить страницу'}).click();
+  await expect(page.locator('[data-page-status]')).toHaveText('Сохранено · версия 2');
+  await g.reload();await expect(g.locator('h1')).toHaveText('Проверка страницы');await expect(g.locator('.request__title')).toHaveText('Заявление об изъятии текста');
+  const conflict=await page.request.post(api,{headers:{origin},data:{version:1,title:'Lost',body:'Lost'}});
+  expect(conflict.status()).toBe(409);
+  expect((await conflict.json()).error).toBe('Страницу уже изменили — обновите и повторите.');
+  for(const width of [375,1280])for(const theme of ['light','dark']){
+   await page.setViewportSize({width,height:900});
+   await page.evaluate(value=>{localStorage.setItem('iznakurnozh-theme',value);document.documentElement.dataset.theme=value;},theme);
+   await page.locator('[data-revision="1"] summary').click();
+   await capture(page.locator('.page-editor-grid'),'test-results/screenshots/pages-editor-'+width+'-'+theme+'.jpg');
+   await capture(page.locator('[data-page-history]'),'test-results/screenshots/pages-history-'+width+'-'+theme+'.jpg');
+   await page.locator('[data-revision="1"] summary').click();
+  }
+  await page.locator('[data-revision="1"] summary').click();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('[data-revision="1"] [data-revert]').click();
+  await expect(page.locator('[data-page-status]')).toHaveText('Сохранено · версия 3');
+  await expect(page.locator('[data-page-history] details')).toHaveCount(3);
+  await expect(page.locator('[name=title]')).toHaveValue(originalTitle);
+  await expect(page.locator('[name=body]')).toHaveValue(originalBody);
+  for(const width of [375,1280])for(const theme of ['light','dark']){
+   await g.setViewportSize({width,height:900});await g.goto('/about');
+   await g.evaluate(value=>{localStorage.setItem('iznakurnozh-theme',value);document.documentElement.dataset.theme=value;},theme);
+   expect(await g.locator('[data-about-body]').innerText()).toBe(original);
+   await capture(g.locator('main'),'test-results/screenshots/pages-after-'+width+'-'+theme+'.jpg');
+  }
+ }finally{await guest.close();await moderator.close();}
+});
