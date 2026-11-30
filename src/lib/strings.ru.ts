@@ -53,3 +53,5 @@ export const EVENT_LABELS: Record<string,string> = {
   'removal.appeal.denied':'отклонил обжалование отказа'
 };
 export const APPEAL_LABELS: Record<string,string> = {pending:'На рассмотрении',upheld:'Удовлетворено',denied:'Отклонено'};
+
+export const AUTHOR_DECISION_EVENTS:ReadonlySet<string>=new Set(['article.approved','article.published','article.changes_requested','article.rejected','article.hidden','article.restored','article.rubric_changed','removal.hide','removal.reject','appeal.upheld','appeal.denied','removal.appeal.upheld','removal.appeal.denied']);

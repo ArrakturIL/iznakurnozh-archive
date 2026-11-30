@@ -7,6 +7,7 @@ import '../../../styles/post.css';
 import '../../../styles/profile.css';
 import { getCurrentAccount } from '../../../server/account-service';
 import { sessionCookieValue } from '../../../server/http';
+import {formatRuDate} from '../../../lib/ru-date';
 import { can } from '../../../server/roles';
 import { database } from '../../../server/db';
 import { getPublishedArticle, publicArchiveEnabled } from '../../../server/public-articles';
@@ -40,16 +41,16 @@ if (article) Astro.response.headers.delete('X-Robots-Tag');
     <article class="case">
       <div class="case__tab">Архивный материал</div>
       <div class="case__folder"><div class="case__sheet">
+        {staff&&<aside class="staff-strip" aria-label="Для редакции"><span>ДЛЯ РЕДАКЦИИ</span><a href={'/cabinet/articles/'+article.id}>Карточка материала ↗</a></aside>}
         <dl class="form">
           <div class="form__cell"><dt class="form__label">Рубрика</dt><dd class="form__value">{article.rubricSlug ? <a href={'/archive/r/'+article.rubricSlug}>{article.rubricLabel}</a> : article.rubricLabel}</dd></div>
           <div class="form__cell"><dt class="form__label">Автор</dt><dd class="form__value">{article.author}</dd></div>
-          <div class="form__cell"><dt class="form__label">В архиве с</dt><dd class="form__value">{article.publishedAt.slice(0,10)}</dd></div>
-          {article.sourcePublishedAt && <div class="form__cell"><dt class="form__label">Дата источника</dt><dd class="form__value">{article.sourcePublishedAt}</dd></div>}
+          <div class="form__cell"><dt class="form__label">В архиве с</dt><dd class="form__value"><time datetime={article.publishedAt}>{formatRuDate(article.publishedAt)}</time></dd></div>
+          {article.sourcePublishedAt && <div class="form__cell"><dt class="form__label">Дата источника</dt><dd class="form__value"><time datetime={article.sourcePublishedAt}>{formatRuDate(article.sourcePublishedAt)}</time></dd></div>}
           {article.sourceUrl && <div class="form__cell"><dt class="form__label">Источник</dt><dd class="form__value"><a href={article.sourceUrl} rel="noopener noreferrer">{article.sourceUrl}</a></dd></div>}
         </dl>
-        {staff && <a href={'/cabinet/articles/'+article.id}>Редакционная карточка · изменить рубрику</a>}
         <h1 class="post__title">{article.title}</h1>
-        <ArticleBody body={article.body} items={media} title={article.title}/>
+        <ArticleBody body={article.body} items={media} title={article.title} staff={staff}/>
         {author&&<AuthorTeaser profile={author}/>}
         <p><a href={`/removal?url=${encodeURIComponent(Astro.url.origin + '/archive/p/' + article.id)}`}>Заявление об изъятии текста</a></p>
       </div></div>

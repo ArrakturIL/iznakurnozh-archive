@@ -42,6 +42,13 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
   await page.locator('[data-media-caption]').fill('Подпись 1');
   await page.locator('[data-media-caption]').press('Enter');
   await expect(page.locator('[data-media-saved]')).toHaveText('Запомнено, уйдёт с черновиком');
+  await expect(page.locator('#article-text')).toHaveValue(/\[\[рис\. 1 — Подпись 1\]\]/);
+  await expect(page.locator('[data-media-marker]').first()).toHaveText('рис. 1');
+  await page.locator('[data-media-caption]').fill('');
+  await page.locator('[data-media-caption]').press('Enter');
+  await expect(page.locator('#article-text')).toHaveValue('[[рис. 1]]\n[[рис. 2]]\n');
+  await page.locator('[data-media-caption]').fill('Подпись 1');
+  await page.locator('[data-media-caption]').press('Enter');
   // A draft still needs its card: the save button names every missing field at once.
   await page.locator('[data-save-draft]').click();
   await expect(page.locator('[data-article-status]')).toHaveText('Для черновика не хватает: заголовок, автор, основание для публикации.');
@@ -51,11 +58,26 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
   await page.locator('#rubric').selectOption('history');
   await page.locator('#article-rights').selectOption('own');
   await page.locator('#article-text').fill('Первый абзац.\n[[рис. 1]]\n[[рис. 2]]\nВторой абзац.');
+  // Hold the first upload response to prove submission cannot race the batch.
+  let release!:()=>void;
+  const held=new Promise<void>(resolve=>{release=resolve;});
+  let intercepted=false;
+  await page.route('**/api/articles/*/media',async route=>{
+    if(route.request().method()==='POST'&&!intercepted){intercepted=true;await held;}
+    await route.continue();
+  });
   await page.locator('[data-save-draft]').click();
+  try{
+    await expect.poll(()=>intercepted).toBe(true);
+    await expect(page.locator('[data-media-progress]')).toBeVisible();
+    await expect(page.locator('[data-submit-article]')).toBeDisabled();
+  }finally{release();}
   await expect(page.locator('[data-media-status]')).toHaveText('Иллюстрации сохранены вместе с черновиком.');
+  await expect(page.locator('[data-media-progress]')).toBeHidden();
+  await expect(page.locator('[data-submit-article]')).toBeEnabled();
   await expect(page.locator('[data-media-pending]')).toHaveCount(0);
   await expect(page.locator('[data-media-id]')).toHaveCount(2);
-  await expect(page.locator('#article-text')).toHaveValue('Первый абзац.\n[[рис. 1]]\n[[рис. 2]]\nВторой абзац.');
+  await expect(page.locator('#article-text')).toHaveValue('Первый абзац.\n[[рис. 1 — Подпись 1]]\n[[рис. 2]]\nВторой абзац.');
   await expect(page.locator('[data-article-status]')).toContainText('Сохранено');
   const id=new URL(page.url()).searchParams.get('id')!;
   expect(id).toBeTruthy();
@@ -67,6 +89,16 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
   await page.locator('[data-media-caption]').press('Enter');
   expect((await patched).status()).toBe(200);
   await expect(page.locator('[data-media-saved]')).toHaveText('Сохранено');
+  await expect(page.locator('.media-tile__caption')).toContainText(['Подпись 1','Подпись 2']);
+  await expect(page.locator('#article-text')).toHaveValue(/\[\[рис\. 2 — Подпись 2\]\]/);
+  await expect(page.locator('[data-media-marker]').nth(1)).toHaveText('рис. 2');
+  await page.locator('[data-media-caption]').fill('');
+  await page.locator('[data-media-caption]').press('Enter');
+  await expect(page.locator('#article-text')).toHaveValue(/\[\[рис\. 2\]\]/);
+  await expect(page.locator('[data-media-marker]').nth(1)).toHaveText('рис. 2');
+  await page.locator('[data-media-caption]').fill('Подпись 2');
+  await page.locator('[data-media-caption]').press('Enter');
+  await expect(page.locator('#article-text')).toHaveValue(/\[\[рис\. 2 — Подпись 2\]\]/);
   // Removing the marks from the text offers «insert» again.
   await page.locator('#article-text').fill('Первый абзац.\nВторой абзац.');
   await expect(page.locator('[data-media-marker]').first()).toHaveText('рис. 1 · не в тексте');
@@ -102,7 +134,7 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
     await expect(page).toHaveURL(/\/cabinet\/?$/);
     const blocked=await page.request.post(api,{headers:{origin,'content-type':'image/webp'},data:Buffer.from('bad')});expect(blocked.status()).toBe(409);
     const staffPage=await staff.newPage();await staffPage.goto('/cabinet/moderation?item='+id);
-    await expect(staffPage.locator('.article-figure')).toHaveCount(2);
+    await expect(staffPage.locator('a[data-figure]')).toHaveCount(2);
     await staffPage.locator('textarea[name=reason]').fill('Права проверены в тестовой базе.');
     await staffPage.locator('input[name=rightsConfirmed]').check();
     await staffPage.getByRole('button',{name:'Опубликовать'}).click();
@@ -112,8 +144,8 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
       await publicPage.setViewportSize({width,height:900});
       await publicPage.goto('/archive/p/'+id);
       await publicPage.evaluate(value=>{localStorage.setItem('iznakurnozh-theme',value);document.documentElement.dataset.theme=value;},theme);
-      await expect(publicPage.locator('figure.article-figure')).toHaveCount(2);
-      await expect(publicPage.locator('figure.article-figure figcaption').first()).toHaveText('Рис. 1. Подпись 1');
+      await expect(publicPage.locator('a[data-figure]')).toHaveCount(2);
+      await expect(publicPage.locator('figure.article-figure figcaption').first()).toContainText(/Подпись 1/);
       await publicPage.locator('figure.article-figure').last().scrollIntoViewIfNeeded();
       await expect.poll(async()=>publicPage.locator('figure img').evaluateAll(imgs=>imgs.every(img=>(img as HTMLImageElement).naturalWidth>0))).toBe(true);
       await capture(publicPage.locator('article.case'),'test-results/screenshots/media-public-'+width+'-'+theme+'.jpg');

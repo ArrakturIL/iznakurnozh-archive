@@ -5,11 +5,51 @@ interface Props{body:string;items:MediaItem[];staff?:boolean;className?:string;t
 const {body,items,staff=false,className='prose',title}=Astro.props;
 const parts=articleBodyParts(body,items);
 const refs=referencedItemIds(body,items);
+const description=(item:MediaItem)=>item.caption.trim()||item.alt.trim();
+const figures=parts.flatMap(p=>p.kind==='image'?[p]:p.kind==='gallery'?p.images:[]);
 ---
-<div class:list={[className,'article-body']}>
-  {parts.map(part=>part.kind==='text'?<div class="article-body__text">{part.text}</div>:part.kind==='image'?<figure class="article-figure">
-    <a href={mediaUrl(part.item.sha256)} target="_blank" rel="noopener"><img src={mediaUrl(part.item.sha256)} width={part.item.width} height={part.item.height} loading="lazy" decoding="async" alt={figureAlt(part.item,part.number,title)}/></a>
-    <figcaption>Рис. {part.number}.{part.item.caption?' '+part.item.caption:''}</figcaption>
-  </figure>:staff?<p class="account-note" role="status">Иллюстрация из этой редакции недоступна.</p>:null)}
-  {staff&&items.some(item=>!refs.has(item.id))&&<section class="article-figure__unreferenced"><h3>Не вставлены в текст</h3>{items.filter(item=>!refs.has(item.id)).map(item=><figure class="article-figure"><a href={mediaUrl(item.sha256)} target="_blank" rel="noopener"><img src={mediaUrl(item.sha256)} width={item.width} height={item.height} loading="lazy" decoding="async" alt={item.alt.trim()||item.caption.trim()||'Иллюстрация'}/></a><figcaption>{item.caption||'Без подписи'}</figcaption></figure>)}</section>}
+<div class:list={[className,'article-body']} data-article-viewer>
+ {parts.map(part=>part.kind==='text'?<div class="article-body__text">{part.text}</div>:part.kind==='image'?<figure class="article-figure">
+ <a href={mediaUrl(part.item.sha256)} target="_blank" rel="noopener" data-figure={part.number} data-caption={description(part.item)}><img src={mediaUrl(part.item.sha256)} width={part.item.width} height={part.item.height} loading="lazy" decoding="async" alt={figureAlt(part.item,part.number,title)}/></a>
+ <figcaption>Рис. {part.number}{description(part.item)?'. '+description(part.item):''}</figcaption>
+ </figure>:part.kind==='gallery'?<figure class="article-figure article-gallery">
+ <div class:list={['article-gallery__grid',part.images.length===2&&'article-gallery__grid--pair']}>{part.images.map(({item,number})=><a href={mediaUrl(item.sha256)} target="_blank" rel="noopener" data-figure={number} data-caption={description(item)}><img src={mediaUrl(item.sha256)} width={item.width} height={item.height} loading="lazy" decoding="async" alt={figureAlt(item,number,title)}/><span class="article-gallery__badge" aria-hidden="true">{number}</span></a>)}</div>
+ <figcaption>Рис. {part.images[0].number}–{part.images[part.images.length-1].number}{part.images.some(p=>description(p.item))?' · '+part.images.filter(p=>description(p.item)).map(p=>p.number+' — '+description(p.item)).join('; '):''}</figcaption>
+ </figure>:staff?<p class="account-note" role="status">Иллюстрация из этой редакции недоступна.</p>:null)}
+ {staff&&items.some(item=>!refs.has(item.id))&&<section class="article-figure__unreferenced"><h3>Не вставлены в текст</h3>{items.filter(item=>!refs.has(item.id)).map(item=><figure class="article-figure"><a href={mediaUrl(item.sha256)} target="_blank" rel="noopener"><img src={mediaUrl(item.sha256)} width={item.width} height={item.height} loading="lazy" decoding="async" alt={item.alt.trim()||item.caption.trim()||'Иллюстрация'}/></a><figcaption>{description(item)||'Без подписи'}</figcaption></figure>)}</section>}
+ {figures.length>0&&<dialog class="figure-viewer" aria-label="Иллюстрации к статье">
+ <div class="figure-viewer__bar"><span data-viewer-number aria-live="polite"></span><button type="button" data-viewer-close autofocus>Закрыть ×</button></div>
+ <div class="figure-viewer__stage"><img data-viewer-image alt=""/></div>
+ <div class="figure-viewer__footer"><button type="button" data-viewer-prev>← Назад</button><p data-viewer-caption></p><button type="button" data-viewer-next>Далее →</button></div>
+ </dialog>}
 </div>
+<script>
+function bindViewers(){
+ document.querySelectorAll<HTMLElement>('[data-article-viewer]').forEach(root=>{
+  if(root.dataset.viewerBound)return;
+  const dialog=root.querySelector<HTMLDialogElement>('dialog'),image=root.querySelector<HTMLImageElement>('[data-viewer-image]'),number=root.querySelector<HTMLElement>('[data-viewer-number]'),caption=root.querySelector<HTMLElement>('[data-viewer-caption]'),close=root.querySelector<HTMLButtonElement>('[data-viewer-close]'),prev=root.querySelector<HTMLButtonElement>('[data-viewer-prev]'),next=root.querySelector<HTMLButtonElement>('[data-viewer-next]');
+  const links=Array.from(root.querySelectorAll<HTMLAnchorElement>('a[data-figure]'));
+  if(!dialog||!image||!number||!caption||!close||!prev||!next||!links.length||typeof dialog.showModal!=='function')return;
+  root.dataset.viewerBound='1';
+  let index=0,opener:HTMLAnchorElement|null=null,start:{x:number;y:number;id:number}|null=null;
+  const show=(i:number)=>{
+   index=Math.max(0,Math.min(links.length-1,i));const link=links[index];
+   image.src=link.href;image.alt=link.querySelector('img')?.alt??'';
+   number.textContent='Рис. '+(index+1)+' из '+links.length;
+   caption.textContent=link.dataset.caption??'';prev.disabled=index===0;next.disabled=index===links.length-1;
+  };
+  links.forEach((link,i)=>link.addEventListener('click',event=>{
+   if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+   event.preventDefault();opener=link;show(i);dialog.showModal();close.focus();
+  }));
+  close.addEventListener('click',()=>dialog.close());
+  prev.addEventListener('click',()=>show(index-1));next.addEventListener('click',()=>show(index+1));
+  dialog.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();show(index+(event.key==='ArrowLeft'?-1:1));}});
+  dialog.addEventListener('close',()=>{start=null;opener?.focus();opener=null;});
+  image.addEventListener('pointerdown',event=>{if(event.pointerType!=='touch')return;start=event.isPrimary?{x:event.clientX,y:event.clientY,id:event.pointerId}:null;});
+  image.addEventListener('pointercancel',()=>{start=null;});
+  image.addEventListener('pointerup',event=>{if(!start||event.pointerId!==start.id)return;const dx=event.clientX-start.x,dy=event.clientY-start.y;start=null;if(Math.abs(dx)>=50&&Math.abs(dx)>Math.abs(dy)*1.5)show(index+(dx<0?1:-1));});
+ });
+}
+document.addEventListener('astro:page-load',bindViewers);bindViewers();
+</script>

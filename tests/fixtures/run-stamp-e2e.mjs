@@ -38,6 +38,18 @@ try{
     await db.execute("INSERT INTO users(id,login,email,password_hash,role) VALUES('page-moderator','page-moderator','page-mod@example.invalid','testhash','moderator')");
     await db.execute({sql:"INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES('page-mod-session','page-moderator',?,?)",args:[moderator.tokenHash,new Date(Date.now()+86400000).toISOString()]});
   }
+  if(!baseline){
+    const id='00000000-0000-4000-8000-000000000011',rejected='00000000-0000-4000-8000-000000000012';
+    await db.execute({sql:"INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at,source_published_at,rubric_slug) VALUES(?,'stamp-user','stamp-author','Иллюстрации для проверки','Штамп тест',?,'own','published','2026-11-30','media-staff','2026-11-30','2026-11-29','history')",args:[id,'Первый абзац.\n[[рис. 5]]\nТекст между рисунками.\n[[рис. 1]]\n[[рис. 2]]\n\n[[рис. 3]]\n[[рис. 4]]']});
+    await db.execute({sql:"INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,rights_status,status) VALUES(?,'stamp-user','stamp-author','Отклонённый материал','Штамп тест','Тестовый текст','own','rejected')",args:[rejected]});
+    const data=Buffer.from('UklGRi4CAABXRUJQVlA4WAoAAAAgAAAAHwAAHwAASUNDUMgBAAAAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAABFAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAAAChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJYWVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVogAAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAAAAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADZWUDggQAAAAFADAJ0BKiAAIAA+GQqEQaEFAQAEAGEsoA7AH4AfoAAREJwAAP79Ccf//7Uqsq2V/+1LP//zXO5CI3/mgwAAAAA=','base64');
+    for(let i=1;i<=5;i++){
+      const mid='10000000-0000-4000-8000-'+String(i).padStart(12,'0');
+      await db.execute({sql:"INSERT INTO media_files(id,sha256,article_id,uploader_id,mime,width,height,bytes,alt,caption,data,seq) VALUES(?,?,?,'stamp-user','image/webp',32,32,?,'',?,?,?)",args:[mid,String(i).repeat(64),id,data.length,i===5?'':'Подпись '+i,data,i]});
+      await db.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,'stamp-user','media.uploaded','article',?,?)",args:['polish-media-'+i,id,mid]});
+    }
+    await db.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES('polish-rejected','media-staff','article.rejected','article',?,'Причина отказа: требуется подтверждение прав.')",args:[rejected]});
+  }
   db.close();
   const screenshots=resolve(process.env.STAMP_SCREENSHOT_DIR??'stamp-evidence/after');
   mkdirSync(screenshots,{recursive:true});

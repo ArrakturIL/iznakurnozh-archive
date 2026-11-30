@@ -95,3 +95,5 @@
 @media(prefers-reduced-motion:reduce){
   .account-panel--terminal .auth-caret-block{animation:none}
 }
+
+.account-shell--stack{display:grid;gap:20px}.account-shell--stack>.account-panel{margin:0}@media(max-width:640px){.account-shell--stack{gap:16px}}.account-shell:not(.account-shell--stack)>.account-panel+.account-panel{margin-top:20px}@media(max-width:640px){.account-shell:not(.account-shell--stack)>.account-panel+.account-panel{margin-top:16px}}
