@@ -49,7 +49,7 @@ if (article) Astro.response.headers.delete('X-Robots-Tag');
         </dl>
         {staff && <a href={'/cabinet/articles/'+article.id}>Редакционная карточка · изменить рубрику</a>}
         <h1 class="post__title">{article.title}</h1>
-        <ArticleBody body={article.body} items={media}/>
+        <ArticleBody body={article.body} items={media} title={article.title}/>
         {author&&<AuthorTeaser profile={author}/>}
         <p><a href={`/removal?url=${encodeURIComponent(Astro.url.origin + '/archive/p/' + article.id)}`}>Заявление об изъятии текста</a></p>
       </div></div>

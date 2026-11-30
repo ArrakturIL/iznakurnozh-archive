@@ -1,15 +1,15 @@
 ---
-import {articleBodyParts,mediaUrl,referencedMedia,type MediaItem} from '../lib/media';
+import {articleBodyParts,figureAlt,mediaUrl,referencedMedia,type MediaItem} from '../lib/media';
 import '../styles/media.css';
-interface Props{body:string;items:MediaItem[];staff?:boolean;className?:string}
-const {body,items,staff=false,className='prose'}=Astro.props;
+interface Props{body:string;items:MediaItem[];staff?:boolean;className?:string;title?:string}
+const {body,items,staff=false,className='prose',title}=Astro.props;
 const parts=articleBodyParts(body,items);
 const refs=new Set(referencedMedia(body));
 ---
 <div class:list={[className,'article-body']}>
   {parts.map(part=>part.kind==='text'?<div class="article-body__text">{part.text}</div>:part.kind==='image'?<figure class="article-figure">
-    <a href={mediaUrl(part.item.sha256)} target="_blank" rel="noopener"><img src={mediaUrl(part.item.sha256)} width={part.item.width} height={part.item.height} loading="lazy" decoding="async" alt={part.item.alt}/></a>
+    <a href={mediaUrl(part.item.sha256)} target="_blank" rel="noopener"><img src={mediaUrl(part.item.sha256)} width={part.item.width} height={part.item.height} loading="lazy" decoding="async" alt={figureAlt(part.item,part.number,title)}/></a>
     <figcaption>Рис. {part.number}.{part.item.caption?' '+part.item.caption:''}</figcaption>
   </figure>:staff?<p class="account-note" role="status">Иллюстрация из этой редакции недоступна.</p>:null)}
-  {staff&&items.some(item=>!refs.has(item.id))&&<section class="article-figure__unreferenced"><h3>Не вставлены в текст</h3>{items.filter(item=>!refs.has(item.id)).map(item=><figure class="article-figure"><a href={mediaUrl(item.sha256)} target="_blank" rel="noopener"><img src={mediaUrl(item.sha256)} width={item.width} height={item.height} loading="lazy" decoding="async" alt={item.alt||'Иллюстрация без описания'}/></a><figcaption>{item.caption||'Без подписи'}</figcaption></figure>)}</section>}
+  {staff&&items.some(item=>!refs.has(item.id))&&<section class="article-figure__unreferenced"><h3>Не вставлены в текст</h3>{items.filter(item=>!refs.has(item.id)).map(item=><figure class="article-figure"><a href={mediaUrl(item.sha256)} target="_blank" rel="noopener"><img src={mediaUrl(item.sha256)} width={item.width} height={item.height} loading="lazy" decoding="async" alt={item.alt.trim()||item.caption.trim()||'Иллюстрация'}/></a><figcaption>{item.caption||'Без подписи'}</figcaption></figure>)}</section>}
 </div>
