@@ -3,8 +3,8 @@ import type {HTMLAttributes} from 'astro/types';
 import FieldHint from '../FieldHint/FieldHint.astro';
 import FieldError from '../FieldError/FieldError.astro';
 import './Field.css';
-type Props=HTMLAttributes<'input'> & {id:string;label:string;hint?:string;error?:string;multiline?:boolean};
-const {id,label,hint,error,multiline=false,...attrs}=Astro.props;
-const described=[hint&&id+'-hint',error&&id+'-error'].filter(Boolean).join(' ')||undefined;
+type Props=HTMLAttributes<'input'> & {id:string;label:string;hint?:string;error?:string;multiline?:boolean;rows?:number;fieldClass?:string;controlClass?:string;optional?:boolean};
+const {id,label,hint,error,multiline=false,rows,fieldClass,controlClass,optional=false,value,class:className,...attrs}=Astro.props;
+const described=[attrs['aria-describedby'],hint&&id+'-hint',id+'-error'].filter(Boolean).join(' ');
 ---
-<div class="ui-field"><label for={id} class="ui-field__label">{label}{attrs.required&&<span> (обязательно)</span>}</label>{multiline?<textarea {...attrs} id={id} class="ui-field__control" aria-describedby={described} aria-invalid={error?'true':undefined}><slot/></textarea>:<input {...attrs} id={id} class="ui-field__control" aria-describedby={described} aria-invalid={error?'true':undefined}/>} {hint&&<FieldHint id={id+'-hint'}>{hint}</FieldHint>}{error&&<FieldError id={id+'-error'}>{error}</FieldError>}</div>
+<div class:list={['ui-field',fieldClass]}><label for={id} class="ui-field__label">{label}{attrs.required?<span> (обязательно)</span>:optional?<span> (необязательно)</span>:null}</label>{multiline?<textarea {...attrs} id={id} rows={rows} class:list={['ui-field__control',controlClass,className]} aria-describedby={described} aria-invalid={error?'true':attrs['aria-invalid']}>{value??''}</textarea>:<input {...attrs} value={value} id={id} class:list={['ui-field__control',controlClass,className]} aria-describedby={described} aria-invalid={error?'true':attrs['aria-invalid']}/>} {hint&&<FieldHint id={id+'-hint'}>{hint}</FieldHint>}<FieldError id={id+'-error'} hidden={!error}>{error}</FieldError></div>

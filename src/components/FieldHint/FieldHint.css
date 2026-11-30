@@ -1,1 +1,1 @@
-.ui-field-hint{margin:0;color:var(--muted);font:var(--type-meta)}
+.ui-field-hint{margin:0;color:var(--field-hint-fg,var(--muted));font:var(--type-meta)}

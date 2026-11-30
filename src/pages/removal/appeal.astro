@@ -1,4 +1,6 @@
 ---
+import Button from '../../components/Button/Button.astro';
+import Field from '../../components/Field/Field.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import {removalIntakeEnabled} from '../../server/removal-service';
 import '../../styles/about.css';
@@ -13,15 +15,15 @@ const enabled=removalIntakeEnabled();
   <p>Аккаунт не нужен. Используй номер заявления и секретный код, выданные после его отправки. Если код утерян, подай новое заявление с объяснением обстоятельств.</p>
   <form class="request" data-claim-form style="max-width:650px;margin-block:24px" aria-label="Проверка заявления">
     <h2 class="request__title">Проверка и обжалование</h2>
-    <div class="field"><label class="field__label" for="claim-id">Номер заявления</label><input class="field__control" id="claim-id" name="requestId" required autocomplete="off" disabled={!enabled}/></div>
-    <div class="field"><label class="field__label" for="claim-code">Секретный код</label><input class="field__control" id="claim-code" name="claimCode" required autocomplete="off" disabled={!enabled}/></div>
-    <button class="request__btn" type="button" data-claim-check disabled={!enabled}>Проверить решение</button>
+    <Field label="Номер заявления" id="claim-id" name="requestId" required autocomplete="off" disabled={!enabled}/>
+    <Field label="Секретный код" id="claim-code" name="claimCode" required autocomplete="off" disabled={!enabled}/>
+    <Button class="request__btn" type="button" data-claim-check disabled={!enabled}>Проверить решение</Button>
     <p data-claim-status role="status" aria-live="polite"></p>
     <fieldset data-claim-appeal hidden>
       <legend>Оспорить отказ</legend>
-      <div class="field"><label class="field__label" for="claim-explanation">Почему ты не согласен?</label><textarea class="field__control" name="explanation" id="claim-explanation" minlength="10" maxlength="2000" required placeholder="Что редакция не учла и почему заявление стоит рассмотреть снова?"></textarea></div>
-      <div class="field"><label class="field__label" for="claim-proof">Ссылка на доказательство (необязательно)</label><input class="field__control" type="url" id="claim-proof" name="evidenceUrl"/></div>
-      <button class="request__btn" type="submit">Отправить обжалование</button>
+      <Field label="Почему ты не согласен?" multiline rows={4} name="explanation" id="claim-explanation" minlength="10" maxlength="2000" required placeholder="Что редакция не учла и почему заявление стоит рассмотреть снова?"/>
+      <Field label="Ссылка на доказательство" optional type="url" id="claim-proof" name="evidenceUrl"/>
+      <Button class="request__btn" type="submit">Отправить обжалование</Button>
     </fieldset>
   </form>
   <script>

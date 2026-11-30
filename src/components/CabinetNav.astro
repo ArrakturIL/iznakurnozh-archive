@@ -1,4 +1,7 @@
 ---
+import TextLink from './TextLink/TextLink.astro';
+import FormStatus from './FormStatus/FormStatus.astro';
+import Button from './Button/Button.astro';
 import type { PublicAccount } from '../server/account-service';
 import {can} from '../server/roles';
 import {ROLE_LABELS_UI} from '../lib/strings.ru';
@@ -44,14 +47,14 @@ const activeSection = sections.find(section => section.links.some(link => link.u
   </div>
   <div class="cabinet-nav__body">
     {sections.map(section=><div class="cabinet-nav__group">
-      <div class="cabinet-nav__heading">{section.heading}</div>
-      <div class="cabinet-nav__links">{section.links.map(link=><a href={link.url} aria-current={currentUrl===link.url?'page':undefined} class="cabinet-nav__link">{link.text}</a>)}</div>
+      <h2 class="cabinet-nav__heading">{section.heading}</h2>
+      <div class="cabinet-nav__links">{section.links.map(link=><TextLink href={link.url} aria-current={currentUrl===link.url?'page':undefined} class="cabinet-nav__link">{link.text}</TextLink>)}</div>
     </div>)}
   </div>
   <div class="cabinet-nav__identity">
     <strong>{account.username}</strong>
     <span>{ROLE_LABELS_UI[account.role]}</span>
-    <form data-auth-api="/api/auth/logout"><button class="cabinet-nav__logout" type="submit">Выйти</button><span data-auth-status role="status" aria-live="polite"></span></form>
+    <form data-auth-api="/api/auth/logout"><Button variant="ghost" size="sm" type="submit">Выйти</Button><FormStatus data-auth-status/></form>
   </div>
 </nav>}
 <script>

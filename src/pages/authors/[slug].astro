@@ -1,4 +1,6 @@
 ---
+import Field from '../../components/Field/Field.astro';
+import Button from '../../components/Button/Button.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AuthorDossier from '../../components/AuthorDossier.astro';
 import StampAvatar from '../../components/StampAvatar.astro';
@@ -45,11 +47,8 @@ if(dossier&&authEnabled()){
         {editor&&<section class="profile-staff" aria-label="Модерация профиля">
           <h2 class="profile-edit__heading">Редакция · управление личным делом</h2>
           <form data-profile-moderate data-user-id={dossier.profile.userId} data-action={dossier.profile.hidden?'restore':'hide'}>
-            <label class="account-field" for="profile-moderate-reason">
-              <span class="account-field__label">Причина решения</span>
-              <textarea id="profile-moderate-reason" class="account-field__input" name="reason" maxlength="1000" required={!dossier.profile.hidden}></textarea>
-            </label>
-            <button class="account-action" type="submit">{dossier.profile.hidden?'Восстановить профиль':'Скрыть профиль'}</button>
+            <Field label="Причина решения" id="profile-moderate-reason" name="reason" maxlength="1000" required={!dossier.profile.hidden} multiline rows={3}/>
+            <Button variant={dossier.profile.hidden?'secondary':'danger'}  type="submit">{dossier.profile.hidden?'Восстановить профиль':'Скрыть профиль'}</Button>
             <span data-profile-moderate-status role="status"></span>
           </form>
         </section>}

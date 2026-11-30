@@ -10,8 +10,8 @@
         if (!status || !button || button.disabled) return;
         const id = form.dataset.userId;
         const expectedRole = form.dataset.currentRole;
-        const nextRole = form.querySelector<HTMLSelectElement>('select[name=role]')?.value;
-        if (!id || !expectedRole || !nextRole) return;
+        const nextRole = new FormData(form).get('role');
+        if (!id || !expectedRole || typeof nextRole!=='string'||!nextRole) return;
         status.textContent = 'Изменение роли…';
         button.disabled = true;
         try {

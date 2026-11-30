@@ -36,13 +36,14 @@ test('publish, edit privately, review differences and replace illustration',asyn
     const a=el.getBoundingClientRect(),w=wrap.getBoundingClientRect(),c=cell.getBoundingClientRect();
     return {lines:textRects.length,within:a.left>=w.left-1&&a.right<=w.right+1&&w.right<=c.right+1,font:getComputedStyle(el).textTransform};
    });
-   expect(layout.lines).toBe(1);expect(layout.within).toBe(true);expect(layout.font).toBe('none');
+   expect(layout.lines).toBe(1);expect(layout.within).toBe(true);expect(layout.font).toBe('uppercase');await expect(action).toHaveClass(/ui-button--secondary/);
    if(width!==320)await capture(row,'test-results/screenshots/edit-cabinet-'+width+'.jpg');
   }
   await action.click();
   await expect(page).toHaveURL(/\/cabinet\/new\?id=/);
   await expect(page.getByText('Ты правишь опубликованный материал.',{exact:false})).toBeVisible();
   await expect(page.locator('[data-media-id]')).toHaveCount(2);
+  await expect(page.locator('#article-text')).toHaveValue('Исходный абзац.\n\n[[рис. 1]]\n[[рис. 2]]');
   page.once('dialog',dialog=>dialog.accept());
   await page.locator('[data-media-id]').filter({has:page.locator('[data-media-marker]',{hasText:'рис. 1'})}).locator('.media-tile__delete').click();
   await expect(page.locator('[data-media-id]')).toHaveCount(1);

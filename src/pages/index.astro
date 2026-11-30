@@ -1,4 +1,5 @@
 ---
+import SearchSubmit from '../components/SearchSubmit/SearchSubmit.astro';
 import {plural} from '../lib/plural.ru';
 import TerminalSearchField from '../components/TerminalSearchField/TerminalSearchField.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -30,7 +31,7 @@ if (unavailable) Astro.response.status = 503;
         <div class="terminal__row">
           <label class="terminal__prompt" for="q">АЛДАН ▸</label>
           <TerminalSearchField />
-          <button class="terminal__btn" type="submit">Искать</button>
+          <SearchSubmit terminal/>
         </div>
       </form>
     </div>

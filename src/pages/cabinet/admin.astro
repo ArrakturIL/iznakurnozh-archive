@@ -1,4 +1,6 @@
 ---
+import EmptyState from '../../components/EmptyState/EmptyState.astro';
+import TextLink from '../../components/TextLink/TextLink.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import { EVENT_LABELS } from '../../lib/strings.ru';
 import { listStaffAudit } from '../../server/staff-dashboard';
@@ -42,10 +44,10 @@ if(account && can(account.role,'user:manage') && !unavailable){
         {overview.users!==null&&<a class="cabinet-stat" href="/cabinet/users"><strong>{overview.users}</strong><span>Пользователи</span></a>}
       </div>
       {account&&can(account.role,'user:manage')&&<section class="account-panel">
-        <div class="cabinet-head"><h2 class="account-panel__title">Последние действия</h2><a class="account-inline-link" href="/cabinet/audit">Весь журнал</a></div>
+        <div class="cabinet-head"><h2 class="account-panel__title">Последние действия</h2><TextLink href="/cabinet/audit">Весь журнал</TextLink></div>
         {recentEvents.length?<ul class="cabinet-recent">{recentEvents.map(item=><li><time datetime={item.createdAt}>{item.createdAt.slice(0,16).replace('T',' ')}</time><span>{item.actorLogin??'Система'}: {EVENT_LABELS[item.eventType]??item.eventType}</span></li>)}</ul>:<p>Недавних действий нет.</p>}
       </section>}
       <p class="account-note" role="status">Заявления сохраняются в редакционной очереди. Почтовые уведомления пока не подключены.</p>
-    </div>:<section class="cabinet-empty"><h2>Данные пока недоступны</h2></section>}
+    </div>:<EmptyState title="Данные пока недоступны" description="Здесь появятся записи, когда они будут доступны."/>}
   </div>
 </CabinetLayout>

@@ -1,4 +1,9 @@
 ---
+import FormStatus from '../../components/FormStatus/FormStatus.astro';
+import Field from '../../components/Field/Field.astro';
+import EmptyState from '../../components/EmptyState/EmptyState.astro';
+import TextLink from '../../components/TextLink/TextLink.astro';
+import Button from '../../components/Button/Button.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import ArticleBody from '../../components/ArticleBody.astro';
 import ArticleEditDiff from '../../components/ArticleEditDiff.astro';
@@ -61,35 +66,34 @@ const done = Astro.url.searchParams.get('done');
           {selected.edit&&<p class="account-note">Правка опубликованного{selected.edit.originalStatus!=='published'?' · Заморожена':''}</p>}
           <h2 id="review-title">{selected.title}</h2>
           <p class="account-note">Автор: {selected.attributedAuthor}</p>
-          {selected.sourceUrl && <p><a class="account-inline-link" href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Открыть источник</a></p>}
+          {selected.sourceUrl && <p><TextLink href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Открыть источник</TextLink></p>}
           <p><StatusChip status={selected.status}/> · {selected.rightsStatus==='own'?'Заявлено авторство':selected.rightsStatus==='permission'?'Заявлено разрешение':'Права требуют проверки'}</p>
           {selected.edit&&original&&<ArticleEditDiff original={original} edit={selected.edit} oldMedia={oldMedia} newMedia={media} rubrics={rubrics}/>}
           <ArticleBody body={selected.body} items={media} title={selected.title} staff className="cabinet-prose"/>
           <a href={'/cabinet/articles/'+encodeURIComponent(selected.originalId)}>{selected.edit?'Карточка материала':'Карточка материала · изменить рубрику'}</a>
           {(!selected.edit||selected.edit.originalStatus==='published')?<form class="account-fields cabinet-decision" data-review-form data-article-id={selected.id} data-version={selected.version} data-review-edit={selected.edit?'true':'false'}>
             <div class="account-field">
-              <label class="account-field__label" for={'reason-'+selected.id}>Комментарий автору</label>
-              <textarea class="account-field__input" id={'reason-'+selected.id} name="reason" required minlength="5" maxlength="2000" rows="3" placeholder="Напиши коротко, почему текст можно публиковать и как проверены права. Если нужны правки или текст отклонён, объясни автору причину."></textarea>
+              <Field label="Комментарий автору" multiline  id={'reason-'+selected.id} name="reason" required minlength="5" maxlength="2000" rows={3} placeholder="Напиши коротко, почему текст можно публиковать и как проверены права. Если нужны правки или текст отклонён, объясни автору причину."></Field>
             </div>
             {canModerate(account?.role??'user','approved') && <label><input name="rightsConfirmed" type="checkbox" value="yes"/> Я проверил права на публикацию.</label>}
             <div class="cabinet-decision__actions">
-              {selected.status==='submitted'&&!stale&&<button class="account-action account-action--secondary" type="submit" name="action" value="take" formnovalidate>Взять на проверку</button>}
-              {!stale&&canModerate(account?.role??'user','approved') && <button class="account-action" type="submit" name="action" value="approved">{selected.edit?'Одобрить правку':'Опубликовать'}</button>}
-              <button class="account-action account-action--secondary" type="submit" name="action" value="changes_requested">Вернуть на правки</button>
-              <button class="account-action account-action--secondary" type="submit" name="action" value="rejected" data-confirm="Отклонить этот материал?">Отклонить</button>
+              {selected.status==='submitted'&&!stale&&<Button variant="secondary"  type="submit" name="action" value="take" formnovalidate>Взять на проверку</Button>}
+              {!stale&&canModerate(account?.role??'user','approved') && <Button variant="primary"  type="submit" name="action" value="approved">{selected.edit?'Одобрить правку':'Опубликовать'}</Button>}
+              <Button variant="secondary"  type="submit" name="action" value="changes_requested">Вернуть на правки</Button>
+              <Button variant="danger"  type="submit" name="action" value="rejected" data-confirm="Отклонить этот материал?">Отклонить</Button>
             </div>
-            <p class="account-field__hint" data-review-status role="status" aria-live="polite"></p>
+            <FormStatus class="account-field__hint" data-review-status/>
           </form>:<p>Материал скрыт или изъят. Решения по правке недоступны.</p>}
         </section>}
-      </div> : <section class="cabinet-empty"><h2>Очередь пуста</h2><p>Сейчас нечего проверять.</p></section>}
+      </div> : <EmptyState title="Очередь пуста" description="Сейчас нечего проверять."/>}
     </>}
   </div>
   <dialog id="moderation-confirm" class="cabinet-dialog" aria-labelledby="moderation-confirm-title">
     <h2 id="moderation-confirm-title">Отклонить материал?</h2>
     <p>Отклонённый материал или правка не будут опубликованы. Укажи понятную причину отказа. Автоматические уведомления пока не подключены.</p>
     <form method="dialog" class="cabinet-decision__actions">
-      <button class="account-action account-action--secondary" value="cancel">Отмена</button>
-      <button class="account-action" value="confirm">Отклонить</button>
+      <Button variant="secondary"  value="cancel" type="submit">Отмена</Button>
+      <Button variant="danger"  value="confirm" type="submit">Отклонить</Button>
     </form>
   </dialog>
   <ModerationEnhancer/>

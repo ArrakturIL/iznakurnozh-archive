@@ -94,7 +94,7 @@ a{color:inherit}a:hover{color:inherit}
 .field__label{font-family:var(--f-mono);font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
 .field__control{font-family:var(--f-mono);font-size:15px;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--ink);padding:10px 2px;min-height:44px;box-sizing:border-box}
 textarea.field__control{min-height:88px;resize:vertical}
-.request__btn{font-family:var(--f-sign);text-transform:uppercase;letter-spacing:.12em;font-size:15px;background:var(--request-bg);color:var(--request-ink);border:0;padding:0 22px;min-height:44px;cursor:pointer;border-radius:3px}
+.request__btn{--button-bg:var(--request-bg);--button-fg:var(--request-ink);--button-border:var(--request-bg)}
 .request__note{font-family:var(--f-mono);font-size:12px;color:var(--muted);margin-top:14px;line-height:1.5}
 @media (max-width:640px){.page-title{font-size:32px}.request{padding:22px 20px}}
 

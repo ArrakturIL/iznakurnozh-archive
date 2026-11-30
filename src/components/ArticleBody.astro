@@ -1,4 +1,5 @@
 ---
+import Button from './Button/Button.astro';
 import {articleBodyParts,figureAlt,mediaUrl,referencedItemIds,type MediaItem} from '../lib/media';
 import '../styles/media.css';
 interface Props{body:string;items:MediaItem[];staff?:boolean;className?:string;title?:string}
@@ -18,9 +19,9 @@ const figures=parts.flatMap(p=>p.kind==='image'?[p]:p.kind==='gallery'?p.images:
  </figure>:staff?<p class="account-note" role="status">Иллюстрация из этой редакции недоступна.</p>:null)}
  {staff&&items.some(item=>!refs.has(item.id))&&<section class="article-figure__unreferenced"><h3>Не вставлены в текст</h3>{items.filter(item=>!refs.has(item.id)).map(item=><figure class="article-figure"><a href={mediaUrl(item.sha256)} target="_blank" rel="noopener"><img src={mediaUrl(item.sha256)} width={item.width} height={item.height} loading="lazy" decoding="async" alt={item.alt.trim()||item.caption.trim()||'Иллюстрация'}/></a><figcaption>{description(item)||'Без подписи'}</figcaption></figure>)}</section>}
  {figures.length>0&&<dialog class="figure-viewer" aria-label="Иллюстрации к статье">
- <div class="figure-viewer__bar"><span data-viewer-number aria-live="polite"></span><button type="button" data-viewer-close autofocus>Закрыть ×</button></div>
+ <div class="figure-viewer__bar"><span data-viewer-number aria-live="polite"></span><Button variant="ghost" size="sm" type="button" data-viewer-close autofocus>Закрыть ×</Button></div>
  <div class="figure-viewer__stage"><img data-viewer-image alt=""/></div>
- <div class="figure-viewer__footer"><button type="button" data-viewer-prev>← Назад</button><p data-viewer-caption></p><button type="button" data-viewer-next>Далее →</button></div>
+ <div class="figure-viewer__footer"><Button variant="secondary" size="sm" type="button" data-viewer-prev>← Назад</Button><p data-viewer-caption></p><Button variant="secondary" size="sm" type="button" data-viewer-next>Далее →</Button></div>
  </dialog>}
 </div>
 <script>

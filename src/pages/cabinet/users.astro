@@ -1,4 +1,8 @@
 ---
+import Field from '../../components/Field/Field.astro';
+import FormStatus from '../../components/FormStatus/FormStatus.astro';
+import SegmentedControl from '../../components/SegmentedControl/SegmentedControl.astro';
+import Button from '../../components/Button/Button.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import { ROLE_LABELS_UI } from '../../lib/strings.ru';
@@ -30,7 +34,7 @@ const assignable: Role[] = ['user','moderator','admin'];
     <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Пользователи</div>
     <header class="account-head"><h1 class="account-title">Пользователи</h1><p class="account-intro">Здесь можно изменить роли и доступ. Все действия записываются в журнал.</p></header>
     {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Управление доступно администратору и владельцу.'}</p></section>:<>
-      <label class="account-field" for="users-search"><span class="account-field__label">Найти по логину</span><input class="account-field__input" id="users-search" type="search" placeholder="Имя пользователя" autocomplete="off"/></label>
+      <Field id="users-search" label="Найти по логину" type="search" placeholder="Имя пользователя" autocomplete="off"/>
       {users.length?<div class="account-panel cabinet-table-wrap">
         <table class="cabinet-table"><thead><tr><th scope="col">Логин</th><th scope="col">Роль</th><th scope="col">Статус</th><th scope="col">Регистрация</th><th scope="col">Действия</th></tr></thead><tbody>
           {users.map(user=><tr data-user-row data-login={user.username.toLocaleLowerCase('ru-RU')}>
@@ -42,18 +46,14 @@ const assignable: Role[] = ['user','moderator','admin'];
               {user.role==='superuser'||user.id===account?.id?<span class="account-field__hint">{user.role==='superuser'?'Владелец защищён от изменения роли и блокировки':'Свои права и доступ изменять нельзя'}</span>:<div class="cabinet-user-actions">
                 <details><summary>Изменить роль</summary>
                   <form class="account-fields" data-role-form data-user-id={user.id} data-current-role={user.role}>
-                    <label class="account-field__label" for={'role-'+user.id}>Новая роль</label>
-                    <select class="account-field__input" id={'role-'+user.id} name="role" required>
-                      <option value="" selected>Выбери роль</option>
-                      {assignable.filter(role=>role!==user.role&&canAssignRole(account?.role??'user',role)).map(role=><option value={role}>{ROLE_LABELS_UI[role]}</option>)}
-                    </select>
-                    <button class="account-action" type="submit" disabled={user.status!=='active'}>Сохранить</button>
-                    <button class="account-action account-action--secondary" type="button" data-role-cancel>Отмена</button>
-                    <p class="account-field__hint" data-role-status role="status" aria-live="polite"></p>
+                    <SegmentedControl id={'role-'+user.id} label="Новая роль" name="role" value="" required stacked options={assignable.filter(role=>role!==user.role&&canAssignRole(account?.role??'user',role)).map(role=>({value:role,label:ROLE_LABELS_UI[role]}))}/>
+                    <Button type="submit" size="sm" disabled={user.status!=='active'}>Сохранить роль</Button>
+                    <Button variant="secondary" size="sm" type="button" data-role-cancel>Отмена</Button>
+                    <FormStatus data-role-status/>
                   </form>
                 </details>
                 {(user.status==='active'||user.status==='suspended')&&<form data-user-status-form data-user-id={user.id} data-current-status={user.status}>
-                  <button class="account-action account-action--secondary" type="submit">{user.status==='active'?'Приостановить':'Восстановить'}</button>
+                  <Button variant={user.status==='active'?'danger':'secondary'} size="sm" type="submit">{user.status==='active'?'Приостановить':'Восстановить'}</Button>
                   <span class="account-field__hint" data-user-status-message role="status" aria-live="polite"></span>
                 </form>}
               </div>}
@@ -67,8 +67,8 @@ const assignable: Role[] = ['user','moderator','admin'];
     <h2 id="user-status-confirm-title">Приостановить доступ?</h2>
     <p>Активные сессии пользователя будут завершены.</p>
     <form method="dialog" class="cabinet-decision__actions">
-      <button class="account-action account-action--secondary" value="cancel">Отмена</button>
-      <button class="account-action" value="confirm">Приостановить</button>
+      <Button variant="secondary" type="submit" value="cancel">Отмена</Button>
+      <Button variant="danger" type="submit" value="confirm">Приостановить</Button>
     </form>
   </dialog>
   <RoleManagementEnhancer/>

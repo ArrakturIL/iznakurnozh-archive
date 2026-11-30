@@ -39,8 +39,6 @@ a{color:inherit}a:hover{color:inherit}
 
 
 @keyframes blink{50%{opacity:1}}
-.terminal__btn{font-family:var(--f-sign);text-transform:uppercase;letter-spacing:.12em;font-size:15px;background:var(--term-ink);color:#121614;border:0;padding:0 20px;min-height:44px;cursor:pointer;border-radius:3px}
-.terminal__btn:hover{background:#F0C468}
 .funds{display:flex;flex-wrap:wrap;gap:12px 40px;align-items:baseline;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px 0}
 .funds__label{font-family:var(--f-sign);text-transform:uppercase;letter-spacing:.14em;font-size:14px;color:var(--muted)}
 .funds__item{font-family:var(--f-mono);font-size:15px}

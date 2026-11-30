@@ -6,6 +6,6 @@ import '../Field/Field.css';
 import './SelectField.css';
 type Props=HTMLAttributes<'select'> & {id:string;label:string;hint?:string;error?:string};
 const {id,label,hint,error,...attrs}=Astro.props;
-const described=[hint&&id+'-hint',error&&id+'-error'].filter(Boolean).join(' ')||undefined;
+const described=[hint&&id+'-hint',id+'-error'].filter(Boolean).join(' ')||undefined;
 ---
-<div class="ui-field ui-select-field"><label class="ui-field__label" for={id}>{label}{attrs.required&&<span> (обязательно)</span>}</label><select {...attrs} id={id} class="ui-field__control" aria-describedby={described} aria-invalid={error?'true':undefined}><slot/></select>{hint&&<FieldHint id={id+'-hint'}>{hint}</FieldHint>}{error&&<FieldError id={id+'-error'}>{error}</FieldError>}</div>
+<div class="ui-field ui-select-field"><label class="ui-field__label" for={id}>{label}{attrs.required&&<span> (обязательно)</span>}</label><select {...attrs} id={id} class="ui-field__control" aria-describedby={described} aria-invalid={error?'true':undefined}><slot/></select>{hint&&<FieldHint id={id+'-hint'}>{hint}</FieldHint>}<FieldError id={id+'-error'} hidden={!error}>{error}</FieldError></div>

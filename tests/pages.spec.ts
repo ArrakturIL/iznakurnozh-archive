@@ -16,7 +16,7 @@ test('archive server-side filters work with no local Turso credentials', async (
   await expect(page.getByRole('heading', { name: 'Архив', exact: true })).toBeVisible();
   await expect(page.getByText('Публикаций найдено: 0')).toBeVisible();
   await page.getByRole('searchbox', { name: 'Поиск' }).fill('трамвай');
-  await page.getByRole('button', { name: 'Найти' }).click();
+  await page.getByRole('button', { name: 'Искать' }).click();
   await expect(page).toHaveURL(/\/archive\/?\?q=/);
   await expect(page.getByText('Публикаций найдено: 0')).toBeVisible();
 });

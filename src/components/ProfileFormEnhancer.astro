@@ -107,6 +107,17 @@
       if(dirty&&status)status.textContent='Есть несохранённые изменения';
       else if(status&&status.textContent==='Есть несохранённые изменения')status.textContent='Сохранено';
     }
+    function clearFieldErrors(){
+      form.querySelectorAll<HTMLElement>('[aria-invalid=true]').forEach(el=>el.removeAttribute('aria-invalid'));
+      form.querySelectorAll<HTMLElement>('.ui-field-error').forEach(el=>{el.hidden=true;el.textContent='';});
+    }
+    function showFieldError(id:string,message:string){
+      const target=document.getElementById(id),error=document.getElementById(id+'-error');
+      target?.setAttribute('aria-invalid','true');
+      if(error){error.hidden=false;error.textContent=message;}
+      if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement)target.focus();
+      else target?.querySelector('input')?.focus();
+    }
     const viewStatus=form.querySelector<HTMLElement>('[data-profile-view-status]');
     const editButton=form.querySelector<HTMLButtonElement>('[data-profile-edit]');
     function setMode(mode:'view'|'edit'){
@@ -129,17 +140,17 @@
     editButton?.addEventListener('click',()=>{if(editButton)editButton.textContent='Редактировать';setMode('edit');});
     form.querySelector<HTMLButtonElement>('[data-profile-cancel]')?.addEventListener('click',()=>{
       form.reset();
-      form.querySelectorAll<HTMLElement>('[aria-invalid=true]').forEach(el=>el.removeAttribute('aria-invalid'));
+      clearFieldErrors();
       sync();
       if(status)status.textContent='Изменения отменены';
       setMode('view');
     });
-    form.addEventListener('input',sync);
+    form.addEventListener('input',()=>{clearFieldErrors();sync();});
     form.addEventListener('change',sync);
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       if(!submit||submit.disabled||!form.reportValidity())return;
-      form.querySelectorAll<HTMLElement>('[aria-invalid=true]').forEach(el=>el.removeAttribute('aria-invalid'));
+      clearFieldErrors();
       submit.disabled=true;
       if(status)status.textContent='Сохраняем…';
       try{
@@ -149,10 +160,8 @@
         if(!response.ok){
           if(status)status.textContent=result.error??'Не удалось сохранить.';
           if(result.field){
-            const key:Record<string,string>={displayName:'display_name',showEmail:'show_email'};
-            const target=field(key[result.field]??result.field);
-            target?.setAttribute('aria-invalid','true');
-            target?.focus();
+            const ids:Record<string,string>={displayName:'profile-display',slug:'profile-slug',position:'profile-position',occupation:'profile-occupation',location:'profile-location',bio:'profile-bio',avatar:'profile-initials',links:'profile-links'};
+            if(ids[result.field])showFieldError(ids[result.field],result.error??'Проверь это поле.');
           }
           return;
         }

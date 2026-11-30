@@ -1,0 +1,7 @@
+---
+import Button from '../Button/Button.astro';
+import './SearchSubmit.css';
+interface Props{terminal?:boolean}
+const {terminal=false}=Astro.props;
+---
+<Button type="submit" variant="primary" class={terminal?'ui-search-submit ui-search-submit--terminal terminal__btn':'ui-search-submit'}>Искать</Button>

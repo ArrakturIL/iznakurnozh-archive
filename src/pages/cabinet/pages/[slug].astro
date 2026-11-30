@@ -1,4 +1,9 @@
 ---
+import EmptyState from '../../../components/EmptyState/EmptyState.astro';
+import FormStatus from '../../../components/FormStatus/FormStatus.astro';
+import EditorToolbar from '../../../components/EditorToolbar/EditorToolbar.astro';
+import Field from '../../../components/Field/Field.astro';
+import Button from '../../../components/Button/Button.astro';
 import CabinetLayout from '../../../layouts/CabinetLayout.astro';
 import {database,authEnabled} from '../../../server/db';
 import {getCurrentAccount} from '../../../server/account-service';
@@ -27,19 +32,18 @@ try{
 <div class="page-editor-grid">
 <section class="account-panel">
 <form data-page-form class="account-fields">
-<label class="account-field"><span class="account-field__label">Заголовок</span><input class="account-field__input" name="title" required maxlength={PAGE_TITLE_MAX} value={page.title}/></label>
-<label class="account-field"><span class="account-field__label">Текст</span><textarea class="account-field__input" name="body" rows="18" maxlength={PAGE_BODY_MAX} required>{page.body}</textarea></label>
+<Field id="page-title" label="Заголовок" name="title" required maxlength={PAGE_TITLE_MAX} value={page.title}/>
+<Field id="page-body" label="Текст" name="body" multiline rows={18} maxlength={PAGE_BODY_MAX} required value={page.body}/>
 <p class="account-field__hint">Формат: <code>## Раздел</code>, <code>- пункт</code>, <code>**жирный**</code>, <code>*курсив*</code>, <code>[ссылка](https://…)</code>. Абзацы разделяй пустой строкой.</p>
-<button class="account-action" type="submit">Сохранить страницу</button>
-<p role="status" aria-live="polite" data-page-status></p>
+<EditorToolbar><Button type="submit">Сохранить страницу</Button><FormStatus data-page-status/></EditorToolbar>
 </form>
 </section>
 <section class="account-panel page-preview"><h2 class="account-panel__title">Предпросмотр</h2><h3 data-preview-title>{page.title}</h3><div data-page-preview set:html={renderPageMarkdown(page.body)}/></section>
 </div>
 <section class="account-panel"><h2 class="account-panel__title">История</h2>
-<div data-page-history>{history.map(item=><details data-revision={item.version}><summary>Версия {item.version} · {item.author??'Исходный текст'} · <time datetime={item.createdAt}>{item.createdAt.slice(0,16).replace('T',' ')} UTC</time> · Показать</summary><h3>{item.title}</h3><div set:html={renderPageMarkdown(item.body)}/><button class="account-action account-action--secondary" type="button" data-revert={item.version}>Вернуть эту версию</button></details>)}</div>
+<div data-page-history>{history.map(item=><details data-revision={item.version}><summary>Версия {item.version} · {item.author??'Исходный текст'} · <time datetime={item.createdAt}>{item.createdAt.slice(0,16).replace('T',' ')} UTC</time> · Показать</summary><h3>{item.title}</h3><div set:html={renderPageMarkdown(item.body)}/><Button variant="secondary" type="button" data-revert={item.version}>Вернуть эту версию</Button></details>)}</div>
 </section>
-</div>:<section class="account-panel"><p>{Astro.response.status===403?'Недостаточно прав.':'Страница недоступна.'}</p></section>}
+</div>:<EmptyState title={Astro.response.status===403?'Доступ ограничен':'Страница недоступна'} description={Astro.response.status===403?'Для правки страницы нужны права редакции.':'Не удалось открыть эту страницу.'}/>}
 </div>
 <script>
 import {renderPageMarkdown} from '../../../lib/page-markdown';
@@ -61,7 +65,7 @@ function bind(){
     const summary=document.createElement('summary');summary.textContent='Версия '+item.version+' · '+(item.author??'Исходный текст')+' · '+item.createdAt.slice(0,16).replace('T',' ')+' UTC · Показать';
     const h=document.createElement('h3');h.textContent=item.title;
     const content=document.createElement('div');content.innerHTML=renderPageMarkdown(item.body);
-    const button=document.createElement('button');button.type='button';button.className='account-action account-action--secondary';button.dataset.revert=String(item.version);button.textContent='Вернуть эту версию';
+    const button=document.createElement('button');button.type='button';button.className='ui-button ui-button--secondary ui-button--md';button.dataset.revert=String(item.version);button.textContent='Вернуть эту версию';
     details.append(summary,h,content,button);history.append(details);
    }
   };

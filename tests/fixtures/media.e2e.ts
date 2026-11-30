@@ -56,7 +56,7 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
   await page.locator('#article-title').fill('Иллюстрации тестового архива');
   await page.locator('#article-author').fill('Автор теста');
   await page.locator('#rubric').selectOption('history');
-  await page.locator('#article-rights').selectOption('own');
+  await page.locator('#article-rights input[value="own"]').check();
   await page.locator('#article-text').fill('Первый абзац.\n[[рис. 1]]\n[[рис. 2]]\nВторой абзац.');
   // Hold the first upload response to prove submission cannot race the batch.
   let release!:()=>void;

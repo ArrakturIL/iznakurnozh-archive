@@ -1,4 +1,9 @@
 ---
+import FormStatus from '../../components/FormStatus/FormStatus.astro';
+import Field from '../../components/Field/Field.astro';
+import EmptyState from '../../components/EmptyState/EmptyState.astro';
+import TextLink from '../../components/TextLink/TextLink.astro';
+import Button from '../../components/Button/Button.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import {authEnabled,database} from '../../server/db';
 import {getCurrentAccount} from '../../server/account-service';
@@ -34,24 +39,23 @@ const date=(value:string)=>new Date(value).toLocaleDateString('ru-RU',{day:'2-di
       {selected&&<section class="cabinet-master-detail__detail">
         <a class="cabinet-master-detail__back" href="/cabinet/appeals">← Все обжалования</a>
         <h2>{selected.title}</h2>
-        <p><a class="account-inline-link" href={'/cabinet/articles/'+encodeURIComponent(selected.articleId)}>Посмотреть статью и историю</a></p>
+        <p><TextLink href={'/cabinet/articles/'+encodeURIComponent(selected.articleId)}>Посмотреть статью и историю</TextLink></p>
         <p>Автор обращения: {selected.appellantLogin}</p>
         <div class="cabinet-prose">{selected.explanation}</div>
         {selected.evidenceUrl&&<p><a href={selected.evidenceUrl} target="_blank" rel="noopener noreferrer">Доказательства</a></p>}
         {(selected.originalActorId===account?.id&&account?.role!=='superuser')||(selected.originalActorRole==='superuser'&&account?.role!=='superuser')?<p class="account-note" role="status">Ты принимал исходное решение. Его должен пересмотреть другой администратор или владелец.</p>:
           selected.appellantId===account?.id?<p class="account-note" role="status">Нельзя рассматривать собственное обжалование.</p>:
           <form class="account-fields cabinet-decision" data-appeal-decision data-id={selected.id}>
-            <label class="account-field__label" for="appeal-response">Обоснование решения</label>
-            <textarea name="response" id="appeal-response" class="account-field__input" minlength="10" maxlength="2000" required rows="4" placeholder="Что проверено и почему обращение удовлетворено или отклонено?"></textarea>
+            <Field label="Обоснование решения" multiline name="response" id="appeal-response"  minlength="10" maxlength="2000" required rows={4} placeholder="Что проверено и почему обращение удовлетворено или отклонено?"></Field>
             {selected.articleStatus==='hidden'&&<label><input type="checkbox" name="rightsConfirmed" value="true"/> Права на восстановление проверены</label>}
             <div class="cabinet-decision__actions">
-              <button type="submit" name="decision" value="upheld" class="account-action">Удовлетворить</button>
-              <button type="submit" name="decision" value="denied" class="account-action account-action--secondary">Отклонить</button>
+              <Button variant="primary" type="submit" name="decision" value="upheld" >Удовлетворить</Button>
+              <Button variant="danger" type="submit" name="decision" value="denied" >Отклонить</Button>
             </div>
-            <p data-appeal-status role="status" aria-live="polite"></p>
+            <FormStatus data-appeal-status/>
           </form>}
       </section>}
-    </div>:<section class="cabinet-empty"><h2>Обжалований статей нет</h2></section>}
+    </div>:<EmptyState title="Обжалований статей нет" description="Здесь появятся записи, когда они будут доступны."/>}
     {allowed&&removalAppeals.length>0&&<section class="account-panel">
       <h2 class="account-panel__title">Обжалования отказов в изъятии · {removalAppeals.length}</h2>
       {removalAppeals.map(a=><article class="cabinet-appeal-entry">
@@ -61,12 +65,11 @@ const date=(value:string)=>new Date(value).toLocaleDateString('ru-RU',{day:'2-di
         <p><strong>Почему заявитель не согласен:</strong> {a.explanation}</p>
         <p><a href={'/cabinet/removals?item='+encodeURIComponent(a.requestId)}>История заявления</a></p>
         {(a.originalResolver===account?.id&&account?.role!=='superuser')||(a.originalResolverRole==='superuser'&&account?.role!=='superuser')?<p role="status">Ты отклонил исходное заявление. Обжалование должен рассмотреть другой администратор.</p>:<form class="account-fields" data-removal-appeal-decision data-id={a.id}>
-          <label class="account-field__label" for={'removal-appeal-'+a.id}>Объяснение решения</label>
-          <textarea class="account-field__input" name="response" id={'removal-appeal-'+a.id} minlength="10" maxlength="2000" required rows="3"></textarea>
+          <Field label="Объяснение решения" multiline  name="response" id={'removal-appeal-'+a.id} minlength="10" maxlength="2000" required rows={3}></Field>
           <div class="cabinet-decision__actions">
-            <button class="account-action" type="submit" value="upheld">Принять доводы и вернуть заявление в работу</button>
-            <button class="account-action account-action--secondary" type="submit" value="denied">Отклонить обжалование</button>
-          </div><p data-removal-appeal-status role="status" aria-live="polite"></p>
+            <Button variant="primary"  type="submit" value="upheld">Принять доводы и вернуть заявление в работу</Button>
+            <Button variant="danger"  type="submit" value="denied">Отклонить обжалование</Button>
+          </div><FormStatus data-removal-appeal-status/>
         </form>}
       </article>)}
     </section>}

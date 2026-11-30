@@ -1,4 +1,5 @@
 ---
+import Button from './Button/Button.astro';
 import '../styles/media.css';
 import {MEDIA_MAX_ACTIVE} from '../lib/media';
 interface Props{articleId?:string}
@@ -9,7 +10,7 @@ const {articleId=''}=Astro.props;
     <h3 id="media-heading" class="media-panel__title">Иллюстрации <span class="media-panel__count" data-media-count>0 / {MEDIA_MAX_ACTIVE}</span></h3>
     <label class="media-panel__upload">
       <input id="media-upload" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif" data-media-upload class="media-panel__file" aria-label="Добавить изображения" aria-describedby="media-hint"/>
-      <span class="account-action account-action--secondary media-panel__pick" aria-hidden="true">+ Добавить</span>
+      <span class="ui-button ui-button--secondary ui-button--md media-panel__pick" aria-hidden="true">+ Добавить</span>
     </label>
   </div>
   <p class="account-field__hint" id="media-hint">Можно сразу несколько и в любой момент. Картинки встанут в текст туда, где стоит курсор (или в конец), метками «[[рис. 1]]», «[[рис. 2]]»… — их можно переносить как обычный текст. Нажми на картинку, чтобы подписать.</p>
@@ -19,7 +20,7 @@ const {articleId=''}=Astro.props;
   <div class="media-panel__detail" data-media-detail hidden>
     <div class="media-panel__detail-head">
       <strong data-media-detail-title></strong>
-      <button type="button" class="media-panel__link" data-media-close>Свернуть</button>
+      <Button variant="ghost" type="button"  data-media-close>Свернуть</Button>
     </div>
     <label class="account-field">
       <span class="account-field__label">Подпись</span>
@@ -33,7 +34,7 @@ const {articleId=''}=Astro.props;
       </label>
     </details>
     <div class="media-panel__actions">
-      <button type="button" class="account-action account-action--secondary" data-media-insert>Вставить в текст</button>
+      <Button variant="secondary" type="button"  data-media-insert>Вставить в текст</Button>
       <span class="account-field__hint" data-media-saved role="status" aria-live="polite"></span>
     </div>
   </div>
@@ -127,7 +128,7 @@ function bindMedia(){
         const badge=document.createElement('span');badge.className='media-tile__badge'+(number?'':' media-tile__badge--off');
         badge.dataset.mediaMarker=entry.id;badge.textContent=number?'рис. '+entry.seq:'рис. '+entry.seq+' · не в тексте';
         open.append(img,badge);
-        const del=document.createElement('button');del.type='button';del.className='media-tile__delete';del.textContent='×';
+        const del=document.createElement('button');del.type='button';del.className='media-tile__delete ui-button ui-button--danger ui-button--sm';del.textContent='×';
         del.setAttribute('aria-label','Удалить рис. '+entry.seq);
         del.addEventListener('click',()=>{
           if(!confirm('Удалить рис. '+entry.seq+'?'+(number?' Метка в тексте тоже уберётся.':'')))return;
