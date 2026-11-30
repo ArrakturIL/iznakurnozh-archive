@@ -1,4 +1,8 @@
 ---
+import Field from '../../components/Field/Field.astro';
+import EmptyState from '../../components/EmptyState/EmptyState.astro';
+import TextLink from '../../components/TextLink/TextLink.astro';
+import Button from '../../components/Button/Button.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import '../../styles/account.css';
@@ -39,30 +43,29 @@ const mobileDetail=!!requestId;
         <a class="cabinet-master-detail__back" href="/cabinet/removals">← Все заявления</a>
         <h2>Заявление об изъятии</h2>
         <p>Дата: {selected.createdAt.slice(0,10)}</p>
-        <p>{selected.articleId?<a class="account-inline-link" href={'/cabinet/articles/'+encodeURIComponent(selected.articleId)}>Открыть материал</a>:<a class="account-inline-link" href="/archive">Найти материал в архиве</a>}</p>
-        {selected.sourceUrl&&<p><a class="account-inline-link" href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Ссылка заявителя</a></p>}
+        <p>{selected.articleId?<TextLink href={'/cabinet/articles/'+encodeURIComponent(selected.articleId)}>Открыть материал</TextLink>:<TextLink href="/archive">Найти материал в архиве</TextLink>}</p>
+        {selected.sourceUrl&&<p><TextLink href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Ссылка заявителя</TextLink></p>}
         <p class="account-note">Контакт: {selected.contact??'Не указан'}</p>
         <div class="cabinet-prose">{selected.reason}</div>
         {selected.resolvedAt&&<p class="account-note"><strong>Решение:</strong> {selected.status==='fulfilled'?(selected.articleStatus==='published'?'Ранее скрыт, затем восстановлен':'Материал скрыт'):'Заявление отклонено'} · {selected.resolverLogin??'Редакция'} · {selected.resolvedAt.slice(0,10)}{selected.resolutionReason&&' · '+selected.resolutionReason}</p>}
         {['pending','reviewing'].includes(selected.status)&&<form class="account-fields cabinet-decision" data-removal-review data-request-id={selected.id}>
-          <div class="account-field"><label class="account-field__label" for={'explanation-'+selected.id}>Обоснование решения</label>
-            <textarea class="account-field__input" id={'explanation-'+selected.id} name="explanation" rows="3" maxlength="2000" required></textarea>
+          <div class="account-field"><Field label="Обоснование решения" multiline  id={'explanation-'+selected.id} name="explanation" rows="3" maxlength="2000" required></Field>
           </div>
           <div class="cabinet-decision__actions">
-            {selected.articleId&&<button class="account-action" type="submit" name="decision" value="hide">Скрыть материал</button>}
-            <button class="account-action account-action--secondary" type="submit" name="decision" value="reject">Отклонить заявление</button>
+            {selected.articleId&&<Button variant="danger"  type="submit" name="decision" value="hide">Скрыть материал</Button>}
+            <Button variant="danger"  type="submit" name="decision" value="reject">Отклонить заявление</Button>
           </div>
           <p class="account-field__hint" data-removal-review-status role="status" aria-live="polite"></p>
         </form>}
       </section>}
-    </div>:<section class="cabinet-empty"><h2>Новых заявлений нет</h2></section>}
+    </div>:<EmptyState title="Новых заявлений нет" description="Здесь появятся записи, когда они будут доступны."/>}
   </div>
   <dialog id="removal-confirm" class="cabinet-dialog" aria-labelledby="removal-confirm-title">
     <h2 id="removal-confirm-title">Скрыть материал?</h2>
     <p>Он сразу исчезнет из публичного архива. Проверь, что заявление обосновано.</p>
     <form method="dialog" class="cabinet-decision__actions">
-      <button class="account-action account-action--secondary" value="cancel">Отмена</button>
-      <button class="account-action" value="confirm">Скрыть материал</button>
+      <Button variant="secondary"  value="cancel" type="submit">Отмена</Button>
+      <Button variant="danger"  value="confirm" type="submit">Скрыть материал</Button>
     </form>
   </dialog>
   <script>

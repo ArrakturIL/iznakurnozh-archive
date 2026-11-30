@@ -14,7 +14,7 @@
 .account-fields{display:grid;gap:18px}
 .account-field{display:flex;flex-direction:column;gap:8px;min-width:0}
 .account-field__label{font:13px var(--f-mono);color:var(--muted)}
-.account-field__input{box-sizing:border-box;min-width:0;width:100%;min-height:46px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body);padding:10px 12px}
+.account-field__input{box-sizing:border-box;min-width:0;width:100%;min-height:46px;border:1px solid var(--control-border);border-radius:3px;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body);padding:10px 12px}
 .account-field__input:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 .account-field textarea{min-height:260px;resize:vertical;line-height:1.65}
 .account-field__hint{font:12px/1.5 var(--f-mono);color:var(--muted);margin:0}
@@ -24,7 +24,7 @@
 .account-action:disabled{opacity:.53;cursor:not-allowed}
 .account-action--secondary{background:transparent;color:var(--ink)}
 .account-action:focus-visible,.account-inline-link:focus-visible{outline:2px solid var(--color-focus);outline-offset:3px}
-.account-inline-link{font:14px var(--f-mono);color:var(--accent);text-underline-offset:3px}
+.account-inline-link{font:inherit;color:var(--ink);text-decoration:none;text-underline-offset:3px}.account-inline-link:hover,.account-inline-link:focus-visible{text-decoration:underline}
 .account-note{font:13px/1.7 var(--f-mono);color:var(--muted);background:color-mix(in srgb,var(--kraft) 16%,var(--surface));border-left:3px solid var(--kraft);padding:12px 14px;margin:0 0 22px}
 .account-note--important{border-color:var(--accent)}
 .account-side{border:1px dashed var(--kraft);padding:24px;background:color-mix(in srgb,var(--surface) 70%,transparent)}

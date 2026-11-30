@@ -1,4 +1,5 @@
 ---
+import Button from './Button/Button.astro';
 import {countLabel,publicationForms} from '../lib/plural.ru';
 import StampAvatar from './StampAvatar.astro';
 import type { PublicProfile } from '../server/profile-service';
@@ -30,7 +31,7 @@ const chunks=(profile.bio??'').split(/(https:\/\/[^\s<>]+)/gu).filter(Boolean).m
     <ul class="profile-dossier__links" data-profile-links hidden={!profile.links.length}>
       {profile.links.map(link => <li><a href={link.url} rel="nofollow ugc noopener" target="_blank">{link.label}</a> <span>{new URL(link.url).hostname}</span></li>)}
     </ul>
-    <button class="profile-dossier__email" type="button" data-reveal-email data-slug={profile.slug} disabled={preview} hidden={!profile.showEmail}>Показать почту</button>
+    <Button variant="ghost" class="profile-dossier__email" type="button" data-reveal-email data-slug={profile.slug} disabled={preview} hidden={!profile.showEmail}>Показать почту</Button>
     <p class="profile-dossier__email-result" data-email-result role="status" aria-live="polite"></p>
     <dl class="profile-dossier__stats">
       <div><dt>В фондах</dt><dd>{countLabel(profile.count,publicationForms)}</dd></div>
