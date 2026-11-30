@@ -51,6 +51,7 @@ try{
     await db.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES('polish-rejected','media-staff','article.rejected','article',?,'Причина отказа: требуется подтверждение прав.')",args:[rejected]});
   }
   if(!baseline){
+    await db.execute("INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at) VALUES('plural-profile-third','stamp-user','stamp-author','Третья публикация профиля','Штамп тест','Локальный тест','own','published','2026-01-01','media-staff','2026-01-02')");
     for(const n of [1,3,5])for(let i=0;i<n;i++)await db.execute({sql:"INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at) VALUES(?,'stamp-user',?,?,'Только локальный тест','own','published','2026-01-01','media-staff','2026-01-02')",args:['plural-'+n+'-'+i,'Проверка склонений '+n+'-'+i,'Автор склонений '+n]});
   }
   db.close();

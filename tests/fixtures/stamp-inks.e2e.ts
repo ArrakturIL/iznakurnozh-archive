@@ -105,7 +105,8 @@ for(const width of (baseline?[375]:[375,1280])){
         // CSS data URI is authored once; all ink layers reuse the same SVG source.
         const textures=await page.locator('.author-card .profile-stamp__ink').evaluateAll(els=>
           els.map(el=>getComputedStyle(el).getPropertyValue('--stamp-grain').trim()));
-        expect(textures.length).toBe(2);
+        expect(textures.length).toBe(await page.locator('.author-card').count());
+        expect(textures.length).toBeGreaterThanOrEqual(2);
         expect(new Set(textures).size).toBe(1);
         expect(textures[0]).toContain('feTurbulence');
         // Scoped to stamps: the Astro dev toolbar injects its own SVG filters in dev mode.
