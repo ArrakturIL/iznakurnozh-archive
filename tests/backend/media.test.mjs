@@ -5,7 +5,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {createDraft,updateDraft,submitArticle} from '../../src/server/article-service.ts';
 import {uploadMedia,updateMedia,deleteMedia,listArticleMedia,serveMedia,mediaUsage} from '../../src/server/media-service.ts';
 import {inspectWebP} from '../../src/server/webp.ts';
-import {mediaToken,MEDIA_MAX_BYTES,articleBodyParts} from '../../src/lib/media.ts';
+import {mediaToken,MEDIA_MAX_BYTES,articleBodyParts,figureAlt} from '../../src/lib/media.ts';
 import {consumeRateLimit} from '../../src/server/rate-limit.ts';
 import {permanentlyDeleteArticle} from '../../src/server/permanent-delete.ts';
 
@@ -64,8 +64,7 @@ for(const seeded of [false,true])test('media migration, ownership, references, v
   let current=await updateDraft(db,'writer',a.id,1,{...fields,body:'Text\n'+mediaToken('missing')});
   await assert.rejects(submitArticle(db,'writer',a.id,current.version),/недоступную иллюстрацию/);
   current=await updateDraft(db,'writer',a.id,current.version,{...fields,body:'Text\n'+mediaToken(item.id)});
-  await assert.rejects(submitArticle(db,'writer',a.id,current.version),/описание/);
-  await updateMedia(db,'writer',a.id,item.id,'Alt','Caption');
+  await updateMedia(db,'writer',a.id,item.id,'','Caption');
   const unused=(await uploadMedia(db,'writer',a.id,webp(32,24,1))).item;
   for(let i=2;i<20;i++)await uploadMedia(db,'writer',a.id,webp(32,24,i));
   await assert.rejects(uploadMedia(db,'writer',a.id,webp(32,24,21)),{status:409});
@@ -108,4 +107,11 @@ test('accept browser WebP ICC profile, reject EXIF/XMP/animation and invalid ICC
     assert.throws(()=>inspectWebP(bytes),{status:400});
   }
   const broken=Buffer.from(chromiumWebP);broken.write('BAD!',74);assert.throws(()=>inspectWebP(broken),{status:400});
+});
+
+test('alt text is optional: caption or numbered description stands in',()=>{
+  assert.equal(figureAlt({alt:' Своё ',caption:'Подпись'},1,'Статья'),'Своё');
+  assert.equal(figureAlt({alt:'',caption:' Подпись '},2,'Статья'),'Подпись');
+  assert.equal(figureAlt({alt:'',caption:''},3,' Про звёзды '),'Иллюстрация 3 к статье «Про звёзды»');
+  assert.equal(figureAlt({alt:'',caption:''},4),'Иллюстрация 4');
 });

@@ -67,7 +67,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
            <button class="account-action" type="submit">Изменить рубрику</button>
            <span data-case-status role="status"></span>
          </form>}
-       <ArticleBody body={article.body} items={media} staff className="cabinet-prose"/>
+       <ArticleBody body={article.body} items={media} title={article.title} staff className="cabinet-prose"/>
        {['draft','changes_requested'].includes(article.status)&&isAuthor&&<a class="account-action" href={'/cabinet/new?id='+encodeURIComponent(article.id)}>Редактировать</a>}
        {article.status==='published'&&<a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(article.id)}>Посмотреть публичную страницу</a>}
      </section>

@@ -27,3 +27,9 @@ export function articleBodyParts(body:string,items:readonly MediaItem[]):BodyPar
   }
   flush();return parts;
 }
+/** Alt text is optional for authors: fall back to the caption, then to a neutral numbered description. */
+export function figureAlt(item:Pick<MediaItem,'alt'|'caption'>,number:number,title?:string):string{
+  const own=item.alt.trim()||item.caption.trim();
+  if(own)return own;
+  return 'Иллюстрация '+number+(title?.trim()?' к статье «'+title.trim()+'»':'');
+}

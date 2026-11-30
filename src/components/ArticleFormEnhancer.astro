@@ -48,12 +48,19 @@
         };
       }
 
-      function markDirty() { if (!submit || !status) return; dirty = true; submit.disabled = true; status.textContent = 'Есть несохранённые изменения'; }
+      // The illustrations panel lives inside the form, but its own controls (file, alt, caption)
+      // are saved through the media API and must not mark the article text as unsaved.
+      function markDirty(event: Event) {
+        if (!submit || !status) return;
+        if (event.target instanceof Element && event.target.closest('[data-media-panel]')) return;
+        dirty = true; submit.disabled = true; status.textContent = 'Есть несохранённые изменения';
+      }
       form.addEventListener('input', markDirty);
       form.addEventListener('change', markDirty);
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        if (save.disabled) return;
+
+      /** Saves the draft; resolves with the article id, rejects with a user-facing message. */
+      const saveDraft = async (): Promise<string> => {
+        if (save.disabled) throw new Error('Черновик уже сохраняется, подожди секунду.');
         save.disabled = true;
         submit.disabled = true;
         status.textContent = 'Сохранение черновика…';
@@ -71,10 +78,22 @@
           submit.disabled = false;
           history.replaceState(null, '', '/cabinet/new?id=' + encodeURIComponent(articleId));
           form.dispatchEvent(new CustomEvent('article:saved'));
+          return articleId;
         } catch (error) {
-          status.textContent = error instanceof Error ? error.message : 'Не удалось сохранить черновик.';
+          const message = error instanceof Error ? error.message : 'Не удалось сохранить черновик.';
+          status.textContent = message;
+          throw new Error(message);
         } finally { save.disabled = false; }
+      };
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (save.disabled) return;
+        saveDraft().catch(() => { /* message already shown in the status line */ });
       });
+      // Used by the illustrations panel: an image is attached to a saved article,
+      // so the first upload quietly creates the draft instead of asking the author to save first.
+      (form as HTMLFormElement & { ensureArticleSaved?: () => Promise<string> }).ensureArticleSaved =
+        async () => articleId || saveDraft();
 
       submit.addEventListener('click', async () => {
         if (!articleId || !version || submit.disabled) return;

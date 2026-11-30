@@ -70,7 +70,6 @@ export async function validateMediaReferences(db:Reader,articleId:string,body:st
   const lookup=new Map((await listArticleMedia(db,articleId)).map(item=>[item.id,item]));
   for(const id of ids){const item=lookup.get(id);
     if(!item)return 'В тексте есть ссылка на недоступную иллюстрацию.';
-    if(!item.alt.trim())return 'Добавь альтернативное описание для каждой иллюстрации в тексте.';
   }return null;
 }
 /** The only BLOB-serving query. All other projections enumerate metadata. */
