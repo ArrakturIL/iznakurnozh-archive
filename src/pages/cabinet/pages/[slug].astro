@@ -1,0 +1,85 @@
+---
+import CabinetLayout from '../../../layouts/CabinetLayout.astro';
+import {database,authEnabled} from '../../../server/db';
+import {getCurrentAccount} from '../../../server/account-service';
+import {sessionCookieValue} from '../../../server/http';
+import {can} from '../../../server/roles';
+import {isPageSlug,PAGE_TITLE_MAX,PAGE_BODY_MAX} from '../../../lib/site-pages';
+import {readSitePage,pageHistory,type SitePage,type PageRevision} from '../../../server/site-page-service';
+import {renderPageMarkdown} from '../../../lib/page-markdown';
+import '../../../styles/site-pages.css';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+let account=null,page:SitePage|null=null,history:PageRevision[]=[];
+try{
+ if(authEnabled())account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+ if(!account||!can(account.role,'pages:edit'))Astro.response.status=403;
+ else if(!isPageSlug(Astro.params.slug))Astro.response.status=404;
+ else{page=await readSitePage(database(),Astro.params.slug);if(page)history=await pageHistory(database(),account.id,page.slug);else Astro.response.status=404;}
+}catch{Astro.response.status=503;page=null;}
+---
+<CabinetLayout account={account} title="Правка страницы — Изнакурнож">
+<div class="account-shell">
+<div class="account-crumbs"><a href="/cabinet/pages">Страницы</a> / Правка</div>
+<h1 class="account-title">Правка страницы</h1>
+{page?<div data-page-editor data-slug={page.slug} data-version={page.version}>
+<div class="page-editor-grid">
+<section class="account-panel">
+<form data-page-form class="account-fields">
+<label class="account-field"><span class="account-field__label">Заголовок</span><input class="account-field__input" name="title" required maxlength={PAGE_TITLE_MAX} value={page.title}/></label>
+<label class="account-field"><span class="account-field__label">Текст</span><textarea class="account-field__input" name="body" rows="18" maxlength={PAGE_BODY_MAX} required>{page.body}</textarea></label>
+<p class="account-field__hint">Формат: <code>## Раздел</code>, <code>- пункт</code>, <code>**жирный**</code>, <code>*курсив*</code>, <code>[ссылка](https://…)</code>. Абзацы разделяй пустой строкой.</p>
+<button class="account-action" type="submit">Сохранить страницу</button>
+<p role="status" aria-live="polite" data-page-status></p>
+</form>
+</section>
+<section class="account-panel page-preview"><h2 class="account-panel__title">Предпросмотр</h2><h3 data-preview-title>{page.title}</h3><div data-page-preview set:html={renderPageMarkdown(page.body)}/></section>
+</div>
+<section class="account-panel"><h2 class="account-panel__title">История</h2>
+<div data-page-history>{history.map(item=><details data-revision={item.version}><summary>Версия {item.version} · {item.author??'Исходный текст'} · <time datetime={item.createdAt}>{item.createdAt.slice(0,16).replace('T',' ')} UTC</time> · Показать</summary><h3>{item.title}</h3><div set:html={renderPageMarkdown(item.body)}/><button class="account-action account-action--secondary" type="button" data-revert={item.version}>Вернуть эту версию</button></details>)}</div>
+</section>
+</div>:<section class="account-panel"><p>{Astro.response.status===403?'Недостаточно прав.':'Страница недоступна.'}</p></section>}
+</div>
+<script>
+import {renderPageMarkdown} from '../../../lib/page-markdown';
+import type {PageRevision,SitePage} from '../../../server/site-page-service';
+function bind(){
+ document.querySelectorAll<HTMLElement>('[data-page-editor]').forEach(root=>{
+  if(root.dataset.bound)return;root.dataset.bound='true';
+  const form=root.querySelector<HTMLFormElement>('[data-page-form]'),title=root.querySelector<HTMLInputElement>('[name=title]'),body=root.querySelector<HTMLTextAreaElement>('[name=body]'),preview=root.querySelector<HTMLElement>('[data-page-preview]'),heading=root.querySelector<HTMLElement>('[data-preview-title]'),status=root.querySelector<HTMLElement>('[data-page-status]'),history=root.querySelector<HTMLElement>('[data-page-history]');
+  if(!form||!title||!body||!preview||!heading||!status||!history)return;
+  let version=Number(root.dataset.version),busy=false,dirty=false;
+  const warn=(event:BeforeUnloadEvent)=>{if(dirty){event.preventDefault();event.returnValue='';}};
+  window.addEventListener('beforeunload',warn);
+  document.addEventListener('astro:before-swap',()=>window.removeEventListener('beforeunload',warn),{once:true});
+  const render=()=>{heading.textContent=title.value;preview.innerHTML=renderPageMarkdown(body.value);};
+  const drawHistory=(items:PageRevision[])=>{
+   history.replaceChildren();
+   for(const item of items){
+    const details=document.createElement('details');details.dataset.revision=String(item.version);
+    const summary=document.createElement('summary');summary.textContent='Версия '+item.version+' · '+(item.author??'Исходный текст')+' · '+item.createdAt.slice(0,16).replace('T',' ')+' UTC · Показать';
+    const h=document.createElement('h3');h.textContent=item.title;
+    const content=document.createElement('div');content.innerHTML=renderPageMarkdown(item.body);
+    const button=document.createElement('button');button.type='button';button.className='account-action account-action--secondary';button.dataset.revert=String(item.version);button.textContent='Вернуть эту версию';
+    details.append(summary,h,content,button);history.append(details);
+   }
+  };
+  const save=async(change:Record<string,unknown>)=>{
+   if(busy)return;busy=true;status.textContent='Сохраняем…';root.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=true);title.readOnly=true;body.readOnly=true;
+   try{
+    const r=await fetch('/api/pages/'+encodeURIComponent(root.dataset.slug??''),{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({version,...change})});
+    const result:{error?:string;page?:SitePage;history?:PageRevision[]}=await r.json();
+    if(!r.ok||!result.page||!result.history)throw Error(result.error??'Не удалось сохранить страницу.');
+    version=result.page.version;root.dataset.version=String(version);title.value=result.page.title;body.value=result.page.body;dirty=false;render();drawHistory(result.history);status.textContent='Сохранено · версия '+version;
+   }catch(e){status.textContent=e instanceof Error?e.message:'Не удалось сохранить страницу.';}
+   finally{busy=false;title.readOnly=false;body.readOnly=false;root.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=false);}
+  };
+  form.addEventListener('input',()=>{dirty=true;render();});
+  form.addEventListener('submit',event=>{event.preventDefault();void save({title:title.value,body:body.value});});
+  history.addEventListener('click',event=>{const button=event.target instanceof Element?event.target.closest<HTMLButtonElement>('[data-revert]'):null;if(button&&!busy&&confirm('Вернуть эту версию? Будет создана новая редакция.'))void save({revertTo:Number(button.dataset.revert)});});
+ });
+}
+document.addEventListener('astro:page-load',bind);bind();
+</script>
+</CabinetLayout>

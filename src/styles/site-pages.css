@@ -1,0 +1,9 @@
+.page-editor-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.page-preview{overflow-wrap:anywhere;min-width:0}
+.page-preview .clause,.page-preview p,[data-page-history] p{overflow-wrap:anywhere}
+.page-preview .clause__num,[data-page-history] .clause__num{color:var(--accent);font-family:var(--f-mono)}
+.page-preview .clause__title,[data-page-history] .clause__title{font-family:var(--f-sign);font-size:20px}
+[data-page-history] details{border-bottom:1px solid var(--line);padding:12px 0;overflow-wrap:anywhere}
+[data-page-history] summary{cursor:pointer;min-height:44px}
+[data-page-history] a,.page-preview a{text-decoration:underline}
+@media(max-width:900px){.page-editor-grid{grid-template-columns:1fr}}

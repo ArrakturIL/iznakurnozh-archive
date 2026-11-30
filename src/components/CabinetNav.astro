@@ -6,16 +6,17 @@ interface Props { account: PublicAccount | null; currentPath: string; }
 const {account,currentPath} = Astro.props;
 const editor = !!account && can(account.role,'article:review');
 const admin = !!account && can(account.role,'user:manage');
+const pages = !!account && can(account.role,'pages:edit');
 const sections = [
   {id:'mine',heading:'Моё дело',links:[{url:'/cabinet/profile',text:'Профиль'},{url:'/cabinet',text:'Мои материалы'},{url:'/cabinet/new',text:'Новый материал'}]},
   ...(editor ? [{id:'editorial',heading:'Редакция',links:[
     {url:'/cabinet/admin',text:'Сводка'},{url:'/cabinet/moderation',text:'На проверке'},{url:'/cabinet/removals',text:'Изъятия'},
     ...(admin ? [{url:'/cabinet/appeals',text:'Обжалования'}] : [])
   ]}] : []),
-  ...(admin ? [{id:'management',heading:'Управление',links:[{url:'/cabinet/users',text:'Пользователи'},{url:'/cabinet/audit',text:'Журнал действий'}]}] : [])
+  ...(admin ? [{id:'management',heading:'Управление',links:[{url:'/cabinet/users',text:'Пользователи'},{url:'/cabinet/audit',text:'Журнал действий'},...(pages?[{url:'/cabinet/pages',text:'Страницы'}]:[])]}] : [])
 ];
 // Article pages belong to «Мои материалы».
-const currentUrl = currentPath.startsWith('/cabinet/articles/') ? '/cabinet' : currentPath;
+const currentUrl = currentPath.startsWith('/cabinet/articles/') ? '/cabinet' : currentPath.startsWith('/cabinet/pages/') ? '/cabinet/pages' : currentPath;
 const activeSection = sections.find(section => section.links.some(link => link.url === currentUrl)) ?? sections[0];
 ---
 {account && <nav class="cabinet-nav" aria-label="Разделы кабинета">

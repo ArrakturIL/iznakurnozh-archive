@@ -1,0 +1,19 @@
+---
+import CabinetLayout from '../../../layouts/CabinetLayout.astro';
+import {database,authEnabled} from '../../../server/db';
+import {getCurrentAccount} from '../../../server/account-service';
+import {sessionCookieValue} from '../../../server/http';
+import {can} from '../../../server/roles';
+import {EDITABLE_PAGES} from '../../../lib/site-pages';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+const account=authEnabled()?await getCurrentAccount(database(),sessionCookieValue(Astro.request)).catch(()=>null):null;
+const allowed=!!account&&can(account.role,'pages:edit');
+if(!allowed)Astro.response.status=403;
+---
+<CabinetLayout account={account} title="Страницы — Изнакурнож">
+<div class="account-shell"><h1 class="account-title">Страницы</h1>
+{allowed?<section class="account-panel"><ul>{Object.entries(EDITABLE_PAGES).map(([slug,item])=><li><a class="account-action account-action--secondary" href={'/cabinet/pages/'+slug}>{item.label}</a></li>)}</ul></section>:<p>Недостаточно прав.</p>}
+</div>
+</CabinetLayout>

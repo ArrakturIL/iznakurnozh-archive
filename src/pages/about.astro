@@ -1,18 +1,28 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/about.css';
+import {database,authEnabled} from '../server/db';
+import {publicSitePage} from '../server/site-page-service';
+import {getCurrentAccount} from '../server/account-service';
+import {sessionCookieValue} from '../server/http';
+import {can} from '../server/roles';
+import {renderPageMarkdown} from '../lib/page-markdown';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+let db=null;
+try{db=database();}catch{/* fallback */}
+const page=await publicSitePage(db,'about');
+const cookie=sessionCookieValue(Astro.request);
+const account=db&&cookie&&authEnabled()?await getCurrentAccount(db,cookie).catch(()=>null):null;
+const editable=!!account&&can(account.role,'pages:edit');
 ---
-<BaseLayout title="О проекте — Изнакурнож">
+<BaseLayout title={page.title+" — Изнакурнож"}>
   <div class="crumbs"><a href="/">Главная</a> / О проекте</div>
   <div class="kicker" style="margin-top:18px">Справка № 1 · для посетителей фондов</div>
-  <h1 class="page-title">О проекте</h1>
+  <h1 class="page-title">{page.title}</h1>
+  {editable&&<a class="stamp about-edit" href="/cabinet/pages/about">Править</a>}
   <div class="memo">
-    <div>
-      <section class="clause"><div class="clause__num">§ 1</div><h2 class="clause__title">Что это</h2><p>Независимый архив общедоступных публикаций группы «Изнакурнож». Главное здесь — авторские статьи и посты: чтобы их можно было найти, перечитать и показать другим, даже если в самой группе они потеряются.</p></section>
-      <section class="clause"><div class="clause__num">§ 2</div><h2 class="clause__title">Откуда тексты</h2><p>Архив развивается. Первые три опубликованных текста — вымышленные образцы оформления, не реальные материалы Facebook. Настоящие публикации добавляются только после проверки оснований и прав на размещение.</p></section>
-      <section class="clause"><div class="clause__num">§ 3</div><h2 class="clause__title">Что не публикуем</h2><p>Имена и профили комментаторов, личные данные, закрытые материалы. Комментарии к постам пока не показываются вовсе.</p></section>
-      <section class="clause"><div class="clause__num">§ 4</div><h2 class="clause__title">Почему «Изнакурнож»</h2><p>Так называется группа, а название взято из «Понедельник начинается в субботу» братьев Стругацких — табличка на избушке на курьих ножках. Отсюда и НИИЧАВО, и картотека, и штампы.</p></section>
-    </div>
+    <div data-about-body set:html={renderPageMarkdown(page.body)}/>
     <section class="request" aria-labelledby="req-h">
       <div class="request__head"><span>Форма № 7-И</span><span>Отдел хранения</span></div>
       <h2 class="request__title" id="req-h">Заявление об изъятии текста</h2>
