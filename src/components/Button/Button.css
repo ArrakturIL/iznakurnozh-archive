@@ -3,7 +3,7 @@
 .ui-button--secondary{background:transparent;color:var(--button-border,var(--ink))}
 .ui-button--ghost{background:transparent;border-color:transparent;color:var(--button-border,var(--ink))}
 .ui-button--danger{background:var(--accent);color:var(--bg);border-color:var(--accent)}
-.ui-button:hover:not(:disabled):not([aria-disabled=true]){text-decoration:underline;text-underline-offset:3px}
+.ui-button:hover:not(:disabled):not([aria-disabled=true]){text-decoration:none;filter:brightness(1.08)}
 .ui-button:focus-visible{outline:2px solid var(--color-focus);outline-offset:3px}
 .ui-button:disabled,.ui-button[aria-disabled=true]{opacity:.53;cursor:not-allowed}
 

@@ -100,4 +100,4 @@ textarea.field__control{min-height:88px;resize:vertical}
 
 .about-edit{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;margin:0 0 20px;text-decoration:none;animation:none}
 [data-about-body]{overflow-wrap:anywhere}
-[data-about-body] a{text-decoration:underline}
+[data-about-body] a{color:var(--accent)}
