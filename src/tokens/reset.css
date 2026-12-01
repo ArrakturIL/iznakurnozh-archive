@@ -8,3 +8,8 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 
 [hidden] { display: none !important; }
+
+/* Owner decision 2026-12-01: no underlined links anywhere. Links are told apart by colour/placement; hover shifts colour. */
+a{text-decoration:none}
+a:hover{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px;border-radius:2px}
