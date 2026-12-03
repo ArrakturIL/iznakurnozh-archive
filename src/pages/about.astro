@@ -4,7 +4,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/about.css';
 import {database,authEnabled} from '../server/db';
 import {publicSitePage} from '../server/site-page-service';
-import {getCurrentAccount} from '../server/account-service';
+import {getActiveAccount} from '../server/account-service';
 import {sessionCookieValue} from '../server/http';
 import {can} from '../server/roles';
 import {renderPageMarkdown} from '../lib/page-markdown';
@@ -14,7 +14,7 @@ let db=null;
 try{db=database();}catch{/* fallback */}
 const page=await publicSitePage(db,'about');
 const cookie=sessionCookieValue(Astro.request);
-const account=db&&cookie&&authEnabled()?await getCurrentAccount(db,cookie).catch(()=>null):null;
+const account=db&&cookie&&authEnabled()?await getActiveAccount(db,cookie).catch(()=>null):null;
 const editable=!!account&&can(account.role,'pages:edit');
 ---
 <BaseLayout title={page.title+" — Изнакурнож"}>

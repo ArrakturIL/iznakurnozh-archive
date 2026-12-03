@@ -6,7 +6,7 @@ import Field from '../../../components/Field/Field.astro';
 import Button from '../../../components/Button/Button.astro';
 import CabinetLayout from '../../../layouts/CabinetLayout.astro';
 import {database,authEnabled} from '../../../server/db';
-import {getCurrentAccount} from '../../../server/account-service';
+import {getActiveAccount} from '../../../server/account-service';
 import {sessionCookieValue} from '../../../server/http';
 import {can} from '../../../server/roles';
 import {isPageSlug,PAGE_TITLE_MAX,PAGE_BODY_MAX} from '../../../lib/site-pages';
@@ -18,7 +18,7 @@ Astro.response.headers.set('Cache-Control','private, no-store');
 Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
 let account=null,page:SitePage|null=null,history:PageRevision[]=[];
 try{
- if(authEnabled())account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+ if(authEnabled())account=await getActiveAccount(database(),sessionCookieValue(Astro.request));
  if(!account||!can(account.role,'pages:edit'))Astro.response.status=403;
  else if(!isPageSlug(Astro.params.slug))Astro.response.status=404;
  else{page=await readSitePage(database(),Astro.params.slug);if(page)history=await pageHistory(database(),account.id,page.slug);else Astro.response.status=404;}

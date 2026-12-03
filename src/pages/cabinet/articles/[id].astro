@@ -8,7 +8,7 @@ import ArticleBody from '../../../components/ArticleBody.astro';
 import {listArticleMedia,listPublishedMedia} from '../../../server/media-service';
 import StatusChip from '../../../components/StatusChip.astro';
 import {authEnabled,database} from '../../../server/db';
-import {getCurrentAccount} from '../../../server/account-service';
+import {getActiveAccount} from '../../../server/account-service';
 import {sessionCookieValue} from '../../../server/http';
 import ArticleEditDiff from '../../../components/ArticleEditDiff.astro';
 import {getLatestEdit,listEditMedia,type ArticleEdit} from '../../../server/article-edits';
@@ -34,7 +34,7 @@ let editMedia:Awaited<ReturnType<typeof listEditMedia>>=[];
 let media:Awaited<ReturnType<typeof listArticleMedia>>=[];
 if(authEnabled()){
  try {
-   account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+   account=await getActiveAccount(database(),sessionCookieValue(Astro.request));
    if(account&&/^[a-f0-9-]{36}$/i.test(id)){
      article=await readArticleCase(database(),account.id,id);
      if(article){

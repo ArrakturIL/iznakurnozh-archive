@@ -9,7 +9,7 @@ import ProfileFormEnhancer from '../../components/ProfileFormEnhancer.astro';
 import StampAvatar from '../../components/StampAvatar.astro';
 import {STAMP_COLORS,STAMP_EMBLEMS} from '../../lib/stamp-options';
 import {authEnabled,database} from '../../server/db';
-import {getCurrentAccount} from '../../server/account-service';
+import {getActiveAccount} from '../../server/account-service';
 import {getOwnProfile,publicDossierForUser} from '../../server/profile-service';
 import type {PublicProfile} from '../../server/profile-service';
 import {sessionCookieValue} from '../../server/http';
@@ -24,7 +24,7 @@ let dossier=null;
 let unavailable=false;
 if(authEnabled()){
   try{
-    account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    account=await getActiveAccount(database(),sessionCookieValue(Astro.request));
     if(account){
       profile=await getOwnProfile(database(),account.id);
       dossier=await publicDossierForUser(database(),account.id);

@@ -1,3 +1,4 @@
+import { presenceCutoff } from '../lib/user-presence.ts';
 import { randomUUID } from 'node:crypto';
 import type { Role } from './roles.ts';
 import type { Client } from '@libsql/client';
@@ -86,23 +87,58 @@ export async function signIn(
   };
 }
 
-export async function getCurrentAccount(
+export function isMissingActivityColumn(error: unknown): boolean {
+  return error instanceof Error && /no such column: (?:u\.)?last_seen_at\b/i.test(error.message);
+}
+
+export function getCurrentAccount(
   db: Pick<Client, 'execute'>, token: string | undefined, now = new Date(),
+): Promise<PublicAccount | null> {
+  return resolveAccount(db, token, now, false);
+}
+
+/** For interactive requests only; do not use for assets or monitoring probes. */
+export function getActiveAccount(
+  db: Pick<Client, 'execute'>, token: string | undefined, now = new Date(),
+): Promise<PublicAccount | null> {
+  return resolveAccount(db, token, now, true);
+}
+
+async function resolveAccount(
+  db: Pick<Client, 'execute'>, token: string | undefined, now: Date, observe: boolean,
 ): Promise<PublicAccount | null> {
   if (!token) return null;
   let tokenHash: string;
   try { tokenHash = hashSessionToken(token); }
   catch { return null; }
-  const result = await db.execute({
-    sql: `SELECT u.id, u.login, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+  const timestamp = now.toISOString();
+  const lookup = (withActivity: boolean) => db.execute({
+    sql: `SELECT u.id, u.login, u.role${withActivity ? ', u.last_seen_at' : ''} FROM sessions s JOIN users u ON u.id = s.user_id
           WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?
           AND u.status = 'active' LIMIT 1`,
-    args: [tokenHash, now.toISOString()],
+    args: [tokenHash, timestamp],
+  });
+  const result = await lookup(observe).catch(error => {
+    if (!observe || !isMissingActivityColumn(error)) throw error;
+    // New code can still authenticate before the additive migration is applied.
+    return lookup(false);
   });
   const row = result.rows[0];
-  return row ? {
-    id: String(row.id), username: String(row.login), role: row.role as PublicAccount['role'],
-  } : null;
+  if (!row) return null;
+  const cutoff = presenceCutoff(now);
+  if (observe && (row.last_seen_at === null || (typeof row.last_seen_at === 'string' && row.last_seen_at <= cutoff))) {
+    try {
+      await db.execute({
+        // Repeat the throttle and session checks in the write to cover concurrent requests.
+        sql: `UPDATE users SET last_seen_at = ? WHERE id = ? AND status = 'active'
+          AND (last_seen_at IS NULL OR last_seen_at <= ?)
+          AND EXISTS (SELECT 1 FROM sessions WHERE token_hash = ?
+            AND user_id = users.id AND revoked_at IS NULL AND expires_at > ?)`,
+        args: [timestamp, String(row.id), cutoff, tokenHash, timestamp],
+      });
+    } catch { /* Presence must not interrupt authentication or the requested operation. */ }
+  }
+  return { id: String(row.id), username: String(row.login), role: row.role as PublicAccount['role'] };
 }
 
 export async function revokeSession(db: Pick<Client, 'execute'>, token: string | undefined): Promise<void> {

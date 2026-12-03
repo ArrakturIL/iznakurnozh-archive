@@ -5,7 +5,7 @@ import {listPublishedMedia} from '../../../server/media-service';
 import AuthorTeaser from '../../../components/AuthorTeaser.astro';
 import '../../../styles/post.css';
 import '../../../styles/profile.css';
-import { getCurrentAccount } from '../../../server/account-service';
+import { getActiveAccount } from '../../../server/account-service';
 import { sessionCookieValue } from '../../../server/http';
 import {formatRuDate} from '../../../lib/ru-date';
 import { can } from '../../../server/roles';
@@ -38,7 +38,7 @@ if (publicArchiveEnabled()) {
   } catch { article=null;media=[];author=null;Astro.response.status=503; }
 }
 if (article && sessionCookieValue(Astro.request)) {
-  const account = await getCurrentAccount(database(),sessionCookieValue(Astro.request)).catch(()=>null);
+  const account = await getActiveAccount(database(),sessionCookieValue(Astro.request)).catch(()=>null);
   staff = !!account && can(account.role,'article:review');
   Astro.response.headers.set('Cache-Control','private, no-store');
 }

@@ -11,7 +11,7 @@ import {countLabel} from '../../lib/plural.ru';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import { authEnabled, database } from '../../server/db';
-import { getCurrentAccount } from '../../server/account-service';
+import { getActiveAccount } from '../../server/account-service';
 import { listOwnArticles } from '../../server/article-service';
 import { sessionCookieValue } from '../../server/http';
 import { can } from '../../server/roles';
@@ -28,7 +28,7 @@ let unavailable = false;
 const enabled = authEnabled();
 if(enabled){
   try {
-    account = await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    account = await getActiveAccount(database(),sessionCookieValue(Astro.request));
     if(account) {
       ownArticles = await listOwnArticles(database(),account.id);
       for(const item of ownArticles)if(['published','hidden','removed'].includes(item.status))edits.set(item.id,await getLatestEdit(database(),item.id));

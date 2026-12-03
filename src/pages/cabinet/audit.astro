@@ -7,7 +7,7 @@ import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import { EVENT_LABELS } from '../../lib/strings.ru';
 import '../../styles/account.css';
 import {authEnabled,database} from '../../server/db';
-import {getCurrentAccount} from '../../server/account-service';
+import {getActiveAccount} from '../../server/account-service';
 import {sessionCookieValue} from '../../server/http';
 import {listStaffAudit} from '../../server/staff-dashboard';
 import {can} from '../../server/roles';
@@ -20,7 +20,7 @@ let events=[] as Awaited<ReturnType<typeof listStaffAudit>>;
 let unavailable=false;
 if(authEnabled()){
   try{
-    account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    account=await getActiveAccount(database(),sessionCookieValue(Astro.request));
     if(account && can(account.role,'user:manage'))events=await listStaffAudit(database(),account.id);
   }catch{unavailable=true;}
 }

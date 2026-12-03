@@ -7,7 +7,7 @@ import TextLink from '../../components/TextLink/TextLink.astro';
 import Button from '../../components/Button/Button.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import {authEnabled,database} from '../../server/db';
-import {getCurrentAccount} from '../../server/account-service';
+import {getActiveAccount} from '../../server/account-service';
 import {sessionCookieValue} from '../../server/http';
 import {listAppealsForReview} from '../../server/appeal-service';
 import {listRemovalAppealsForReview} from '../../server/removal-appeals';
@@ -19,7 +19,7 @@ let appeals=[] as Awaited<ReturnType<typeof listAppealsForReview>>;
 let removalAppeals=[] as Awaited<ReturnType<typeof listRemovalAppealsForReview>>;
 let unavailable=false;
 if(authEnabled())try{
- account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+ account=await getActiveAccount(database(),sessionCookieValue(Astro.request));
  if(account&&['admin','superuser'].includes(account.role)){
    appeals=await listAppealsForReview(database(),account.id);
    removalAppeals=await listRemovalAppealsForReview(database(),account.id);
