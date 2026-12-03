@@ -49,6 +49,8 @@ const envNames={production:'Рабочий сайт',preview:'Тестовый �
 const vercel='https://vercel.com/nemo-3e05/iznakurnozh-archive';
 const github='https://github.com/ArrakturIL/iznakurnozh-archive';
 const initialMissing='Не подключено';
+const turso=snapshot?.turso;
+const tursoUnavailable=turso?.state==='unavailable'?'Временно недоступно':initialMissing;
 const imageBytes=snapshot?.media?.activeBytes ?? null;
 const imageLimit=snapshot?.media?.limitBytes ?? null;
 const percent=imageBytes!==null&&imageLimit ? imageBytes/imageLimit*100 : null;
@@ -105,12 +107,15 @@ const pct=percent===null?null:percent>0&&percent<0.01?'< 0,01%':new Intl.NumberF
           <div class="tech-links"><TextLink href={vercel+'/deployments'}>Деплои</TextLink><TextLink href={vercel+'/logs'}>Журнал ошибок</TextLink><TextLink href="https://vercel.com/docs/limits">Лимиты Vercel</TextLink></div>
         </section>
         <section class="tech-panel" aria-labelledby="tech-turso">
-          <h2 id="tech-turso">Turso: расход плана</h2>
+          <h2 id="tech-turso">Turso: расход базы архива</h2>
           <dl class="tech-values">
-            <div><dt>Хранилище по расчёту Turso</dt><dd>{initialMissing}</dd></div>
-            <div><dt>Прочитано строк за период</dt><dd>{initialMissing}</dd></div>
-            <div><dt>Записано строк за период</dt><dd>{initialMissing}</dd></div>
+            <div><dt>Хранилище по расчёту Turso</dt><dd>{turso?.state==='available'?bytes(turso.storageBytes):tursoUnavailable}</dd></div>
+            <div><dt>Прочитано строк за период</dt><dd>{turso?.state==='available'?num(turso.rowsRead):tursoUnavailable}</dd></div>
+            <div><dt>Записано строк за период</dt><dd>{turso?.state==='available'?num(turso.rowsWritten):tursoUnavailable}</dd></div>
           </dl>
+          {turso?.state==='available'&&<p class="tech-note">API Turso, с начала календарного месяца (UTC):
+            <time datetime={turso.from}>{displayTime(turso.from)}</time> –
+            <time datetime={turso.to}>{displayTime(turso.to)}</time>. Только рабочая база архива, не квота всей организации.</p>}
           <TextLink href="https://app.turso.tech/">Открыть Turso</TextLink>
         </section>
         <section class="tech-panel" aria-labelledby="tech-ci">

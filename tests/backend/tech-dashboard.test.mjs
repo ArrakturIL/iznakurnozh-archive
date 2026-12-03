@@ -55,3 +55,51 @@ test('one unavailable measurement stays unknown without swallowing other current
   assert.equal(snapshot.media.activeBytes,3);
   assert.deepEqual(snapshot.release,{environment:null,sha:null});
 });
+
+const usageNow = new Date('2026-12-03T22:00:00Z');
+const usageEnv = { VERCEL_ENV:'production', TURSO_USAGE_API_TOKEN:'fixture-platform-token' };
+
+test('owner gets this database’s Turso totals for the current UTC month', async t => {
+  const db = await fixture(t);
+  let requests = 0;
+  const fetchUsage = async (url, init) => {
+    requests++;
+    assert.equal(url.origin, 'https://api.turso.tech');
+    assert.equal(url.pathname, '/v1/organizations/arrakturil/databases/iznakurnozh-archive/usage');
+    assert.equal(url.searchParams.get('from'), '2026-12-01T00:00:00.000Z');
+    assert.equal(url.searchParams.get('to'), usageNow.toISOString());
+    assert.equal(init.headers.Authorization, 'Bearer fixture-platform-token');
+    assert.equal(init.redirect, 'error');
+    return Response.json({database:{total:{rows_read:42,rows_written:0,storage_bytes:8192},instances:[]}});
+  };
+  const snapshot=await tech.loadTechDashboard(db,'superuser',usageEnv,usageNow,fetchUsage);
+  assert.equal(requests,1);
+  assert.deepEqual(snapshot.turso,{state:'available',from:'2026-12-01T00:00:00.000Z',to:usageNow.toISOString(),rowsRead:42,rowsWritten:0,storageBytes:8192});
+  assert.doesNotMatch(JSON.stringify(snapshot),/fixture-platform-token/);
+});
+
+test('Turso is never contacted without the platform token, outside Production, or for a non-owner', async t => {
+  const db=await fixture(t);
+  let requests = 0;
+  const fetchUsage=async()=>{ requests++; throw new Error('unexpected request'); };
+  for (const env of [{VERCEL_ENV:'production',TURSO_AUTH_TOKEN:'sql-only'},{...usageEnv,VERCEL_ENV:'preview'}]) {
+    const snapshot=await tech.loadTechDashboard(db,'superuser',env,usageNow,fetchUsage);
+    assert.deepEqual(snapshot.turso,{state:'not_configured'});
+  }
+  await assert.rejects(tech.loadTechDashboard(db,'admin',usageEnv,usageNow,fetchUsage), {name:'TechDashboardDenied'});
+  assert.equal(requests,0);
+});
+
+test('Turso errors and bad responses leave usage unknown without breaking local metrics', async t => {
+  const db=await fixture(t);
+  for(const response of [
+    () => new Response('rate limited',{status:429}),
+    () => new Response('not JSON'),
+    () => Response.json({database:{total:{rows_read:-1,rows_written:null,storage_bytes:'0'}}}),
+    () => { throw new Error('network failure'); },
+  ]){
+    const snapshot=await tech.loadTechDashboard(db,'superuser',usageEnv,usageNow,async()=>response());
+    assert.deepEqual(snapshot.turso,{state:'unavailable'});
+    assert.ok(snapshot.database.logicalBytes>0);
+  }
+});
