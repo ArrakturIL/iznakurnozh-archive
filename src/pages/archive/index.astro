@@ -5,6 +5,6 @@ export const prerender = false;
 const page = await loadArchive(Astro.url);
 Astro.response.status = page.status;
 Astro.response.headers.set('Cache-Control','no-store');
-if (page.missing) Astro.response.headers.set('X-Robots-Tag','noindex');
+if (page.invalidRubric) Astro.response.headers.set('X-Robots-Tag','noindex');
 ---
 <ArchiveCatalogue {...page} />

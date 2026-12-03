@@ -1,12 +1,13 @@
 import type { APIRoute } from 'astro';
 import {database} from '../server/db';
+import {publicSiteOrigin} from '../server/public-site-origin';
 import {publicArchiveEnabled,listRubrics} from '../server/public-articles';
 import {publishedArticlePaths} from '../server/public-sitemap';
 import {listPublicAuthorCards} from '../server/profile-service';
 export const prerender=false;
-export const GET:APIRoute=async({request})=>{
-  const origin=new URL(request.url).origin;
-  const urls=['/','/archive','/about'];
+export const GET:APIRoute=async({request,site})=>{
+  const origin=publicSiteOrigin(request,site);
+  const urls=['/','/archive','/authors','/about'];
   if(publicArchiveEnabled()){
     try {
       urls.push(...await publishedArticlePaths(database()));

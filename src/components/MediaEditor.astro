@@ -70,7 +70,11 @@ function bindMedia(){
     const saved_=()=>!!editor.dataset.articleId;
     // Where new pictures go: the last caret position in the text, or the end if the author never placed one.
     let caret:number|null=null;
-    const remember=()=>{caret=body.selectionStart;};
+    const remember=(event:Event)=>{
+      // setRangeText queues a native select even when the insert button has focus.
+      // Do not replace the advanced offset with an inactive textarea's selection.
+      if(event.isTrusted&&document.activeElement===body)caret=body.selectionStart;
+    };
     for(const type of ['keyup','click','select','input'])body.addEventListener(type,remember);
 
     const endpoint=()=>'/api/articles/'+encodeURIComponent(editor.dataset.articleId??'')+'/media';

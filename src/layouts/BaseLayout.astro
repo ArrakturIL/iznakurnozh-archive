@@ -29,8 +29,9 @@ const { title, description = 'Архив текстов группы «Изна�
     <ClientRouter />
   </head>
   <body class="site">
+    <a class="skip-link" href="#content">К основному содержанию</a>
     <SiteHeader />
-    <main id="content" class="container"><slot /></main>
+    <main id="content" tabindex="-1" class="container"><slot /></main>
     <SiteFooter />
     <script>
       function readTheme(): 'light' | 'dark' {
@@ -79,6 +80,8 @@ const { title, description = 'Архив текстов группы «Изна�
 </html>
 <style is:global>
   .site { background: var(--bg); color: var(--ink); min-height: 100vh; }
+  .skip-link { position: fixed; inset: var(--space-2) auto auto var(--space-2); z-index: 1000; padding: var(--space-2) var(--space-3); background: var(--surface); color: var(--ink); transform: translateY(calc(-100% - var(--space-3))); }
+  .skip-link:focus { transform: none; }
   .container { max-width: 1120px; margin: 0 auto; padding: 0 32px; }
   @media (max-width: 640px) { .container { padding: 0 16px; } }
   @media (prefers-reduced-motion: reduce) {
