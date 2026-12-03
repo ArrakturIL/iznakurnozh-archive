@@ -1,4 +1,5 @@
 ---
+import AccessState from '../../components/AccessState/AccessState.astro';
 import {formatRuDate} from '../../lib/ru-date';
 import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import Field from '../../components/Field/Field.astro';
@@ -34,7 +35,7 @@ const mobileDetail=!!requestId;
   <div class="account-shell">
     <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Изъятия</div>
     <header class="account-head"><h1 class="account-title">Изъятия</h1><p class="account-intro">Проверь заявление и права заявителя перед решением. Контакты доступны только редакции.</p></header>
-    {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Нужны права редакции.'}</p></section>:requests.length?<div class={'cabinet-master-detail'+(mobileDetail?' cabinet-master-detail--selected':'')}>
+    {!allowed||unavailable?<AccessState title="Доступ ограничен" type={unavailable?'unavailable':'restricted'} description={unavailable?'Сервис временно недоступен.':'Нужны права редакции.'}/>:requests.length?<div class={'cabinet-master-detail'+(mobileDetail?' cabinet-master-detail--selected':'')}>
       <nav class="cabinet-master-detail__list" aria-label="Заявления"><h2>Заявления · {requests.length}</h2>
         {requests.map(item=><a class="cabinet-master-detail__item" href={'/cabinet/removals?item='+encodeURIComponent(item.id)} aria-current={selected?.id===item.id?'true':undefined}>
           <strong>{item.articleId?'Заявление по материалу':'Материал не найден'}</strong>

@@ -58,13 +58,12 @@
 @container (min-width:1000px){.profile-edit[data-mode=edit]{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:start}.profile-edit .profile-edit__preview{position:sticky;top:20px;margin-top:0}.profile-edit .profile-bar__peek{display:none}}
 .profile-edit__panel{display:grid;gap:20px;min-width:0}
 .profile-card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px 26px;min-width:0;box-shadow:0 1px 0 rgb(0 0 0 / .03)}
-.profile-card__head{margin-bottom:18px}
-.profile-card__title{font:500 20px/1.25 var(--f-sign);letter-spacing:.04em;margin:0}
-.profile-card__lead{font:15px/1.55 var(--f-body);color:var(--muted);margin:6px 0 0}
-.profile-card__optional{font:11px var(--f-mono);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:1px}
-.profile-card__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 20px}
+.profile-card__head{margin-bottom:var(--space-4)}
+.profile-card__title{font:var(--type-section);letter-spacing:.04em;margin:0}
+.profile-card__lead{font:var(--type-body);color:var(--muted);margin:var(--space-1) 0 0}
+.profile-card__grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4) var(--space-5)}
 .profile-card__wide{grid-column:1/-1}
-.profile-edit .account-field__label{color:var(--ink);font:13px/1.4 var(--f-mono)}
+.profile-edit .account-field__label{color:var(--ink);font:var(--type-meta)}
 .profile-edit .account-field__input{background:var(--bg);border-radius:6px;transition:border-color var(--m150,150ms) ease,box-shadow var(--m150,150ms) ease}
 .profile-edit .account-field__input:hover{border-color:color-mix(in srgb,var(--ink) 35%,var(--line))}
 .profile-edit .account-field__input:focus{border-color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--color-focus) 25%,transparent);outline:none}
@@ -82,7 +81,7 @@
 .stamp-editor__preview{display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:10px;background:radial-gradient(circle at 50% 45%,var(--surface) 0 55%,color-mix(in srgb,var(--kraft) 18%,var(--surface)) 100%);border:1px dashed var(--line)}
 .stamp-editor__preview .profile-stamp{transition:color var(--m200,200ms) ease,transform var(--m200,200ms) ease}
 .stamp-editor__controls{display:grid;gap:18px;min-width:0}
-.stamp-editor__initials{max-width:120px}
+.stamp-editor__initials .account-field__input{max-inline-size:120px}
 .stamp-editor__initials .account-field__input{text-align:center;font:500 20px var(--f-sign);letter-spacing:.08em;text-transform:uppercase}
 .choice-group{border:0;margin:0;padding:0;min-width:0}
 .choice-group legend{margin-bottom:10px;padding:0}

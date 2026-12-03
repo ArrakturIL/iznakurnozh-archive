@@ -1,4 +1,5 @@
 ---
+import AccessState from '../../components/AccessState/AccessState.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
 import TextLink from '../../components/TextLink/TextLink.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
@@ -34,7 +35,7 @@ if(account && can(account.role,'user:manage') && !unavailable){
   <div class="account-shell">
     <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Сводка</div>
     <header class="account-head"><h1 class="account-title">Сводка редакции</h1><p class="account-intro">Задачи на проверке и состояние архива.</p></header>
-    {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Нужны права редакции.'}</p></section>:overview?<div>
+    {!allowed||unavailable?<AccessState title="Доступ ограничен" type={unavailable?'unavailable':'restricted'} description={unavailable?'Сервис временно недоступен.':'Нужны права редакции.'}/>:overview?<div>
       <div class="cabinet-stats">
         <div class="cabinet-stat"><strong>{(overview.mediaBytes/1_000_000).toLocaleString('ru-RU',{maximumFractionDigits:1})} МБ</strong><span>Иллюстрации · из 4 ГБ</span></div>
         <a class="cabinet-stat" href="/cabinet/moderation"><strong>{overview.awaitingReview+overview.inReview}</strong><span>На проверке</span></a>

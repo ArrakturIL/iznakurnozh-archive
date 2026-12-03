@@ -1,4 +1,5 @@
 ---
+import FieldLabel from '../FieldLabel/FieldLabel.astro';
 import type {HTMLAttributes} from 'astro/types';
 import FieldHint from '../FieldHint/FieldHint.astro';
 import FieldError from '../FieldError/FieldError.astro';
@@ -7,4 +8,4 @@ type Props=HTMLAttributes<'input'> & {id:string;label:string;hint?:string;error?
 const {id,label,hint,error,multiline=false,rows,fieldClass,controlClass,optional=false,value,class:className,...attrs}=Astro.props;
 const described=[attrs['aria-describedby'],hint&&id+'-hint',id+'-error'].filter(Boolean).join(' ');
 ---
-<div class:list={['ui-field',fieldClass]}><label for={id} class="ui-field__label">{label}{attrs.required?<span> (обязательно)</span>:optional?<span> (необязательно)</span>:null}</label>{multiline?<textarea {...attrs} id={id} rows={rows} class:list={['ui-field__control',controlClass,className]} aria-describedby={described} aria-invalid={error?'true':attrs['aria-invalid']}>{value??''}</textarea>:<input {...attrs} value={value} id={id} class:list={['ui-field__control',controlClass,className]} aria-describedby={described} aria-invalid={error?'true':attrs['aria-invalid']}/>} {hint&&<FieldHint id={id+'-hint'}>{hint}</FieldHint>}<FieldError id={id+'-error'} hidden={!error}>{error}</FieldError></div>
+<div class:list={['ui-field',fieldClass]}><FieldLabel for={id} label={label} required={attrs.required===true} optional={optional}/>{multiline?<textarea {...attrs} id={id} rows={rows} class:list={['ui-field__control',controlClass,className]} aria-describedby={described} aria-invalid={error?'true':attrs['aria-invalid']}>{value??''}</textarea>:<input {...attrs} value={value} id={id} class:list={['ui-field__control',controlClass,className]} aria-describedby={described} aria-invalid={error?'true':attrs['aria-invalid']}/>} {hint&&<FieldHint id={id+'-hint'}>{hint}</FieldHint>}<FieldError id={id+'-error'} hidden={!error}>{error}</FieldError></div>

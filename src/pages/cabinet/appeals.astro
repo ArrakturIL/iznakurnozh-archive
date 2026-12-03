@@ -1,4 +1,5 @@
 ---
+import AccessState from '../../components/AccessState/AccessState.astro';
 import {formatRuDate} from '../../lib/ru-date';
 import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import Field from '../../components/Field/Field.astro';
@@ -33,7 +34,7 @@ const date=(value:string)=>formatRuDate(value);
   <div class="account-shell">
     <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Обжалования</div>
     <header class="account-head"><h1 class="account-title">Обжалования</h1><p>Рассмотри доводы автора независимо от первоначального решения.</p></header>
-    {!allowed||unavailable?<section class="account-panel"><h2>Раздел недоступен</h2><p>{unavailable?'Проверка пока недоступна.':'Требуются права администратора.'}</p></section>:appeals.length?<div class={'cabinet-master-detail'+(Astro.url.searchParams.has('item')?' cabinet-master-detail--selected':'')}>
+    {!allowed||unavailable?<AccessState title="Раздел недоступен" type={unavailable?'unavailable':'restricted'} description={unavailable?'Проверка пока недоступна.':'Требуются права администратора.'}/>:appeals.length?<div class={'cabinet-master-detail'+(Astro.url.searchParams.has('item')?' cabinet-master-detail--selected':'')}>
       <nav class="cabinet-master-detail__list" aria-label="Очередь обжалований"><h2>Ожидают ответа · {appeals.length}</h2>
         {appeals.map(a=><a class="cabinet-master-detail__item" aria-current={selected?.id===a.id?'true':undefined} href={'/cabinet/appeals?item='+encodeURIComponent(a.id)}><strong>{a.title}</strong><span>{a.appellantLogin} · {date(a.createdAt)}</span></a>)}
       </nav>

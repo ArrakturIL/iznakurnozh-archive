@@ -1,0 +1,12 @@
+---
+interface Props {
+  for?: string;
+  label: string;
+  required?: boolean;
+  optional?: boolean;
+  class?: string;
+}
+const {for: target,label,required,optional,class:className='ui-field__label'}=Astro.props;
+const Tag=target?'label':'legend';
+---
+<Tag for={target} class={className}>{label}{required?<span> (обязательно)</span>:optional?<span> (необязательно)</span>:null}</Tag>

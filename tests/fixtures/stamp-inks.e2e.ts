@@ -113,7 +113,7 @@ for(const width of (baseline?[375]:[375,1280])){
         // Scoped to stamps: the Astro dev toolbar injects its own SVG filters in dev mode.
         await expect(page.locator('.profile-stamp filter,.profile-stamp mask')).toHaveCount(0);
         await page.evaluate(()=>document.fonts.ready);
-        await page.locator('.grid').screenshot({path:join(screenshotDir,prefix+'-authors.png'),animations:'disabled',scale:'device'});
+        await page.locator('.author-grid, .grid').screenshot({path:join(screenshotDir,prefix+'-authors.png'),animations:'disabled',scale:'device'});
         await page.goto('/archive/p/00000000-0000-4000-8000-000000000001');
         const impression=page.locator('.author-teaser [data-profile-stamp]');
         await verifyInk(impression,palette.black);
