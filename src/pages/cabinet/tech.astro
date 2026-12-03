@@ -46,11 +46,24 @@ const displayTime=(value:string)=>{
   }).format(date)+' UTC';
 };
 const envNames={production:'Рабочий сайт',preview:'Тестовый сайт',development:'Локальная разработка'} as const;
-const vercel='https://vercel.com/nemo-3e05/iznakurnozh-archive';
+const vercelTeam='https://vercel.com/nemo-3e05';
+const vercel=vercelTeam+'/iznakurnozh-archive';
 const github='https://github.com/ArrakturIL/iznakurnozh-archive';
-const initialMissing='Не подключено';
 const turso=snapshot?.turso;
-const tursoUnavailable=turso?.state==='unavailable'?'Временно недоступно':initialMissing;
+const deployments=snapshot?.vercel;
+if(turso?.state==='unavailable'){
+  const failure=turso.failure;
+  console.warn('[tech-dashboard] Turso usage:', failure.kind, failure.kind==='http'?failure.status:'');
+}
+const providerStatus=(metric: typeof turso | typeof deployments)=>{
+  if(metric?.state!=='unavailable')return 'Доступ на чтение не настроен';
+  switch(metric.failure.kind){
+    case 'http':return `Сервис вернул ошибку HTTP ${metric.failure.status}`;
+    case 'timeout':return 'Сервис не ответил за 5 секунд';
+    case 'network':return 'Не удалось соединиться с сервисом';
+    case 'payload':return 'Не удалось прочитать ответ сервиса';
+  }
+};
 const imageBytes=snapshot?.media?.activeBytes ?? null;
 const imageLimit=snapshot?.media?.limitBytes ?? null;
 const percent=imageBytes!==null&&imageLimit ? imageBytes/imageLimit*100 : null;
@@ -99,20 +112,21 @@ const pct=percent===null?null:percent>0&&percent<0.01?'< 0,01%':new Intl.NumberF
         <section class="tech-panel" aria-labelledby="tech-vercel">
           <h2 id="tech-vercel">Vercel</h2>
           <dl class="tech-values">
-            <div><dt>Деплои команды за 24 часа</dt><dd>{initialMissing}</dd></div>
-            <div><dt>Передача данных за период</dt><dd>{initialMissing}</dd></div>
-            <div><dt>Ошибки функций</dt><dd>{initialMissing}</dd></div>
+            <div><dt>Деплои за последние 24 часа</dt><dd>{deployments?.state==='available'?num(deployments.deployments):providerStatus(deployments)}</dd></div>
+            <div><dt>Передача данных</dt><dd><TextLink href={vercelTeam+'/usage'}>Расход команды в Vercel</TextLink></dd></div>
+            <div><dt>Ошибки функций архива</dt><dd><TextLink href={vercel+'/logs'}>Открыть журнал Vercel</TextLink></dd></div>
           </dl>
-          <p class="tech-note">Расход и ошибки не считаются из данных сайта.</p>
-          <div class="tech-links"><TextLink href={vercel+'/deployments'}>Деплои</TextLink><TextLink href={vercel+'/logs'}>Журнал ошибок</TextLink><TextLink href="https://vercel.com/docs/limits">Лимиты Vercel</TextLink></div>
+          <p class="tech-note">Счётчик показывает деплои, которые видит интеграция в команде; это не остаток квоты. На Hobby Vercel хранит журнал функций один час.</p>
+          <div class="tech-links"><TextLink href={vercel+'/deployments'}>Деплои архива</TextLink><TextLink href="https://vercel.com/docs/limits">Лимиты Vercel</TextLink></div>
         </section>
         <section class="tech-panel" aria-labelledby="tech-turso">
           <h2 id="tech-turso">Turso: расход базы архива</h2>
           <dl class="tech-values">
-            <div><dt>Хранилище по расчёту Turso</dt><dd>{turso?.state==='available'?bytes(turso.storageBytes):tursoUnavailable}</dd></div>
-            <div><dt>Прочитано строк за период</dt><dd>{turso?.state==='available'?num(turso.rowsRead):tursoUnavailable}</dd></div>
-            <div><dt>Записано строк за период</dt><dd>{turso?.state==='available'?num(turso.rowsWritten):tursoUnavailable}</dd></div>
+            <div><dt>Хранилище по расчёту Turso</dt><dd>{turso?.state==='available'?bytes(turso.storageBytes):missing}</dd></div>
+            <div><dt>Прочитано строк за период</dt><dd>{turso?.state==='available'?num(turso.rowsRead):missing}</dd></div>
+            <div><dt>Записано строк за период</dt><dd>{turso?.state==='available'?num(turso.rowsWritten):missing}</dd></div>
           </dl>
+          {turso?.state!=='available'&&<p class="tech-note">{providerStatus(turso)}.</p>}
           {turso?.state==='available'&&<p class="tech-note">API Turso, с начала календарного месяца (UTC):
             <time datetime={turso.from}>{displayTime(turso.from)}</time> –
             <time datetime={turso.to}>{displayTime(turso.to)}</time>. Только рабочая база архива, не квота всей организации.</p>}

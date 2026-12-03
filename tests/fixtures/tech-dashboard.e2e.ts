@@ -24,7 +24,13 @@ test('only the owner can open the technical dashboard; figures are legible on mo
         await expect(snapshot.getByText('0011_user_last_seen',{exact:true})).toBeVisible();
         await expect(snapshot.getByText('Тестовый сайт',{exact:true})).toBeVisible();
         await expect(snapshot.getByRole('link',{name:'a'.repeat(40)})).toBeVisible();
-        await expect(snapshot.getByText('Не подключено',{exact:true})).toHaveCount(6);
+        const vercel=snapshot.getByRole('region',{name:'Vercel',exact:true});
+        await expect(vercel.getByText('Доступ на чтение не настроен',{exact:true})).toBeVisible();
+        await expect(vercel.getByRole('link',{name:'Расход команды в Vercel'})).toHaveAttribute('href','https://vercel.com/nemo-3e05/usage');
+        await expect(vercel.getByRole('link',{name:'Открыть журнал Vercel'})).toHaveAttribute('href','https://vercel.com/nemo-3e05/iznakurnozh-archive/logs');
+        const turso=snapshot.getByRole('region',{name:'Turso: расход базы архива'});
+        await expect(turso.getByText('Нет данных',{exact:true})).toHaveCount(3);
+        await expect(turso.getByText('Доступ на чтение не настроен.',{exact:true})).toBeVisible();
         await snapshot.locator('summary').click();
         await expect(snapshot.getByText('users',{exact:true})).toBeVisible();
         await expect(view.locator('.cabinet-nav__mobile [aria-current=page]')).toHaveText('Техника');

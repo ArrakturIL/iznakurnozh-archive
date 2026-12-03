@@ -99,7 +99,86 @@ test('Turso errors and bad responses leave usage unknown without breaking local 
     () => { throw new Error('network failure'); },
   ]){
     const snapshot=await tech.loadTechDashboard(db,'superuser',usageEnv,usageNow,async()=>response());
-    assert.deepEqual(snapshot.turso,{state:'unavailable'});
+    assert.equal(snapshot.turso.state,'unavailable');
     assert.ok(snapshot.database.logicalBytes>0);
   }
+});
+
+test('Turso distinguishes provider refusal, timeout and malformed data without exposing the body', async t => {
+  const db = await fixture(t);
+  for (const [reply, failure] of [
+    [() => new Response('private upstream error body', {status:403}), {kind:'http', status:403}],
+    [() => { throw new DOMException('private timeout message','TimeoutError'); }, {kind:'timeout'}],
+    [() => new Response('private invalid JSON'), {kind:'payload'}],
+    [() => Response.json({database:{total:{}}}), {kind:'payload'}],
+  ]) {
+    const snapshot = await tech.loadTechDashboard(db,'superuser',usageEnv,usageNow,async()=>reply());
+    assert.deepEqual(snapshot.turso,{state:'unavailable',failure});
+    assert.doesNotMatch(JSON.stringify(snapshot),/private|fixture-platform-token/);
+  }
+});
+
+const metricsEnv = {VERCEL_ENV:'production', VERCEL_DEPLOYMENTS_READ_TOKEN:'fixture-vercel-token'};
+
+test('owner sees a deduplicated rolling-day team-wide deployment count, including failures across pages', async t => {
+  const db = await fixture(t);
+  const now = +usageNow;
+  const since = now - 86_400_000;
+  let calls = 0;
+  const snapshot = await tech.loadTechDashboard(db,'superuser',metricsEnv,usageNow,async (url, init) => {
+    calls++;
+    assert.equal(url.origin,'https://api.vercel.com');
+    assert.equal(url.pathname,'/v7/deployments');
+    assert.equal(url.searchParams.get('teamId'),'team_ynFSiFSGcSfYPrZV4khg4JK8');
+    assert.equal(url.searchParams.get('since'), String(since));
+    assert.equal(url.searchParams.get('projectId'),null);
+    assert.equal(url.searchParams.get('target'),null);
+    assert.equal(init.headers.Authorization,'Bearer fixture-vercel-token');
+    assert.equal(init.cache,'no-store');
+    assert.equal(init.redirect,'error');
+    if (calls === 1) {
+      assert.equal(url.searchParams.get('until'),String(now));
+      return Response.json({deployments:[
+        {uid:'a', createdAt:now-10, readyState:'READY', private:'do not show'},
+        {uid:'b', createdAt:now-20, readyState:'ERROR'},
+      ],pagination:{next:now-20}});
+    }
+    assert.equal(url.searchParams.get('until'),String(now-20));
+    return Response.json({deployments:[
+      {uid:'b', createdAt:now-20, readyState:'ERROR'},
+      {uid:'c', createdAt:now-30, readyState:'CANCELED'},
+    ],pagination:{next:null}});
+  });
+  assert.equal(calls,2);
+  assert.deepEqual(snapshot.vercel,{state:'available', deployments:3, from:new Date(since).toISOString(), to:usageNow.toISOString()});
+  assert.doesNotMatch(JSON.stringify(snapshot),/do not show|fixture-vercel-token/);
+});
+
+test('Vercel preserves a real zero; bad pagination or provider errors never become partial counts', async t => {
+  const db = await fixture(t);
+  const empty = await tech.loadTechDashboard(db,'superuser',metricsEnv,usageNow,async()=>Response.json({deployments:[],pagination:{next:null}}));
+  assert.equal(empty.vercel.deployments,0);
+  for(const make of [
+    () => new Response('private payload',{status:401}),
+    () => Response.json({deployments:[],pagination:{next:+usageNow}}),
+    () => Response.json({deployments:[{uid:'bad'}],pagination:{next:null}}),
+    () => Response.json({deployments:[]}),
+  ]) {
+    const result = await tech.loadTechDashboard(db,'superuser',metricsEnv,usageNow,async()=>make());
+    assert.equal(result.vercel.state,'unavailable');
+    assert.equal(result.vercel.deployments,undefined);
+    assert.doesNotMatch(JSON.stringify(result),/private payload/);
+  }
+});
+
+test('Vercel token is never read by preview requests or used for non-owner calls', async t => {
+  const db = await fixture(t);
+  let requests = 0;
+  const fakeFetch = async () => { requests++; throw new Error('unexpected provider call'); };
+  for(const env of [{VERCEL_ENV:'production',VERCEL_TOKEN:'personal-token'}, {...metricsEnv,VERCEL_ENV:'preview'}]){
+    const result=await tech.loadTechDashboard(db,'superuser',env,usageNow,fakeFetch);
+    assert.deepEqual(result.vercel,{state:'not_configured'});
+  }
+  await assert.rejects(tech.loadTechDashboard(db,'user',metricsEnv,usageNow,fakeFetch),{name:'TechDashboardDenied'});
+  assert.equal(requests,0);
 });
