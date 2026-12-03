@@ -84,7 +84,7 @@ jobs:
       - name: Test public publication and takedown lifecycle
         run: node --experimental-strip-types --test tests/backend/publishing.test.mjs
       - name: Test staff dashboard counters and audit access
-        run: node --experimental-strip-types --test tests/backend/staff-dashboard.test.mjs
+        run: node --experimental-strip-types --test tests/backend/staff-dashboard.test.mjs tests/backend/tech-dashboard.test.mjs
       - name: Test optional author profiles against local SQLite
         run: node --experimental-strip-types --test tests/backend/profile.test.mjs
       - name: Test distributed public-write rate limits

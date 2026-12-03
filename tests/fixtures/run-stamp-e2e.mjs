@@ -62,7 +62,7 @@ try{
   db.close();
   const screenshots=resolve(process.env.STAMP_SCREENSHOT_DIR??'stamp-evidence/after');
   mkdirSync(screenshots,{recursive:true});
-  const env={...process.env,STAMP_TEST_DB:url,STAMP_TEST_KEY:key,STAMP_TEST_CERT:cert,STAMP_TEST_SESSION:token,MEDIA_TEST_STAFF_SESSION:staff.token,PRESENCE_TEST_OWNER_SESSION:owner.token,PAGE_TEST_MOD_SESSION:moderator.token,ABUSE_HASH_KEY:'local-fixture-only-32-byte-key-not-real',STAMP_SCREENSHOT_DIR:screenshots,AUTH_ENABLED:'true',PUBLIC_ARCHIVE_ENABLED:'true',TAKEDOWN_ENABLED:'true',SITE_URL:'https://localhost:4322'};
+  const env={...process.env,STAMP_TEST_DB:url,STAMP_TEST_KEY:key,STAMP_TEST_CERT:cert,STAMP_TEST_SESSION:token,MEDIA_TEST_STAFF_SESSION:staff.token,PRESENCE_TEST_OWNER_SESSION:owner.token,PAGE_TEST_MOD_SESSION:moderator.token,ABUSE_HASH_KEY:'local-fixture-only-32-byte-key-not-real',STAMP_SCREENSHOT_DIR:screenshots,AUTH_ENABLED:'true',PUBLIC_ARCHIVE_ENABLED:'true',TAKEDOWN_ENABLED:'true',SITE_URL:'https://localhost:4322',VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_SHA:'a'.repeat(40)};
   delete env.TURSO_DATABASE_URL;
   delete env.TURSO_AUTH_TOKEN;
   const run=spawnSync(process.execPath,['node_modules/@playwright/test/cli.js','test','--config','tests/fixtures/stamp-playwright.config.ts'],{env,stdio:'inherit'});

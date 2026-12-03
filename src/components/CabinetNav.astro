@@ -16,7 +16,7 @@ const sections = [
     {url:'/cabinet/admin',text:'Сводка'},{url:'/cabinet/moderation',text:'На проверке'},{url:'/cabinet/removals',text:'Изъятия'},
     ...(admin ? [{url:'/cabinet/appeals',text:'Обжалования'}] : [])
   ]}] : []),
-  ...(admin ? [{id:'management',heading:'Управление',links:[{url:'/cabinet/users',text:'Пользователи'},{url:'/cabinet/audit',text:'Журнал действий'},...(pages?[{url:'/cabinet/pages',text:'Страницы'}]:[])]}] : [])
+  ...(admin ? [{id:'management',heading:'Управление',links:[{url:'/cabinet/users',text:'Пользователи'},{url:'/cabinet/audit',text:'Журнал действий'},...(pages?[{url:'/cabinet/pages',text:'Страницы'}]:[]),...(account?.role==='superuser'?[{url:'/cabinet/tech',text:'Техника'}]:[])]}] : [])
 ];
 // Article pages belong to «Мои материалы».
 const currentUrl = currentPath.startsWith('/cabinet/articles/') ? '/cabinet' : currentPath.startsWith('/cabinet/pages/') ? '/cabinet/pages' : currentPath;

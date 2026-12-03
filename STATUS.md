@@ -4,7 +4,7 @@
 
 ## Production
 
-- Рабочий сайт: https://iznakurnozh-archive.vercel.app, Production READY, PR #41 `7b35fe698d3447f2b4fbbee92a880888a40cb61e`, deployment `dpl_AfntRrzjSVUCyc19kt2yoXCT5jEa`; [CI #771](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/46636641445) success; /, /archive, /authors возвращали 200, в каталоге 3 демонстрационные публикации.
+- Рабочий сайт: https://iznakurnozh-archive.vercel.app. [PR #44](https://github.com/ArrakturIL/iznakurnozh-archive/pull/44) выпущен на `44ba980`; [CI #782](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/47079323571) прошёл, главная, каталог, авторы и вход открываются.
 - Turso `iznakurnozh-archive`: версии 0001–0010; маркер 0005 восстановлен 30.11.2026 в обеих БД после проверки отсутствия старых ключей цвета. До/после 0006: 2 пользователя, 1 профиль, 3 опубликованные статьи, 0 редакций; добавлено 8 рубрик, старые материалы без рубрики.
 - Три демонстрационных текста, не настоящие публикации Facebook, были записаны по поручению владельца на аккаунт немо: «Записка про трамвай номер семь», «Как мы чинили радиоприёмник», «О пользе длинных вечеров». Автоматического сбора Facebook нет.
 - A. Рубрики: [PR #27](https://github.com/ArrakturIL/iznakurnozh-archive/pull/27), [CI success](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/46444635712), Preview принят владельцем; 0006 на обеих БД. Production smoke: /archive, /archive?rubric=history, /archive/r/history, /sitemap.xml — 200, неизвестная рубрика — 404.
@@ -43,4 +43,8 @@
 
 ## Дизайн: завершающие правки
 
-- Ветка закрывает E04, F03, G03, G04 и G05: общие подписи форм, панели состояний, шкалы типографики и отступов, стили шапки, терминала и карточек. Миграции не нужны.
+- E04, F03, G03, G04 и G05 выпущены в #44, без миграций.
+
+## Техническая панель (ветка)
+
+- «Управление → Техника»: версия, БД и медиа. Лимиты и ошибки ждут подключения. [Источники и требования к доступу](docs/technical-dashboard.md).

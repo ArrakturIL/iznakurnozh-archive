@@ -1,0 +1,146 @@
+---
+import CabinetLayout from '../../layouts/CabinetLayout.astro';
+import AccessState from '../../components/AccessState/AccessState.astro';
+import TextLink from '../../components/TextLink/TextLink.astro';
+import {getCurrentAccount, type PublicAccount} from '../../server/account-service';
+import {authEnabled, database} from '../../server/db';
+import {sessionCookieValue} from '../../server/http';
+import {loadTechDashboard, TechDashboardDenied} from '../../server/tech-dashboard';
+
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+Astro.response.headers.set('Vary','Cookie');
+
+let account: PublicAccount | null=null;
+let snapshot: Awaited<ReturnType<typeof loadTechDashboard>> | null=null;
+let unavailable=false;
+const token=sessionCookieValue(Astro.request);
+if(authEnabled()&&token){
+  try{
+    const db=database();
+    account=await getCurrentAccount(db,token);
+    if(account?.role==='superuser')snapshot=await loadTechDashboard(db,account.id,process.env);
+  }catch(error){
+    unavailable=!(error instanceof TechDashboardDenied);
+    if(error instanceof TechDashboardDenied)account=null;
+  }
+}
+if(!snapshot)Astro.response.status=unavailable?503:403;
+
+const fmt=new Intl.NumberFormat('ru-RU');
+const missing='Нет данных';
+const num=(value:number|null|undefined)=>value==null?missing:fmt.format(value);
+const bytes=(value:number|null|undefined)=>{
+  if(value==null)return missing;
+  if(value<1000)return fmt.format(value)+' Б';
+  const steps=[[1_000_000_000,'ГБ'],[1_000_000,'МБ'],[1_000,'КБ']] as const;
+  const [divisor,unit]=steps.find(([n])=>value>=n)??steps[2];
+  return new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(value/divisor)+' '+unit;
+};
+const displayTime=(value:string)=>{
+  const date=new Date(value);
+  if(!Number.isFinite(+date))return missing;
+  return new Intl.DateTimeFormat('ru-RU',{
+    dateStyle:'medium',timeStyle:'medium',timeZone:'UTC',
+  }).format(date)+' UTC';
+};
+const envNames={production:'Рабочий сайт',preview:'Тестовый сайт',development:'Локальная разработка'} as const;
+const vercel='https://vercel.com/nemo-3e05/iznakurnozh-archive';
+const github='https://github.com/ArrakturIL/iznakurnozh-archive';
+const initialMissing='Не подключено';
+const imageBytes=snapshot?.media?.activeBytes ?? null;
+const imageLimit=snapshot?.media?.limitBytes ?? null;
+const percent=imageBytes!==null&&imageLimit ? imageBytes/imageLimit*100 : null;
+const pct=percent===null?null:percent>0&&percent<0.01?'< 0,01%':new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(percent)+'%';
+---
+<CabinetLayout account={account} title="Техника | Изнакурнож" description="Закрытая техническая сводка архива.">
+  <div class="account-shell">
+    <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Техника</div>
+    <header class="account-head">
+      <h1 class="account-title">Техника</h1>
+      <p class="account-intro">Версия сайта, состояние базы, иллюстрации и лимиты сервисов.</p>
+    </header>
+    {!snapshot ? <AccessState type={unavailable?'unavailable':'restricted'} title={unavailable?'Сводка недоступна':'Доступ ограничен'}
+      description={unavailable?'Не удалось получить технические данные. Попробуй обновить страницу.':'Техническая сводка доступна только владельцу архива.'}/> :
+      <div class="tech-grid" data-tech-snapshot>
+        <p class="tech-refresh"><span>Снимок: <time datetime={snapshot.checkedAt}>{displayTime(snapshot.checkedAt)}</time></span>
+          <a class="ui-text-link" href="/cabinet/tech" data-astro-reload>Обновить сводку</a></p>
+        <section class="tech-panel" aria-labelledby="tech-release">
+          <h2 id="tech-release">Версия сайта</h2>
+          <dl class="tech-values">
+            <div><dt>Среда</dt><dd>{snapshot.release.environment?envNames[snapshot.release.environment]:missing}</dd></div>
+            <div><dt>Коммит</dt><dd>{snapshot.release.sha?<TextLink href={github+'/commit/'+snapshot.release.sha} title={snapshot.release.sha}><code>{snapshot.release.sha}</code></TextLink>:missing}</dd></div>
+            <div><dt>Проверки GitHub</dt><dd><TextLink href={github+'/actions'}>История запусков</TextLink></dd></div>
+          </dl>
+        </section>
+        <section class="tech-panel" aria-labelledby="tech-db">
+          <h2 id="tech-db">База данных</h2>
+          <dl class="tech-values">
+            <div><dt>Размер страниц базы</dt><dd>{bytes(snapshot.database.logicalBytes)}</dd></div>
+            <div><dt>Можно переиспользовать</dt><dd>{bytes(snapshot.database.reusableBytes)}</dd></div>
+            <div><dt>Последняя миграция</dt><dd>{snapshot.migration?<code>{snapshot.migration.version}</code>:missing}</dd></div>
+            {snapshot.migration&&<div><dt>Дата миграции</dt><dd><time datetime={snapshot.migration.appliedAt}>{displayTime(snapshot.migration.appliedAt)}</time></dd></div>}
+          </dl>
+          <p class="tech-note">Размер страниц SQLite. Это не цифра, по которой Turso считает квоту.</p>
+        </section>
+        <section class="tech-panel" aria-labelledby="tech-media">
+          <h2 id="tech-media">Иллюстрации</h2>
+          <dl class="tech-values">
+            <div><dt>Активные файлы</dt><dd>{num(snapshot.media?.activeFiles)}</dd></div>
+            <div><dt>Использовано</dt><dd>{imageBytes===null||imageLimit===null?missing:bytes(imageBytes)+' из '+bytes(imageLimit)}</dd></div>
+            <div><dt>Удалённые, ещё в базе</dt><dd>{snapshot.media?num(snapshot.media.removedFiles)+' · '+bytes(snapshot.media.removedBytes):missing}</dd></div>
+          </dl>
+          {imageBytes!==null&&imageLimit!==null&&<label class="tech-meter">Лимит загрузок архива: {pct}<meter min="0" max={imageLimit} value={Math.min(imageBytes,imageLimit)}>{pct}</meter></label>}
+          <p class="tech-note">Лимит загрузок в самом архиве, не общий лимит базы.</p>
+        </section>
+        <section class="tech-panel" aria-labelledby="tech-vercel">
+          <h2 id="tech-vercel">Vercel</h2>
+          <dl class="tech-values">
+            <div><dt>Деплои команды за 24 часа</dt><dd>{initialMissing}</dd></div>
+            <div><dt>Передача данных за период</dt><dd>{initialMissing}</dd></div>
+            <div><dt>Ошибки функций</dt><dd>{initialMissing}</dd></div>
+          </dl>
+          <p class="tech-note">Расход и ошибки не считаются из данных сайта.</p>
+          <div class="tech-links"><TextLink href={vercel+'/deployments'}>Деплои</TextLink><TextLink href={vercel+'/logs'}>Журнал ошибок</TextLink><TextLink href="https://vercel.com/docs/limits">Лимиты Vercel</TextLink></div>
+        </section>
+        <section class="tech-panel" aria-labelledby="tech-turso">
+          <h2 id="tech-turso">Turso: расход плана</h2>
+          <dl class="tech-values">
+            <div><dt>Хранилище по расчёту Turso</dt><dd>{initialMissing}</dd></div>
+            <div><dt>Прочитано строк за период</dt><dd>{initialMissing}</dd></div>
+            <div><dt>Записано строк за период</dt><dd>{initialMissing}</dd></div>
+          </dl>
+          <TextLink href="https://app.turso.tech/">Открыть Turso</TextLink>
+        </section>
+        <section class="tech-panel" aria-labelledby="tech-ci">
+          <h2 id="tech-ci">Минуты GitHub Actions</h2>
+          <p>Стандартные запуски в публичном репозитории не списывают минуты приватного плана.</p>
+          <p class="tech-note">Если репозиторий снова сделают приватным, смотри расход в настройках GitHub.</p>
+          <div class="tech-links"><TextLink href={github+'/actions'}>Проверки проекта</TextLink><TextLink href="https://docs.github.com/en/actions/concepts/billing-and-usage">Правила учёта</TextLink></div>
+        </section>
+        <details class="tech-panel tech-counts">
+          <summary>Строки в таблицах базы</summary>
+          {snapshot.tableCounts?<dl class="tech-values tech-table-list">{snapshot.tableCounts.map(row=><div><dt><code>{row.table}</code></dt><dd>{num(row.count)}</dd></div>)}</dl>:<p>{missing}. Остальные разделы проверяются отдельно.</p>}
+        </details>
+      </div>}
+  </div>
+</CabinetLayout>
+<style>
+.tech-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 260px),1fr));gap:var(--space-4)}
+.tech-refresh {grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2);margin:0;color:var(--muted);font:var(--type-meta);align-items:center}
+.tech-panel {background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:var(--space-4);min-width:0;overflow-wrap:anywhere}
+.tech-panel h2,.tech-counts summary {font:var(--type-section);margin:0 0 var(--space-3)}
+.tech-values {display:grid;gap:var(--space-2);margin:0}
+.tech-values div {display:grid;gap:var(--space-1);grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-bottom:1px solid var(--line);padding-block:var(--space-2);align-items:baseline}
+.tech-values dt {font:var(--type-meta);color:var(--muted)}
+.tech-values dd {margin:0;text-align:end;font-variant-numeric:tabular-nums}
+.tech-counts {grid-column:1/-1}
+.tech-counts summary {margin:0;cursor:pointer;min-height:44px;align-content:center}
+.tech-table-list {grid-template-columns:repeat(auto-fit,minmax(min(100%, 260px),1fr));gap:var(--space-2) var(--space-5)}
+.tech-table-list div {grid-template-columns:minmax(0,1fr) auto}
+.tech-note {font:var(--type-meta);color:var(--muted);margin:var(--space-3) 0 var(--space-2)}
+.tech-links {display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-3);margin-top:var(--space-2)}
+.tech-meter {display:block;font:var(--type-meta);color:var(--muted);margin-top:var(--space-3)}
+.tech-meter meter {display:block;width:100%;margin-top:var(--space-1)}
+</style>
