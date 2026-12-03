@@ -56,6 +56,7 @@ const editable = !stale && !!account && !unavailable && (!requestedId || !!artic
         
         <h2 id="new-article-heading" class="account-panel__title">Текст и сведения</h2>
         <p class="editor-context" role="status">{!enabled ? 'Редактор сейчас отключён.' : unavailable ? 'Редактор временно недоступен.' : !account ? 'Чтобы сохранить статью, войди в аккаунт.' : requestedId && !article ? 'Черновик не найден или недоступен.' : article && !editable ? 'Материал уже отправлен на проверку или опубликован. Редактировать его сейчас нельзя.' : 'Заполни карточку и текст, сохрани черновик и отправь на проверку.'}</p>
+        {enabled && !unavailable && !account && <p><Button href="/login" variant="secondary">Войти в архив</Button></p>}
         <form class="account-fields" data-article-editor data-article-id={article?.id ?? ''} data-article-version={article?.version ?? ''} data-edit-id={edit?.editId??''} data-editor-editable={editable?'true':'false'} onsubmit="return false">
           <fieldset class="cabinet-editor__fields" disabled={!editable}>
           <div class="article-card">

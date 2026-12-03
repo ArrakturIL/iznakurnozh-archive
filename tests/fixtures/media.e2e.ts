@@ -102,10 +102,18 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
   // Removing the marks from the text offers «insert» again.
   await page.locator('#article-text').fill('Первый абзац.\nВторой абзац.');
   await expect(page.locator('[data-media-marker]').first()).toHaveText('рис. 1 · не в тексте');
-  await page.locator('#article-text').evaluate((el:HTMLTextAreaElement)=>{el.setSelectionRange(14,14);el.dispatchEvent(new KeyboardEvent('keyup'));});
+  const text=page.locator('#article-text');
+  await text.press('Control+Home');
+  await text.press('End');
   for(const i of [0,1]){
     await page.locator('[data-media-id]').nth(i).locator('.media-tile__open').click();
     await page.locator('[data-media-insert]').click();
+    await expect(text).toHaveValue([
+      'Первый абзац.',
+      '[[рис. 1 — Подпись 1]]',
+      ...(i===1?['[[рис. 2 — Подпись 2]]']:[]),
+      'Второй абзац.',
+    ].join('\n'));
   }
   await expect(page.locator('[data-media-marker]')).toHaveText(['рис. 1','рис. 2']);
   expect((await page.request.get('/api/articles/'+id)).status()).toBe(200);
@@ -145,7 +153,7 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
       await publicPage.goto('/archive/p/'+id);
       await publicPage.evaluate(value=>{localStorage.setItem('iznakurnozh-theme',value);document.documentElement.dataset.theme=value;},theme);
       await expect(publicPage.locator('a[data-figure]')).toHaveCount(2);
-      await expect(publicPage.locator('figure.article-figure figcaption').first()).toContainText(/Подпись 1/);
+      await expect(publicPage.locator('figure.article-figure figcaption')).toHaveText('Рис. 1–2 · 1 — Подпись 1; 2 — Подпись 2');
       await publicPage.locator('figure.article-figure').last().scrollIntoViewIfNeeded();
       await expect.poll(async()=>publicPage.locator('figure img').evaluateAll(imgs=>imgs.every(img=>(img as HTMLImageElement).naturalWidth>0))).toBe(true);
       await capture(publicPage.locator('article.case'),'test-results/screenshots/media-public-'+width+'-'+theme+'.jpg');

@@ -60,7 +60,8 @@ for(const width of (baseline?[375]:[375,1280])){
         await expect(stamp.locator('[data-profile-stamp-letters]')).toHaveText('АБ');
         await card.locator('label.emblem').filter({has:page.locator('input[value="key"]')}).click();
         await expect(stamp.locator('[data-emblem="key"]')).toBeVisible();
-        await expect(stamp.locator('[data-emblem="owl"]')).toBeHidden();
+        // SVG groups can keep measurable geometry even when they are not painted.
+        await expect(stamp.locator('[data-emblem="owl"]')).toHaveCSS('display','none');
         await page.locator('[data-profile-cancel]').click();
       }else{
         await card.screenshot({path:join(screenshotDir,prefix+'-editor.png'),animations:'disabled',scale:'device'});

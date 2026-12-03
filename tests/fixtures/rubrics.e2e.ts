@@ -31,8 +31,30 @@ test('author files a rubric and the archive serves its index card',async({page,c
       await page.screenshot({path:'test-results/screenshots/rubrics-'+width+'-'+theme+'.jpg',quality:72,scale:'css'});
       const response=await page.goto('/archive/r/history');
       expect(response?.status()).toBe(200);
-      await expect(page.locator('h1')).toHaveText('История');
+      await expect(page.getByRole('main').getByRole('heading',{level:1})).toHaveText('История');
       await page.screenshot({path:'test-results/screenshots/rubric-page-'+width+'-'+theme+'.jpg',quality:72,scale:'css'});
     }
   }
+});
+
+test('catalogue dates agree with year filters and invalid rubric queries are explicit',async({page,browserName})=>{
+  test.skip(browserName !== 'chromium' || process.env.STAMP_BASELINE==='1');
+  for(const width of [375,1280]){
+    await page.setViewportSize({width,height:850});
+    await page.goto('/archive?year=2026');
+    await expect(page.getByRole('textbox',{name:'Год оригинала'})).toHaveValue('2026');
+    await expect(page.getByRole('group',{name:'Порядок поступления в архив'})).toBeVisible();
+    const withSource=page.getByRole('link').filter({has:page.getByRole('heading',{name:'Иллюстрации для проверки'})});
+    await expect(withSource.locator('time')).toHaveText('Источник: 29 ноября 2026');
+    await expect(withSource.locator('time')).toHaveAttribute('datetime','2026-11-29');
+    await page.goto('/archive?year=2026&q=Тестовый материал');
+    await expect(page.locator('.post-card time')).toHaveText('В архиве с 2 января 2026');
+  }
+  const unknown=await page.goto('/archive?rubric=unknown');
+  expect(unknown?.status()).toBe(200);
+  await expect(page.getByRole('heading',{name:'Рубрика не найдена.'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Сбросить фильтры'})).toBeVisible();
+  await page.goto('/cabinet/new');
+  await expect(page.getByRole('link',{name:'Войти в архив'})).toHaveAttribute('href','/login');
+  await expect(page.getByRole('textbox',{name:/Заголовок/})).toBeDisabled();
 });

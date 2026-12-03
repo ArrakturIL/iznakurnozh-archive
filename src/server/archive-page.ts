@@ -8,19 +8,24 @@ export async function loadArchive(url: URL, canonicalSlug?: string) {
 
   const selected = canonicalSlug ?? url.searchParams.get('rubric') ?? '';
   let rubrics: Awaited<ReturnType<typeof listRubrics>> = [];
+  const query = url.searchParams.get('q')?.trim() ?? '';
+  const rawYear = url.searchParams.get('year') ?? '';
+  const year = /^\d{4}$/.test(rawYear) ? rawYear : '';
+  const filtered = Boolean(selected || query || year);
   let unavailable = false;
   if (enabled) {
     try {
       rubrics = await listRubrics(database());
-      articles = await searchPublishedArticles(database(), {
+      if (!selected || rubrics.some(r => r.slug === selected)) articles = await searchPublishedArticles(database(), {
         rubric: selected,
-        query: url.searchParams.get('q') ?? '',
-        year: url.searchParams.get('year') ?? '',
+        query,
+        year,
         order: url.searchParams.get('sort') === 'old' ? 'old' : 'new',
       });
     } catch { unavailable = true; }
   }
   const current = rubrics.find(r => r.slug === selected);
   const missing = !!canonicalSlug && !current;
-  return {canonicalSlug,current,missing,selected,articles,rubrics,unavailable,status:unavailable ? 503 : missing ? 404 : 200};
+  const invalidRubric = enabled && !unavailable && !canonicalSlug && Boolean(selected) && !current;
+  return {canonicalSlug,current,missing,invalidRubric,selected,filtered,articles,rubrics,unavailable,status:unavailable ? 503 : missing ? 404 : 200};
 }
