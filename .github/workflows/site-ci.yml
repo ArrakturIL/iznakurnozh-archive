@@ -152,6 +152,8 @@ jobs:
           rm -rf "$dir/node_modules/.vite"
           cd "$dir"
           DESIGN_POLISH_BEFORE=1 STAMP_CHROMIUM_ONLY=1 STAMP_SCREENSHOT_DIR="$GITHUB_WORKSPACE/test-results/design-polish-before" node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs
+          test -f "$GITHUB_WORKSPACE/test-results/design-polish-before/design-polish-stamp-light.jpg"
+          test -f "$GITHUB_WORKSPACE/stamp-evidence/after/design-polish-stamp-light.jpg"
       - name: Upload before and after design QA crops
         if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'gpt/ui-qa-')
         uses: actions/upload-artifact@v4
@@ -159,7 +161,7 @@ jobs:
           name: design-qa-before-after
           path: |
             test-results/design-polish-before/*.jpg
-            test-results/screenshots/design-polish-*.jpg
+            stamp-evidence/after/design-polish-*.jpg
           if-no-files-found: error
       - name: Upload rubric route screenshots
         uses: actions/upload-artifact@v4
