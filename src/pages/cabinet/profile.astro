@@ -1,4 +1,5 @@
 ---
+import FieldLabel from '../../components/FieldLabel/FieldLabel.astro';
 import FieldError from '../../components/FieldError/FieldError.astro';
 import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import EditorToolbar from '../../components/EditorToolbar/EditorToolbar.astro';
@@ -66,25 +67,25 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 <header class="profile-card__head"><h2 class="profile-card__title" id="profile-basic-heading">Основное</h2><p class="profile-card__lead">Как тебя видят под публикациями и в списке авторов.</p></header>
 <div class="profile-card__grid">
 <div class="account-field">
-<label class="account-field__label" for="profile-display">Подпись <span class="profile-card__optional">по желанию</span></label>
+<FieldLabel class="account-field__label" for="profile-display" label="Подпись" optional/>
 <input class="ui-field__control account-field__input" id="profile-display" name="display_name" type="text" maxlength="60" value={profile.displayName} placeholder={profile.login} aria-describedby="profile-display-error"/><FieldError id="profile-display-error" hidden/>
 <p class="account-field__hint">Пусто — подписываешься логином «{profile.login}».</p>
 </div>
 <div class="account-field">
-<label class="account-field__label" for="profile-position">Должность в НИИЧАВО</label>
+<FieldLabel class="account-field__label" for="profile-position" label="Должность в НИИЧАВО" optional/>
 <input class="ui-field__control account-field__input" id="profile-position" name="position" maxlength="80" value={profile.position} placeholder="Младший хранитель невероятного" aria-describedby="profile-position-error"/><FieldError id="profile-position-error" hidden/>
 <p class="account-field__hint">В шутку или всерьёз.</p>
 </div>
 <div class="account-field">
-<label class="account-field__label" for="profile-occupation">Чем занимаешься в жизни</label>
+<FieldLabel class="account-field__label" for="profile-occupation" label="Чем занимаешься в жизни" optional/>
 <input class="ui-field__control account-field__input" id="profile-occupation" name="occupation" maxlength="80" value={profile.occupation} placeholder="Инженер, учитель, пенсионер…" aria-describedby="profile-occupation-error"/><FieldError id="profile-occupation-error" hidden/>
 </div>
 <div class="account-field">
-<label class="account-field__label" for="profile-location">Откуда</label>
+<FieldLabel class="account-field__label" for="profile-location" label="Откуда" optional/>
 <input class="ui-field__control account-field__input" id="profile-location" name="location" maxlength="60" value={profile.location} placeholder="Город или страна" aria-describedby="profile-location-error"/><FieldError id="profile-location-error" hidden/>
 </div>
 <div class="account-field profile-card__wide">
-<label class="account-field__label" for="profile-slug">Адрес страницы (обязательно)</label>
+<FieldLabel class="account-field__label" for="profile-slug" label="Адрес страницы" required/>
 <div class="profile-affix"><span class="profile-affix__prefix" aria-hidden="true">/authors/</span><input class="ui-field__control account-field__input profile-affix__input" id="profile-slug" name="slug" type="text" minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" required value={profile.slug} autocomplete="off" spellcheck="false" aria-describedby="profile-slug-error"/></div><FieldError id="profile-slug-error" hidden/>
 <p class="account-field__hint">Латиница, цифры, дефис. Менять можно раз в 30 дней — старый адрес перенаправит на новый.</p>
 </div>
@@ -97,17 +98,17 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 <div class="stamp-editor__preview" aria-hidden="true"><StampAvatar name={name} identity={profile.slug} initials={profile.avatar.initials} color={profile.avatar.color} emblem={profile.avatar.emblem} size={96}/></div>
 <div class="stamp-editor__controls">
 <div class="account-field stamp-editor__initials">
-<label class="account-field__label" for="profile-initials">Инициалы</label>
-<input class="account-field__input" aria-describedby="profile-initials-error" id="profile-initials" name="avatar_initials" maxlength="2" value={profile.avatar.initials} placeholder={name.trim().split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('').toUpperCase()}/><FieldError id="profile-initials-error" hidden/>
+<FieldLabel class="account-field__label" for="profile-initials" label="Инициалы" optional/>
+<input class="ui-field__control account-field__input" aria-describedby="profile-initials-error" id="profile-initials" name="avatar_initials" maxlength="2" value={profile.avatar.initials} placeholder={name.trim().split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('').toUpperCase()}/><FieldError id="profile-initials-error" hidden/>
 </div>
 <fieldset class="choice-group">
-<legend class="account-field__label">Чернила</legend>
+<FieldLabel class="account-field__label" label="Чернила" optional/>
 <div class="swatches">
 {STAMP_COLORS.map(c=><label class="swatch"><input class="swatch__input" type="radio" name="avatar_color" value={c.value} checked={profile.avatar.color===c.value}/><span class:list={['swatch__dot','profile-stamp--'+c.value]} aria-hidden="true"></span><span class="swatch__label">{c.label}</span></label>)}
 </div>
 </fieldset>
 <fieldset class="choice-group">
-<legend class="account-field__label">Знак</legend>
+<FieldLabel class="account-field__label" label="Знак" optional/>
 <div class="emblems">
 <label class="emblem"><input class="emblem__input" type="radio" name="avatar_emblem" value="none" checked={profile.avatar.emblem==='none'}/><span class="emblem__face" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="m6.5 17.5 11-11"/></svg></span><span class="emblem__label">Нет</span></label>
 {STAMP_EMBLEMS.map(e=><label class="emblem"><input class="emblem__input" type="radio" name="avatar_emblem" value={e.value} checked={profile.avatar.emblem===e.value}/><span class="emblem__face" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" set:html={e.svg}/></span><span class="emblem__label">{e.label}</span></label>)}

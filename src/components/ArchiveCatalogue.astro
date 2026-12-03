@@ -1,5 +1,5 @@
 ---
-import {formatRuDate} from '../lib/ru-date';
+import ArchiveCard from './ArchiveCard/ArchiveCard.astro';
 import Button from './Button/Button.astro';
 import EmptyState from './EmptyState/EmptyState.astro';
 import SearchSubmit from './SearchSubmit/SearchSubmit.astro';
@@ -40,14 +40,9 @@ function filterUrl(slug: string) {
         <SearchSubmit/>
       </form>
       <div class="result-line">Публикаций найдено: {articles.length}{articles.length === 100 ? ' (первые 100)' : ''}</div>
-      <div class="grid">
+      <div class="archive-card-grid">
         {articles.map(article => (
-          <a class="post-card" href={`/archive/p/${encodeURIComponent(article.id)}`}>
-            <div class="post-card__head"><span>{article.author}</span><time datetime={article.sourcePublishedAt ?? article.publishedAt}>{article.sourcePublishedAt ? 'Источник: ' : 'В архиве с '}{formatRuDate(article.sourcePublishedAt ?? article.publishedAt)}</time></div>
-            <small>{article.rubricLabel}</small>
-            <h2 class="post-card__title">{article.title}</h2>
-            <p class="post-card__excerpt">{article.body.slice(0,240)}</p>
-          </a>
+          <ArchiveCard article={article} placement="archive"/>
         ))}
       </div>
       {!articles.length && (filtered

@@ -140,6 +140,27 @@ jobs:
         env:
           STAMP_CHROMIUM_ONLY: ${{ env.FULL_BROWSER_MATRIX == 'true' && '0' || '1' }}
         run: node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs
+      - name: Capture original design QA panels
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'gpt/ui-qa-')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          dir="$RUNNER_TEMP/ui-qa-before"
+          git worktree add --detach "$dir" "$BASE_SHA"
+          cp tests/fixtures/{design-polish.e2e.ts,stamp-astro.config.mjs,stamp-playwright.config.ts,run-stamp-e2e.mjs} "$dir/tests/fixtures/"
+          cp -al node_modules "$dir/node_modules"
+          rm -rf "$dir/node_modules/.vite"
+          cd "$dir"
+          DESIGN_POLISH_BEFORE=1 STAMP_CHROMIUM_ONLY=1 STAMP_SCREENSHOT_DIR="$GITHUB_WORKSPACE/test-results/design-polish-before" node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs
+      - name: Upload before and after design QA crops
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'gpt/ui-qa-')
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-qa-before-after
+          path: |
+            test-results/design-polish-before/*.jpg
+            test-results/screenshots/design-polish-*.jpg
+          if-no-files-found: error
       - name: Upload rubric route screenshots
         uses: actions/upload-artifact@v4
         with:

@@ -1,5 +1,5 @@
 ---
-import EmptyState from '../../../components/EmptyState/EmptyState.astro';
+import AccessState from '../../../components/AccessState/AccessState.astro';
 import TextLink from '../../../components/TextLink/TextLink.astro';
 import Button from '../../../components/Button/Button.astro';
 import CabinetLayout from '../../../layouts/CabinetLayout.astro';
@@ -17,6 +17,6 @@ if(!allowed)Astro.response.status=403;
 ---
 <CabinetLayout account={account} title="Страницы — Изнакурнож">
 <div class="account-shell"><h1 class="account-title">Страницы</h1>
-{allowed?<section class="account-panel"><ul class="editable-page-list">{Object.entries(EDITABLE_PAGES).map(([slug,item])=><li><TextLink class="ui-text-link--target" href={'/cabinet/pages/'+slug}>{item.label}</TextLink><Button variant="secondary" size="sm" href={'/cabinet/pages/'+slug}>Редактировать</Button></li>)}</ul></section>:<EmptyState title="Доступ ограничен" description="Для правки страниц нужны права редакции."/>}
+{allowed?<section class="account-panel"><ul class="editable-page-list">{Object.entries(EDITABLE_PAGES).map(([slug,item])=><li><TextLink class="ui-text-link--target" href={'/cabinet/pages/'+slug}>{item.label}</TextLink><Button variant="secondary" size="sm" href={'/cabinet/pages/'+slug}>Редактировать</Button></li>)}</ul></section>:<AccessState title="Доступ ограничен" description="Для правки страниц нужны права редакции."/>}
 </div>
 </CabinetLayout>

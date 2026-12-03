@@ -1,0 +1,13 @@
+---
+import SearchSubmit from '../SearchSubmit/SearchSubmit.astro';
+import TerminalSearchField from '../TerminalSearchField/TerminalSearchField.astro';
+import './SearchTerminal.css';
+---
+<form class="terminal" action="/archive" method="get" role="search">
+  <div class="terminal__bar"><span class="terminal__lamp terminal__lamp--g" aria-hidden="true"></span><span class="terminal__lamp" aria-hidden="true"></span><span class="terminal__lamp terminal__lamp--r" aria-hidden="true"></span><span>ЭВМ «Алдан» · поиск по фондам</span></div>
+  <div class="terminal__row">
+    <label class="terminal__prompt" for="q" aria-hidden="true">АЛДАН ▸</label>
+    <TerminalSearchField />
+    <SearchSubmit terminal/>
+  </div>
+</form>

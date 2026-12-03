@@ -1,4 +1,6 @@
 ---
+import EmptyState from '../../components/EmptyState/EmptyState.astro';
+import AccessState from '../../components/AccessState/AccessState.astro';
 import {formatRuDate, formatLastSeen, formatLastSeenExact} from '../../lib/ru-date';
 import Field from '../../components/Field/Field.astro';
 import FormStatus from '../../components/FormStatus/FormStatus.astro';
@@ -40,7 +42,7 @@ const assignable: Role[] = ['user','moderator','admin'];
   <div class="account-shell">
     <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Пользователи</div>
     <header class="account-head"><h1 class="account-title">Пользователи</h1><p class="account-intro">Здесь можно изменить роли и доступ. Все действия записываются в журнал.</p></header>
-    {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Сервис временно недоступен.':'Управление доступно администратору и владельцу.'}</p></section>:<>
+    {!allowed||unavailable?<AccessState title="Доступ ограничен" type={unavailable?'unavailable':'restricted'} description={unavailable?'Сервис временно недоступен.':'Управление доступно администратору и владельцу.'}/>:<>
       {showPresence && <p class="account-field__hint">Активны за последние 5 минут: <strong>{activeCount}</strong></p>}
       <Field id="users-search" label="Найти по логину" type="search" placeholder="Имя пользователя" autocomplete="off"/>
       {users.length?<div class="account-panel cabinet-table-wrap">
@@ -74,7 +76,7 @@ const assignable: Role[] = ['user','moderator','admin'];
             </td>
           </tr>;})}
         </tbody></table>
-      </div>:<section class="cabinet-empty"><h2>Пользователей нет</h2></section>}
+      </div>:<EmptyState title="Пользователей нет" description="Здесь появятся зарегистрированные пользователи."/>}
     </>}
   </div>
   <dialog id="user-status-confirm" class="cabinet-dialog" aria-labelledby="user-status-confirm-title">

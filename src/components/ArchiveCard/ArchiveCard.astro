@@ -1,0 +1,20 @@
+---
+import {formatRuDate} from '../../lib/ru-date';
+import './ArchiveCard.css';
+interface Props {
+  article: { id:string; author:string; title:string; body:string; rubricLabel?:string|null; sourcePublishedAt?:string|null; publishedAt:string };
+  placement: 'home'|'archive';
+}
+const {article,placement}=Astro.props;
+const Heading=placement==='home'?'h3':'h2';
+const date=placement==='archive' ? (article.sourcePublishedAt ?? article.publishedAt) : article.publishedAt;
+---
+<a class="post-card" href={`/archive/p/${encodeURIComponent(article.id)}`}>
+  <div class="post-card__head">
+    <span>{article.author}</span>
+    <time datetime={date}>{placement==='archive' ? (article.sourcePublishedAt ? 'Источник: ' : 'В архиве с ') : ''}{formatRuDate(date)}</time>
+  </div>
+  <small>{article.rubricLabel}</small>
+  <Heading class="post-card__title">{article.title}</Heading>
+  <p class="post-card__excerpt">{article.body.slice(0,240)}</p>
+</a>

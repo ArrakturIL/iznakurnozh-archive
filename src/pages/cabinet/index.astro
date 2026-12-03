@@ -1,5 +1,6 @@
 ---
 import {formatRuDate} from '../../lib/ru-date';
+import AccessState from '../../components/AccessState/AccessState.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
 import FolderTab from '../../components/FolderTab/FolderTab.astro';
 import FolderSheet from '../../components/FolderSheet/FolderSheet.astro';
@@ -64,11 +65,7 @@ const visibleCategories = counted.filter(category=>category.key==='all'||categor
     <header class="account-head cabinet-head">
       <div><h1 class="account-title">Мои материалы</h1><p class="account-intro">Черновики, проверка и опубликованные статьи.</p></div>
     </header>
-    {!account ? <section class="account-panel">
-      <h2 class="account-panel__title">Для доступа войди в аккаунт</h2>
-      <p class="account-note" role="status">{unavailable?'Сервис временно недоступен.':!enabled?'Кабинет сейчас недоступен.':'После входа здесь появятся твои материалы.'}</p>
-      <div class="account-form__actions"><Button href="/login">Войти</Button><Button href="/register" variant="secondary">Зарегистрироваться</Button></div>
-    </section> : <>
+    {unavailable ? <AccessState title="Материалы временно недоступны" type="unavailable" description="Обнови страницу чуть позже."/> : <>
       {queueCount !== null && queueCount > 0 && <p class="account-note" role="status">На проверке {countLabel(queueCount,['материал','материала','материалов'])}. <a href="/cabinet/moderation">Открыть очередь</a></p>}
       <FolderSheet label="Фильтр материалов" tabsClass="cabinet-tabs" sheetClass="cabinet-materials-sheet">
         <Fragment slot="tabs">{visibleCategories.length>1&&visibleCategories.map(category=><FolderTab href={category.key==='all'?'/cabinet':'/cabinet?s='+category.key} active={filter.key===category.key}>{category.label} <span class="cabinet-tabs__count">{category.count}</span></FolderTab>)}</Fragment>

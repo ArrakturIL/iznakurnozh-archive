@@ -1,0 +1,8 @@
+/* Shared structural and editorial primitives used by the layout. */
+.kicker{font-family:var(--f-mono);font-size:13px;color:var(--muted);letter-spacing:.04em}
+.stamp{display:inline-block;font-family:var(--f-sign);text-transform:uppercase;letter-spacing:.14em;font-weight:600;color:var(--stamp);border:3px double var(--stamp);border-radius:4px;padding:6px 12px;transform:rotate(-3deg);opacity:.9;animation:stamp-hit var(--m-stamp) var(--ease-out) both}
+@keyframes stamp-hit{from{opacity:0;transform:scale(1.12) rotate(-3deg)}to{opacity:.9;transform:scale(1) rotate(-3deg)}}
+.crumbs{font-family:var(--f-mono);font-size:13px;color:var(--muted);padding-top:28px}
+.crumbs a{color:var(--muted)}
+@keyframes card-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.stamp{animation:none}}

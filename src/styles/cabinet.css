@@ -28,7 +28,6 @@
 .cabinet-table td{border-bottom:1px solid var(--line);padding:14px 12px;vertical-align:middle}
 .cabinet-table td:first-child{font-weight:600;overflow-wrap:anywhere}
 .cabinet-head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
-.cabinet-empty{text-align:center;padding:32px;border:1px solid var(--line)}
 .cabinet-editor{display:grid;grid-template-columns:minmax(0,720px) minmax(200px,1fr);gap:24px;align-items:start}
 .cabinet-editor__side{position:sticky;top:20px}
 .cabinet-editor__actions{position:static;background:var(--surface);border:0;border-top:1px solid var(--line);padding:var(--space-3) 0;display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:center}

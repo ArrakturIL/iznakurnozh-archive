@@ -1,4 +1,5 @@
 ---
+import AccessState from '../../components/AccessState/AccessState.astro';
 import Field from '../../components/Field/Field.astro';
 import SelectField from '../../components/SelectField/SelectField.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
@@ -30,7 +31,7 @@ const allowed=!!account && can(account.role,'user:manage');
   <div class="account-shell">
     <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Журнал действий</div>
     <header class="account-head"><h1 class="account-title">Журнал действий</h1><p class="account-intro">Последние действия редакции и администрации.</p></header>
-    {!allowed||unavailable?<section class="account-panel"><h2>Доступ ограничен</h2><p>{unavailable?'Журнал временно недоступен.':'Нужны права администратора.'}</p></section>:<>
+    {!allowed||unavailable?<AccessState title="Доступ ограничен" type={unavailable?'unavailable':'restricted'} description={unavailable?'Журнал временно недоступен.':'Нужны права администратора.'}/>:<>
       <div class="cabinet-audit-filters">
         <SelectField label="Тип действия" id="audit-type"><option value="">Все типы</option>{[...new Set(events.map(item=>item.eventType))].map(type=><option value={type}>{EVENT_LABELS[type]??type}</option>)}</SelectField>
         <Field label="Кто выполнил" id="audit-actor" type="search" placeholder="Логин"/>

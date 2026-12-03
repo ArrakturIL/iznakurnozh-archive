@@ -1,0 +1,10 @@
+---
+import '../EmptyState/EmptyState.css';
+interface Props { title: string; description: string; type?: 'restricted'|'unavailable'; heading?: 'h1'|'h2' }
+const {title,description,type='restricted',heading:Heading='h2'}=Astro.props;
+---
+<section class:list={['ui-state','ui-state--'+type]}>
+  <Heading class="ui-state__title">{title}</Heading>
+  <p>{description}</p>
+  <slot/>
+</section>
