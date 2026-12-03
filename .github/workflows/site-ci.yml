@@ -58,7 +58,7 @@ jobs:
       - name: Test authentication primitives
         run: node --experimental-strip-types --test tests/backend/auth.test.mjs
       - name: Test account flows against local SQLite
-        run: node --experimental-strip-types --test tests/backend/accounts.test.mjs
+        run: node --experimental-strip-types --test tests/backend/accounts.test.mjs tests/backend/presence.test.mjs
       - name: Test role permissions and owner isolation
         run: node --experimental-strip-types --test tests/backend/roles.test.mjs
       - name: Test rubrics on fresh and populated SQLite

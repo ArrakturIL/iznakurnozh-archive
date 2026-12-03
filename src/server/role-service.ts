@@ -1,7 +1,8 @@
 /** Role administration: exclusive owner role is never assignable via HTTP. */
 import { randomUUID } from 'node:crypto';
 import type { Client } from '@libsql/client';
-import type { PublicAccount } from './account-service.ts';
+import { isMissingActivityColumn, type PublicAccount } from './account-service.ts';
+import { presenceCutoff } from '../lib/user-presence.ts';
 import { canAssignRole, isRole, type Role } from './roles.ts';
 
 export class RoleChangeDenied extends Error {
@@ -18,17 +19,40 @@ function allowedCurrentTarget(actorRole: Role, currentRole: Role): boolean {
 }
 
 export async function listManageableUsers(
-  db: Pick<Client, 'execute'>, actor: PublicAccount,
-): Promise<{ id: string; username: string; role: Role; status: string; createdAt: string }[]> {
+  db: Pick<Client, 'execute'>, actor: PublicAccount, includeActivity = false,
+): Promise<{ id: string; username: string; role: Role; status: string; createdAt: string; lastSeenAt?: string | null }[]> {
   if (actor.role !== 'admin' && actor.role !== 'superuser') throw new RoleChangeDenied();
-  const result = await db.execute({
-    sql: `SELECT id, login, role, status, created_at FROM users
-      WHERE role IN (${actor.role === 'superuser' ? "'user','moderator','admin','superuser'" : "'user','moderator'"})
+  const owner = actor.role === 'superuser';
+  const list = (withActivity: boolean) => db.execute({
+    sql: `SELECT id, login, role, status, created_at${withActivity ? ', last_seen_at' : ''} FROM users
+      WHERE role IN (${owner ? "'user','moderator','admin','superuser'" : "'user','moderator'"})
       ORDER BY CASE WHEN role = 'superuser' THEN 0 ELSE 1 END, login COLLATE NOCASE LIMIT 100`,
+  });
+  const showActivity = owner && includeActivity;
+  const result = await list(showActivity).catch(error => {
+    if (!showActivity || !isMissingActivityColumn(error)) throw error;
+    return list(false);
   });
   return result.rows.map(row => ({
     id: String(row.id), username: String(row.login), role: row.role as Role, status: String(row.status), createdAt: String(row.created_at),
+    ...(showActivity ? { lastSeenAt: typeof row.last_seen_at === 'string' ? row.last_seen_at : null } : {}),
   }));
+}
+
+export async function countRecentlyActiveUsers(
+  db: Pick<Client, 'execute'>, actor: PublicAccount, now: Date,
+): Promise<number | null> {
+  if (actor.role !== 'superuser') throw new RoleChangeDenied();
+  try {
+    const result = await db.execute({
+      sql: "SELECT COUNT(*) AS count FROM users WHERE status = 'active' AND last_seen_at > ? AND last_seen_at <= ?",
+      args: [presenceCutoff(now), now.toISOString()],
+    });
+    return Number(result.rows[0]?.count ?? 0);
+  } catch (error) {
+    if (isMissingActivityColumn(error)) return null;
+    throw error;
+  }
 }
 
 /** Revalidate the session actor's actual role inside the write transaction. */

@@ -11,7 +11,7 @@ import '../../styles/account.css';
 import MediaEditor from '../../components/MediaEditor.astro';
 import ArticleFormEnhancer from '../../components/ArticleFormEnhancer.astro';
 import { authEnabled, database } from '../../server/db';
-import { getCurrentAccount } from '../../server/account-service';
+import { getActiveAccount } from '../../server/account-service';
 import { listRubrics } from '../../server/public-articles';
 import {getOpenEdit,type ArticleEdit} from '../../server/article-edits';
 import EditActions from '../../components/EditActions.astro';
@@ -29,7 +29,7 @@ let unavailable = false;
 const requestedId = Astro.url.searchParams.get('id');
 if (enabled) {
   try {
-    account = await getCurrentAccount(database(), sessionCookieValue(Astro.request));
+    account = await getActiveAccount(database(), sessionCookieValue(Astro.request));
     if (account) rubrics = await listRubrics(database());
     if (account && requestedId){article=await getOwnArticle(database(),account.id,requestedId);if(article?.status==='published')edit=await getOpenEdit(database(),requestedId);}
   } catch { unavailable = true; }

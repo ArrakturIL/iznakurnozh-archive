@@ -15,7 +15,7 @@ import StatusChip from '../../components/StatusChip.astro';
 import '../../styles/account.css';
 import ModerationEnhancer from '../../components/ModerationEnhancer.astro';
 import { authEnabled, database } from '../../server/db';
-import { getCurrentAccount } from '../../server/account-service';
+import { getActiveAccount } from '../../server/account-service';
 import { listReviewQueue, canModerate } from '../../server/moderation-service';
 import { sessionCookieValue } from '../../server/http';
 import { can } from '../../server/roles';
@@ -28,7 +28,7 @@ let edits:ArticleEdit[]=[];
 let unavailable = false;
 if (authEnabled()) {
   try {
-    account = await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    account = await getActiveAccount(database(),sessionCookieValue(Astro.request));
     if (account && can(account.role,'article:review')){
       articles=await listReviewQueue(database(),account);edits=await listEditQueue(database(),account.id,account.role);
     }

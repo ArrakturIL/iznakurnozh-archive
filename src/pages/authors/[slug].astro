@@ -7,7 +7,7 @@ import AuthorDossier from '../../components/AuthorDossier.astro';
 import StampAvatar from '../../components/StampAvatar.astro';
 import { database, authEnabled } from '../../server/db';
 import { getPublicDossier, getArchiveOnlyDossier } from '../../server/profile-service';
-import { getCurrentAccount } from '../../server/account-service';
+import { getActiveAccount } from '../../server/account-service';
 import { sessionCookieValue } from '../../server/http';
 import { can } from '../../server/roles';
 import { publicArchiveEnabled } from '../../server/public-articles';
@@ -33,7 +33,7 @@ if(!unavailable&&!dossier&&!archived){
 let editor=null;
 if(dossier&&authEnabled()){
   try{
-    const account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
+    const account=await getActiveAccount(database(),sessionCookieValue(Astro.request));
     if(account&&can(account.role,'article:review')&&account.id!==dossier.profile.userId &&
       (dossier.profile.role!=='superuser'||account.role==='superuser')) editor=account;
   }catch{/* Staff controls are optional; never expose private data. */}

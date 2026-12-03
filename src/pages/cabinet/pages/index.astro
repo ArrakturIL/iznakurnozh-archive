@@ -4,14 +4,14 @@ import TextLink from '../../../components/TextLink/TextLink.astro';
 import Button from '../../../components/Button/Button.astro';
 import CabinetLayout from '../../../layouts/CabinetLayout.astro';
 import {database,authEnabled} from '../../../server/db';
-import {getCurrentAccount} from '../../../server/account-service';
+import {getActiveAccount} from '../../../server/account-service';
 import {sessionCookieValue} from '../../../server/http';
 import {can} from '../../../server/roles';
 import {EDITABLE_PAGES} from '../../../lib/site-pages';
 export const prerender=false;
 Astro.response.headers.set('Cache-Control','private, no-store');
 Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
-const account=authEnabled()?await getCurrentAccount(database(),sessionCookieValue(Astro.request)).catch(()=>null):null;
+const account=authEnabled()?await getActiveAccount(database(),sessionCookieValue(Astro.request)).catch(()=>null):null;
 const allowed=!!account&&can(account.role,'pages:edit');
 if(!allowed)Astro.response.status=403;
 ---
