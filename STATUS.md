@@ -11,7 +11,6 @@
 - B. Иллюстрации: [PR #28](https://github.com/ArrakturIL/iznakurnozh-archive/pull/28), CI #721 success, 0007 на обеих БД, Preview принят владельцем, Production READY, smoke /, /archive, /about 200, случайный media hash 404.
 - C. Редактируемые страницы: [PR #29](https://github.com/ArrakturIL/iznakurnozh-archive/pull/29), [CI #724 success](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/46460320474), 0008 на обеих БД, разрешение владельца на релиз, Production READY. /about 200 (4 исходных раздела, форма 7-И), гостевые /cabinet/pages и /cabinet/pages/about 403. В production одна страница и одна начальная редакция; существующие данные не изменены.
 
-
 - Редактор Claude: PR #32, CI #733 success, миграция 0009 обе базы, Production READY `7667642`, повторный backfill 0 строк. Доработка отображения статей позже выпущена в PR #33.
 
 ## Инфраструктура и открытые ограничения
@@ -23,9 +22,7 @@
 - Доказательства A/B/C: [docs/qa/2026-12-rubrics-media-pages.md](docs/qa/2026-12-rubrics-media-pages.md). Исторический инцидент: [docs/production-auth-incident-2026-11-28.md](docs/production-auth-incident-2026-11-28.md).
 - Правила `AGENTS.md`: явное разрешение на merge/deploy/записи в production, секреты, расписания, расходы, удаление данных. В текущем ТЗ A/B/C предварительно разрешены только в установленной последовательности после CI и Preview QA; не распространяется на другие действия.
 
-
 - ТЗ C → B → A: C (0005) выполнен; B (склонения) выпущен PR #34; A выпущен PR #35 `5fb6a76`, 0010 обе БД, CI #747 success.
-
 
 - Дизайн, этап 1: подготовлены общие компоненты и токены, исправлены контраст заявления/ярлыка и шапка; выпущен PR #37, CI #758 success, merge `3f71aa85bcd8344705808f570d5dc199e6db2b99`, Production READY `dpl_3JRnV6DBrQMQ2jvXXB6B58f6mHq4`; основные маршруты 200, showcase 404.
 - Дизайн, этап 2: PR #38 `7f6b6b7`, CI #764 success, Production READY `dpl_71FKVuWP3pFUv7boUuUCvxeRYDsX`; 5 находок частично (E04, F03, G03, G04, G05 — остатки старых стилей). Проверено Claude 01.12 на живом сайте при 375px: без горизонтального скролла, шапка 133px.
