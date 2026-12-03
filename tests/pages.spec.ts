@@ -4,11 +4,11 @@ test('unconfigured public archive renders a real empty state, not fictional auth
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /Тексты группы «Изнакурнож»/ })).toBeVisible();
   await expect(page.getByText('Опубликованных материалов пока нет.')).toBeVisible();
-  await expect(page.getByRole('searchbox', { name: /АЛДАН/ })).toBeVisible();
-  await page.getByRole('searchbox', { name: /АЛДАН/ }).fill('радиоприёмник');
+  await expect(page.getByRole('searchbox', { name: 'Поиск по архиву' })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Поиск по архиву' }).fill('радиоприёмник');
   await page.getByRole('button', { name: 'Искать' }).click();
   await expect(page).toHaveURL(/\/archive\/?\?q=/);
-  await expect(page.getByText('Пока нет опубликованных материалов.')).toBeVisible();
+  await expect(page.getByText('Ничего не найдено.')).toBeVisible();
 });
 
 test('archive server-side filters work with no local Turso credentials', async ({ page }) => {
@@ -16,7 +16,7 @@ test('archive server-side filters work with no local Turso credentials', async (
   await expect(page.getByRole('heading', { name: 'Архив', exact: true })).toBeVisible();
   await expect(page.getByText('Публикаций найдено: 0')).toBeVisible();
   await page.getByRole('searchbox', { name: 'Поиск' }).fill('трамвай');
-  await page.getByRole('button', { name: 'Найти' }).click();
+  await page.getByRole('button', { name: 'Искать' }).click();
   await expect(page).toHaveURL(/\/archive\/?\?q=/);
   await expect(page.getByText('Публикаций найдено: 0')).toBeVisible();
 });
@@ -36,7 +36,7 @@ test('old demo-only article and author routes are gone; archive works without Ja
 
 test('Aldan block caret follows insertion point and clear button works', async ({ page }) => {
   await page.goto('/');
-  const input = page.getByRole('searchbox', { name: /АЛДАН/ });
+  const input = page.getByRole('searchbox', { name: 'Поиск по архиву' });
   const caret = page.locator('[data-terminal-caret]');
   const clear = page.getByRole('button', { name: 'Очистить поиск' });
   await input.focus();
@@ -61,7 +61,7 @@ test('Aldan block caret follows insertion point and clear button works', async (
 
 test('Aldan block caret also works on 404', async ({ page }) => {
   await page.goto('/404');
-  const input = page.getByRole('searchbox', { name: /АЛДАН/ });
+  const input = page.getByRole('searchbox', { name: 'Поиск по архиву' });
   await input.fill('трамвай');
   await expect(page.locator('[data-terminal-caret]')).toBeVisible();
   await page.getByRole('button', { name: 'Очистить поиск' }).click();

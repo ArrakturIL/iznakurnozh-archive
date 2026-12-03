@@ -10,10 +10,13 @@
       const status = form.parentElement?.querySelector<HTMLElement>('[data-auth-status]');
       const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
       if (!endpoint || !status || !submit) return;
+      const clearError=(input:HTMLInputElement)=>{input.removeAttribute('aria-invalid');const error=document.getElementById(input.id+'-error');if(error){error.textContent='';error.hidden=true;}};
+      form.querySelectorAll<HTMLInputElement>('input[id]').forEach(input=>input.addEventListener('input',()=>clearError(input)));
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (submit.disabled) return;
         status.textContent = '';
+        form.querySelectorAll<HTMLInputElement>('input[id]').forEach(clearError);
         submit.disabled = true;
         try {
           const values = Object.fromEntries(new FormData(form).entries());
@@ -30,9 +33,13 @@
               password: values.password,
             }),
           });
-          const result: { error?: string } = await response.json();
+          const result: { error?: string; field?: string } = await response.json();
           if (!response.ok) {
-            status.textContent = result.error ?? 'Не удалось выполнить действие.';
+            const name=result.field==='passwordConfirm'?'password_confirm':result.field;
+            const input=Array.from(form.querySelectorAll<HTMLInputElement>('input[id]')).find(x=>x.name===name);
+            const local=input&&document.getElementById(input.id+'-error');
+            if(input&&local){local.textContent=result.error??'Проверь это поле.';local.hidden=false;input.setAttribute('aria-invalid','true');input.focus();}
+            else status.textContent=result.error??'Не удалось выполнить действие.';
             return;
           }
           window.location.assign('/cabinet');

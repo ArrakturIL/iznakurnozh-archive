@@ -1,4 +1,7 @@
 ---
+import {formatRuDate} from '../lib/ru-date';
+import SearchSubmit from '../components/SearchSubmit/SearchSubmit.astro';
+import {plural} from '../lib/plural.ru';
 import TerminalSearchField from '../components/TerminalSearchField/TerminalSearchField.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HutMark from '../components/HutMark/HutMark.astro';
@@ -23,13 +26,13 @@ if (unavailable) Astro.response.status = 503;
     <div>
       <div class="kicker">Форма № 1-А · Запрос в фонды</div>
       <h1 class="hero__title">Тексты группы «Изнакурнож» — <em>на вечном хранении</em></h1>
-      <p class="hero__lead">Статьи и посты участников в одном месте, чтобы ничего не потерялось. Ищите по автору, слову или году.</p>
+      <p class="hero__lead">Статьи и посты участников в одном месте, чтобы ничего не потерялось. Ищите по автору или слову. Год можно указать в каталоге.</p>
       <form class="terminal" action="/archive" method="get" role="search">
         <div class="terminal__bar"><span class="terminal__lamp terminal__lamp--g" aria-hidden="true"></span><span class="terminal__lamp" aria-hidden="true"></span><span class="terminal__lamp terminal__lamp--r" aria-hidden="true"></span><span>ЭВМ «Алдан» · поиск по фондам</span></div>
         <div class="terminal__row">
-          <label class="terminal__prompt" for="q">АЛДАН ▸</label>
+          <label class="terminal__prompt" for="q" aria-hidden="true">АЛДАН ▸</label>
           <TerminalSearchField />
-          <button class="terminal__btn" type="submit">Искать</button>
+          <SearchSubmit terminal/>
         </div>
       </form>
     </div>
@@ -39,7 +42,7 @@ if (unavailable) Astro.response.status = 503;
     <>
       <section class="funds" aria-label="Опубликованные материалы">
         <span class="funds__label">В фондах</span>
-        <span class="funds__item"><span class="funds__num">{articles.length}</span>{articles.length === 100 ? 'первых документов' : 'документов'}</span>
+        <span class="funds__item"><span class="funds__num">{articles.length}</span>{articles.length === 100 ? 'первых документов' : plural(articles.length,['документ','документа','документов'])}</span>
         <span class="funds__item"><span class="funds__num">{new Set(articles.map(post => post.author)).size}</span>авторов среди выбранных</span>
       </section>
       <section class="section" aria-labelledby="recent-h">
@@ -50,7 +53,8 @@ if (unavailable) Astro.response.status = 503;
         <div class="grid">
           {articles.slice(0,12).map(article => (
             <a class="post-card" href={`/archive/p/${encodeURIComponent(article.id)}`}>
-              <div class="post-card__head"><span>{article.author}</span><span>{article.publishedAt.slice(0,10)}</span></div>
+              <div class="post-card__head"><span>{article.author}</span><span>{formatRuDate(article.publishedAt)}</span></div>
+              <small>{article.rubricLabel}</small>
               <h3 class="post-card__title">{article.title}</h3>
               <p class="post-card__excerpt">{article.body.slice(0,240)}</p>
             </a>

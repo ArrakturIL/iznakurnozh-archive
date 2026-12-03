@@ -1,8 +1,14 @@
 ---
 import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ArticleBody from '../../../components/ArticleBody.astro';
+import {listPublishedMedia} from '../../../server/media-service';
 import AuthorTeaser from '../../../components/AuthorTeaser.astro';
 import '../../../styles/post.css';
 import '../../../styles/profile.css';
+import { getCurrentAccount } from '../../../server/account-service';
+import { sessionCookieValue } from '../../../server/http';
+import {formatRuDate} from '../../../lib/ru-date';
+import { can } from '../../../server/roles';
 import { database } from '../../../server/db';
 import { getPublishedArticle, publicArchiveEnabled } from '../../../server/public-articles';
 import { authorForPublishedArticle } from '../../../server/profile-service';
@@ -12,12 +18,29 @@ Astro.response.headers.set('Cache-Control', 'no-store');
 Astro.response.headers.set('X-Robots-Tag', 'noindex');
 const id = Astro.params.id ?? '';
 let article = null;
+let editedAt:string|null=null;
+let media:Awaited<ReturnType<typeof listPublishedMedia>>=[];
 let author = null;
+let staff = false;
 if (publicArchiveEnabled()) {
   try {
-    article = await getPublishedArticle(database(), id);
-    if(article) author=await authorForPublishedArticle(database(),id);
-  } catch { Astro.response.status = 503; }
+    const tx=await database().transaction('read');
+    try {
+      article=await getPublishedArticle(tx,id);
+      if(article){
+        author=await authorForPublishedArticle(tx,id);
+        media=await listPublishedMedia(tx,id);
+        const row=(await tx.execute({sql:'SELECT edited_at FROM articles WHERE id=?',args:[id]})).rows[0];
+        editedAt=row?.edited_at==null?null:String(row.edited_at);
+      }
+      await tx.commit();
+    }catch(e){await tx.rollback().catch(()=>{});throw e;}
+  } catch { article=null;media=[];author=null;Astro.response.status=503; }
+}
+if (article && sessionCookieValue(Astro.request)) {
+  const account = await getCurrentAccount(database(),sessionCookieValue(Astro.request)).catch(()=>null);
+  staff = !!account && can(account.role,'article:review');
+  Astro.response.headers.set('Cache-Control','private, no-store');
 }
 if (!article && Astro.response.status !== 503) Astro.response.status = 404;
 if (article) Astro.response.headers.delete('X-Robots-Tag');
@@ -28,14 +51,17 @@ if (article) Astro.response.headers.delete('X-Robots-Tag');
     <article class="case">
       <div class="case__tab">Архивный материал</div>
       <div class="case__folder"><div class="case__sheet">
+        {staff&&<aside class="staff-strip" aria-label="Для редакции"><span>ДЛЯ РЕДАКЦИИ</span><a href={'/cabinet/articles/'+article.id}>Карточка материала ↗</a></aside>}
         <dl class="form">
+          <div class="form__cell"><dt class="form__label">Рубрика</dt><dd class="form__value">{article.rubricSlug ? <a href={'/archive/r/'+article.rubricSlug}>{article.rubricLabel}</a> : article.rubricLabel}</dd></div>
           <div class="form__cell"><dt class="form__label">Автор</dt><dd class="form__value">{article.author}</dd></div>
-          <div class="form__cell"><dt class="form__label">В архиве с</dt><dd class="form__value">{article.publishedAt.slice(0,10)}</dd></div>
-          {article.sourcePublishedAt && <div class="form__cell"><dt class="form__label">Дата источника</dt><dd class="form__value">{article.sourcePublishedAt}</dd></div>}
+          <div class="form__cell"><dt class="form__label">В архиве с</dt><dd class="form__value"><time datetime={article.publishedAt}>{formatRuDate(article.publishedAt)}</time></dd></div>
+          {editedAt&&<div class="form__cell"><dt class="form__label">Изменено</dt><dd class="form__value"><time datetime={editedAt}>{formatRuDate(editedAt)}</time></dd></div>}
+          {article.sourcePublishedAt && <div class="form__cell"><dt class="form__label">Дата источника</dt><dd class="form__value"><time datetime={article.sourcePublishedAt}>{formatRuDate(article.sourcePublishedAt)}</time></dd></div>}
           {article.sourceUrl && <div class="form__cell"><dt class="form__label">Источник</dt><dd class="form__value"><a href={article.sourceUrl} rel="noopener noreferrer">{article.sourceUrl}</a></dd></div>}
         </dl>
         <h1 class="post__title">{article.title}</h1>
-        <div class="prose" style="white-space:pre-wrap">{article.body}</div>
+        <ArticleBody body={article.body} items={media} title={article.title} staff={staff}/>
         {author&&<AuthorTeaser profile={author}/>}
         <p><a href={`/removal?url=${encodeURIComponent(Astro.url.origin + '/archive/p/' + article.id)}`}>Заявление об изъятии текста</a></p>
       </div></div>

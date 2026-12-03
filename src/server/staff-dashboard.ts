@@ -16,6 +16,7 @@ export interface StaffOverview {
   hidden: number;
   users: number | null;
   recentEvents: number;
+  mediaBytes:number;
 }
 
 export interface AuditEntry {
@@ -47,12 +48,15 @@ export async function loadStaffOverview(
       GROUP BY status`,
   });
   const counts=new Map(articles.rows.map(row=>[String(row.status),Number(row.n)]));
+  const edits=(await db.execute({sql:"SELECT name FROM sqlite_master WHERE type='table' AND name='article_edits'"})).rows.length?await db.execute({sql:"SELECT e.status,COUNT(*) n FROM article_edits e JOIN articles a ON a.id=e.article_id WHERE e.status IN ('submitted','under_review') AND a.status='published' GROUP BY e.status"}):null;
+  for(const row of edits?.rows??[])counts.set(String(row.status),(counts.get(String(row.status))??0)+Number(row.n));
   const removals=await db.execute({
     sql:"SELECT COUNT(*) AS n FROM removal_requests WHERE status IN ('pending','reviewing')",
   });
   const events=await db.execute({
     sql:"SELECT COUNT(*) AS n FROM audit_events WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-7 days')",
   });
+  const media=await db.execute('SELECT coalesce(sum(bytes),0) AS n FROM media_files WHERE deleted_at IS NULL');
   let users:number|null=null;
   let pendingArticleAppeals:number|null=null;
   let pendingRemovalAppeals:number|null=null;
@@ -76,6 +80,7 @@ export async function loadStaffOverview(
     hidden:counts.get('hidden')??0,
     users,
     recentEvents:Number(events.rows[0].n),
+    mediaBytes:Number(media.rows[0].n),
   };
 }
 

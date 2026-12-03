@@ -1,4 +1,13 @@
 ---
+import {formatRuDate} from '../../lib/ru-date';
+import EmptyState from '../../components/EmptyState/EmptyState.astro';
+import FolderTab from '../../components/FolderTab/FolderTab.astro';
+import FolderSheet from '../../components/FolderSheet/FolderSheet.astro';
+import TextLink from '../../components/TextLink/TextLink.astro';
+import Button from '../../components/Button/Button.astro';
+import EditActions from '../../components/EditActions.astro';
+import {getLatestEdit,type ArticleEdit} from '../../server/article-edits';
+import {countLabel} from '../../lib/plural.ru';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import { authEnabled, database } from '../../server/db';
@@ -13,6 +22,7 @@ Astro.response.headers.set('Cache-Control','private, no-store');
 Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
 let account = null;
 let ownArticles = [] as Awaited<ReturnType<typeof listOwnArticles>>;
+const edits=new Map<string,ArticleEdit|null>();
 let queueCount: number | null = null;
 let unavailable = false;
 const enabled = authEnabled();
@@ -21,6 +31,7 @@ if(enabled){
     account = await getCurrentAccount(database(),sessionCookieValue(Astro.request));
     if(account) {
       ownArticles = await listOwnArticles(database(),account.id);
+      for(const item of ownArticles)if(['published','hidden','removed'].includes(item.status))edits.set(item.id,await getLatestEdit(database(),item.id));
       if(can(account.role,'article:review')){
         try {const overview=await loadStaffOverview(database(),account.id);queueCount=overview.awaitingReview+overview.inReview;}
         catch { /* Queue indicator is optional. */ }
@@ -42,35 +53,37 @@ const categories = [
 const requested = Astro.url.searchParams.get('s')??'all';
 const filter = categories.find(x=>x.key===requested)??categories[0];
 const filtered = ownArticles.filter(item=>filter.match(item.status));
-const dateLabel = (value:string|null) => value ? new Date(value).toLocaleDateString('ru-RU',{day:'2-digit',month:'short',year:'numeric'}) : '—';
+const dateLabel = (value:string|null) => value ? formatRuDate(value) : '—';
+// Only statuses that actually have materials get a tab (plus «Все» and the one currently open): no wall of «· 0» tabs.
+const counted = categories.map(category=>({...category,count:ownArticles.filter(item=>category.match(item.status)).length}));
+const visibleCategories = counted.filter(category=>category.key==='all'||category.count>0||category.key===filter.key);
 ---
 <CabinetLayout account={account} title="Мои материалы — Изнакурнож" description="Личные статьи и черновики архива.">
   <div class="account-shell">
     <div class="account-crumbs"><a href="/">Главная</a> / Кабинет</div>
     <header class="account-head cabinet-head">
       <div><h1 class="account-title">Мои материалы</h1><p class="account-intro">Черновики, проверка и опубликованные статьи.</p></div>
-      {account && <a class="account-action" href="/cabinet/new">Новый материал</a>}
     </header>
     {!account ? <section class="account-panel">
       <h2 class="account-panel__title">Для доступа войди в аккаунт</h2>
       <p class="account-note" role="status">{unavailable?'Сервис временно недоступен.':!enabled?'Кабинет сейчас недоступен.':'После входа здесь появятся твои материалы.'}</p>
-      <div class="account-form__actions"><a class="account-action" href="/login">Войти</a><a class="account-action account-action--secondary" href="/register">Зарегистрироваться</a></div>
+      <div class="account-form__actions"><Button href="/login">Войти</Button><Button href="/register" variant="secondary">Зарегистрироваться</Button></div>
     </section> : <>
-      {queueCount !== null && queueCount > 0 && <p class="account-note" role="status">На проверке {queueCount} материал(ов). <a href="/cabinet/moderation">Открыть очередь</a></p>}
-      <nav aria-label="Фильтр материалов" class="cabinet-tabs">
-        {categories.map(category=><a class="cabinet-tabs__link" href={category.key==='all'?'/cabinet':'/cabinet?s='+category.key} aria-current={filter.key===category.key?'page':undefined}>{category.label} · {ownArticles.filter(item=>category.match(item.status)).length}</a>)}
-      </nav>
+      {queueCount !== null && queueCount > 0 && <p class="account-note" role="status">На проверке {countLabel(queueCount,['материал','материала','материалов'])}. <a href="/cabinet/moderation">Открыть очередь</a></p>}
+      <FolderSheet label="Фильтр материалов" tabsClass="cabinet-tabs" sheetClass="cabinet-materials-sheet">
+        <Fragment slot="tabs">{visibleCategories.length>1&&visibleCategories.map(category=><FolderTab href={category.key==='all'?'/cabinet':'/cabinet?s='+category.key} active={filter.key===category.key}>{category.label} <span class="cabinet-tabs__count">{category.count}</span></FolderTab>)}</Fragment>
       {filtered.length ? <div class="account-panel cabinet-table-wrap">
         <table class="cabinet-table">
           <thead><tr><th scope="col">Название</th><th scope="col">Статус</th><th scope="col">Изменено</th><th scope="col">Действие</th></tr></thead>
           <tbody>{filtered.map(item=><tr>
-            <td data-label="Название"><a class="account-inline-link" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>{item.title}</a>{item.status==='changes_requested' && item.changeRequestComment && <p class="account-field__hint">Замечание редакции: {item.changeRequestComment}</p>}</td>
+            <td data-label="Название"><TextLink class="ui-text-link--target" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>{item.title}</TextLink>{item.status==='changes_requested' && item.changeRequestComment && <p class="account-field__hint">Замечание редакции: {item.changeRequestComment}</p>}</td>
             <td data-label="Статус"><StatusChip status={item.status}/></td>
             <td data-label="Изменено"><time datetime={item.updatedAt}>{dateLabel(item.updatedAt)}</time></td>
-            <td data-label="Действие">{['draft','changes_requested'].includes(item.status) ? <a class="account-inline-link" href={'/cabinet/new?id='+encodeURIComponent(item.id)}>Редактировать</a> : item.status==='published' ? <a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(item.id)}>Открыть на сайте</a> : ['submitted','under_review'].includes(item.status)?'На проверке':<a class="account-inline-link" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>Просмотреть</a>}</td>
+            <td data-label="Действие"><div class="cabinet-table__actions">{['draft','changes_requested'].includes(item.status) ? <Button variant="secondary" size="sm" href={'/cabinet/new?id='+encodeURIComponent(item.id)}>Редактировать</Button> : item.status==='published' ? <Button variant="ghost" size="sm" href={'/archive/p/'+encodeURIComponent(item.id)}>Открыть на сайте</Button> : ['submitted','under_review'].includes(item.status)?<TextLink class="ui-text-link--target" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>На проверке</TextLink>:<TextLink class="ui-text-link--target" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>Просмотреть</TextLink>}{['published','submitted','under_review','hidden','removed'].includes(item.status)&&<EditActions article={item} edit={edits.get(item.id)} compact/>}</div></td>
           </tr>)}</tbody>
         </table>
-      </div> : <div class="cabinet-empty"><h2 class="account-panel__title">Пока пусто</h2><p>{filter.key==='all'?'У тебя ещё нет материалов.':'Материалов с таким статусом нет.'}</p><a class="account-action" href="/cabinet/new">Новый материал</a></div>}
+      </div> : <EmptyState title="Пока пусто" description={filter.key==='all'?'У тебя ещё нет материалов. Создать материал можно в меню кабинета.':'Материалов с таким статусом нет.'}/>}
+      </FolderSheet>
     </>}
   </div>
 </CabinetLayout>

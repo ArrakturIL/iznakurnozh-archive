@@ -1,4 +1,5 @@
 ---
+import {countLabel,publicationForms} from '../../lib/plural.ru';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import StampAvatar from '../../components/StampAvatar.astro';
 import '../../styles/authors.css';
@@ -23,11 +24,11 @@ catch{unavailable=true;Astro.response.status=503;}}
     <>
       <div class="grid">{authors.map(author=>
         <a class="author-card" href={author.slug?'/authors/'+encodeURIComponent(author.slug):'/archive?q='+encodeURIComponent(author.name)}>
-          <StampAvatar name={author.name} initials={author.initials} size={56}/>
+          <StampAvatar name={author.name} identity={author.slug??author.name} initials={author.initials} color={author.color} emblem={author.emblem} size={56}/>
           <span>
             <span class="author-card__name" style="display:block">{author.name}</span>
             {author.position&&<span class="author-card__meta" style="display:block">{author.position}</span>}
-            <span class="author-card__meta" style="display:block">{author.count} публикаций{!author.linked?' · Архивный автор':''}</span>
+            <span class="author-card__meta" style="display:block">{countLabel(author.count,publicationForms)}{!author.linked?' · Архивный автор':''}</span>
           </span>
         </a>
       )}</div>

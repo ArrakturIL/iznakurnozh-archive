@@ -15,6 +15,7 @@ const draft = (overrides = {}) => ({
   body: 'Текст поста.\nСледующий абзац.',
   sourceUrl: 'https://www.facebook.com/groups/test/posts/123',
   publishedAt: '2020-11-23',
+  rubricSlug: 'history',
   rightsStatus: 'review',
   ...overrides,
 });
@@ -24,6 +25,8 @@ async function fixture(t) {
   const db = createClient({ url: 'file:' + join(dir, 'articles.sqlite') });
   t.after(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
   await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql', 'utf8'));
+  await db.executeMultiple(readFileSync('db/migrations/0006_rubrics.sql', 'utf8'));
+  await db.executeMultiple(readFileSync('db/migrations/0007_media.sql','utf8'));
   for (const id of ['owner', 'other']) {
     await db.execute({
       sql: 'INSERT INTO users(id, login, email, password_hash) VALUES (?, ?, ?, ?)',

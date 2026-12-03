@@ -1,61 +1,10 @@
 ---
-import BaseLayout from '../../layouts/BaseLayout.astro';
-import '../../styles/archive.css';
-import { database } from '../../server/db';
-import { publicArchiveEnabled, searchPublishedArticles } from '../../server/public-articles';
-
+import ArchiveCatalogue from '../../components/ArchiveCatalogue.astro';
+import {loadArchive} from '../../server/archive-page';
 export const prerender = false;
+const page = await loadArchive(Astro.url);
+Astro.response.status = page.status;
 Astro.response.headers.set('Cache-Control','no-store');
-const enabled = publicArchiveEnabled();
-let articles = [] as Awaited<ReturnType<typeof searchPublishedArticles>>;
-// An unconfigured environment renders an empty public archive, never fiction.
-let unavailable = false;
-if (enabled) {
-  try {
-    articles = await searchPublishedArticles(database(), {
-      query: Astro.url.searchParams.get('q') ?? '',
-      year: Astro.url.searchParams.get('year') ?? '',
-      order: Astro.url.searchParams.get('sort') === 'old' ? 'old' : 'new',
-    });
-  } catch { unavailable = true; }
-}
-if (unavailable) Astro.response.status = 503;
+if (page.invalidRubric) Astro.response.headers.set('X-Robots-Tag','noindex');
 ---
-<BaseLayout title="Изнакурнож — архив">
-  <div class="crumbs"><a href="/">Главная</a> / Архив</div>
-  <div class="kicker" style="margin-top:18px">Генеральный каталог · все фонды</div>
-  <h1 class="page-title">Архив</h1>
-  {unavailable ? <p role="status">Каталог временно недоступен.</p> : (
-    <>
-      <form method="get" action="/archive" class="filter-bar" aria-label="Поиск опубликованных статей">
-        <div class="field">
-          <label class="field__label" for="live-query">Поиск</label>
-          <input class="field__control" id="live-query" name="q" type="search" maxlength="100" value={Astro.url.searchParams.get('q') ?? ''} placeholder="Заголовок, текст или автор"/>
-        </div>
-        <div class="field">
-          <label class="field__label" for="live-year">Год</label>
-          <input class="field__control" id="live-year" name="year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" value={Astro.url.searchParams.get('year') ?? ''} placeholder="2026"/>
-        </div>
-        <div class="field">
-          <label class="field__label" for="live-sort">Порядок</label>
-          <select class="field__control" id="live-sort" name="sort">
-            <option value="new">Сначала новые</option>
-            <option value="old" selected={Astro.url.searchParams.get('sort') === 'old'}>Сначала старые</option>
-          </select>
-        </div>
-        <button type="submit" class="pager__btn">Найти</button>
-      </form>
-      <div class="result-line">Публикаций найдено: {articles.length}{articles.length === 100 ? ' (первые 100)' : ''}</div>
-      <div class="grid">
-        {articles.map(article => (
-          <a class="post-card" href={`/archive/p/${encodeURIComponent(article.id)}`}>
-            <div class="post-card__head"><span>{article.author}</span><span>{article.publishedAt.slice(0,10)}</span></div>
-            <h2 class="post-card__title">{article.title}</h2>
-            <p class="post-card__excerpt">{article.body.slice(0,240)}</p>
-          </a>
-        ))}
-      </div>
-      {!articles.length && <p>Пока нет опубликованных материалов.</p>}
-    </>
-  )}
-</BaseLayout>
+<ArchiveCatalogue {...page} />

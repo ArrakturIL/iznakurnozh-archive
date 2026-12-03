@@ -2,6 +2,7 @@
 /** Progressive browser-only enhancement: no profile information is put in storage. */
 ---
 <script>
+  import {STAMP_INKS,DEFAULT_STAMP_COLOR,isStampColor} from '../lib/stamp-inks';
   type Entry={label:string;url:string};
   type Stamp={initials:string;color:string;emblem:string};
   type Draft={displayName:string;slug:string;position:string;occupation:string;location:string;
@@ -11,8 +12,9 @@
     if(!candidate||candidate.dataset.bound==='true')return;
     const form: HTMLFormElement = candidate;
     form.dataset.bound='true';
-    const field=(name:string)=>form.elements.namedItem(name) as HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement|null;
-    const value=(name:string)=>field(name)?.value??'';
+    const field=(name:string)=>form.elements.namedItem(name) as HTMLInputElement|HTMLTextAreaElement|null;
+    // Radio groups resolve to a RadioNodeList whose .value is the checked option.
+    const value=(name:string)=>(form.elements.namedItem(name) as {value?:string}|null)?.value??'';
     const status=form.querySelector<HTMLElement>('[data-profile-status]');
     const preview=form.querySelector<HTMLElement>('[data-profile-preview]');
     const submit=form.querySelector<HTMLButtonElement>('[data-profile-save]');
@@ -78,10 +80,9 @@
       setText('[data-profile-occupation]',draft.occupation,true);
       setText('[data-profile-location]',draft.location,true);
       renderBio(draft.bio);renderLinks(draft.links);
-      const avatar=preview?.querySelector<HTMLElement>('[data-profile-stamp]');
-      if(avatar){
-        avatar.classList.remove('profile-stamp--stamp','profile-stamp--accent','profile-stamp--signal','profile-stamp--ink');
-        if(['stamp','accent','signal','ink'].includes(draft.avatar.color))avatar.classList.add('profile-stamp--'+draft.avatar.color);
+      form.querySelectorAll<HTMLElement>('[data-profile-stamp]').forEach(avatar=>{
+        avatar.classList.remove(...STAMP_INKS.map(color=>'profile-stamp--'+color));
+        avatar.classList.add('profile-stamp--'+(isStampColor(draft.avatar.color)?draft.avatar.color:DEFAULT_STAMP_COLOR));
         const letters=(draft.avatar.initials.trim()||name.split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('')).toUpperCase();
         const initials=avatar.querySelector<HTMLElement>('[data-profile-stamp-letters]');
         if(initials)initials.textContent=letters.slice(0,2);
@@ -90,7 +91,7 @@
           svg.style.display=draft.avatar.emblem==='none'?'none':'';
           svg.querySelectorAll<SVGElement>('[data-emblem]').forEach(g=>{g.style.display=g.dataset.emblem===draft.avatar.emblem?'':'none';});
         }
-      }
+      });
       const email=preview?.querySelector<HTMLButtonElement>('[data-reveal-email]');
       if(email)email.hidden=!draft.showEmail;
       const bioCount=form.querySelector<HTMLElement>('[data-profile-bio-count]');
@@ -106,19 +107,50 @@
       if(dirty&&status)status.textContent='Есть несохранённые изменения';
       else if(status&&status.textContent==='Есть несохранённые изменения')status.textContent='Сохранено';
     }
-    form.addEventListener('input',sync);
-    form.addEventListener('change',sync);
-    form.querySelectorAll<HTMLButtonElement>('[data-profile-view]').forEach(button=>{
-      button.addEventListener('click',()=>{
-        const view=button.dataset.profileView??'edit';
-        form.dataset.view=view;
-        form.querySelectorAll<HTMLButtonElement>('[data-profile-view]').forEach(tab=>tab.setAttribute('aria-pressed',String(tab===button)));
+    function clearFieldErrors(){
+      form.querySelectorAll<HTMLElement>('[aria-invalid=true]').forEach(el=>el.removeAttribute('aria-invalid'));
+      form.querySelectorAll<HTMLElement>('.ui-field-error').forEach(el=>{el.hidden=true;el.textContent='';});
+    }
+    function showFieldError(id:string,message:string){
+      const target=document.getElementById(id),error=document.getElementById(id+'-error');
+      target?.setAttribute('aria-invalid','true');
+      if(error){error.hidden=false;error.textContent=message;}
+      if(target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement)target.focus();
+      else target?.querySelector('input')?.focus();
+    }
+    const viewStatus=form.querySelector<HTMLElement>('[data-profile-view-status]');
+    const editButton=form.querySelector<HTMLButtonElement>('[data-profile-edit]');
+    function setMode(mode:'view'|'edit'){
+      form.dataset.mode=mode;
+      if(mode==='edit'){
+        form.querySelector<HTMLElement>('.profile-edit__panel')?.scrollIntoView({block:'start'});
+        field('display_name')?.focus({preventScroll:true});
+      }else{
+        form.scrollIntoView({block:'start'});
+        editButton?.focus({preventScroll:true});
+      }
+    }
+    /** After a successful save the current values become the new reset point for «Отмена». */
+    function commitDefaults(){
+      form.querySelectorAll<HTMLInputElement|HTMLTextAreaElement>('input,textarea').forEach(el=>{
+        if(el instanceof HTMLInputElement&&(el.type==='checkbox'||el.type==='radio'))el.defaultChecked=el.checked;
+        else el.defaultValue=el.value;
       });
+    }
+    editButton?.addEventListener('click',()=>{if(editButton)editButton.textContent='Редактировать';setMode('edit');});
+    form.querySelector<HTMLButtonElement>('[data-profile-cancel]')?.addEventListener('click',()=>{
+      form.reset();
+      clearFieldErrors();
+      sync();
+      if(status)status.textContent='Изменения отменены';
+      setMode('view');
     });
+    form.addEventListener('input',()=>{clearFieldErrors();sync();});
+    form.addEventListener('change',sync);
     form.addEventListener('submit',async event=>{
       event.preventDefault();
       if(!submit||submit.disabled||!form.reportValidity())return;
-      form.querySelectorAll<HTMLElement>('[aria-invalid=true]').forEach(el=>el.removeAttribute('aria-invalid'));
+      clearFieldErrors();
       submit.disabled=true;
       if(status)status.textContent='Сохраняем…';
       try{
@@ -128,10 +160,8 @@
         if(!response.ok){
           if(status)status.textContent=result.error??'Не удалось сохранить.';
           if(result.field){
-            const key:Record<string,string>={displayName:'display_name',showEmail:'show_email'};
-            const target=field(key[result.field]??result.field);
-            target?.setAttribute('aria-invalid','true');
-            target?.focus();
+            const ids:Record<string,string>={displayName:'profile-display',slug:'profile-slug',position:'profile-position',occupation:'profile-occupation',location:'profile-location',bio:'profile-bio',avatar:'profile-initials',links:'profile-links'};
+            if(ids[result.field])showFieldError(ids[result.field],result.error??'Проверь это поле.');
           }
           return;
         }
@@ -140,8 +170,12 @@
           const slugInput=field('slug');
           if(slugInput)slugInput.value=result.profile.slug;
           baseline=JSON.stringify(read());
-          if(status)status.textContent='Сохранено в '+new Date(result.profile.updatedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+          const saved='Сохранено в '+new Date(result.profile.updatedAt).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+          if(status)status.textContent=saved;
+          if(viewStatus)viewStatus.textContent=saved+'. Так твоё личное дело видят другие.';
+          commitDefaults();
           sync();
+          setMode('view');
         }
       }catch{if(status)status.textContent='Сервис недоступен. Попробуй ещё раз.';}
       finally{submit.disabled=false;}

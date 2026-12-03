@@ -39,8 +39,6 @@ a{color:inherit}a:hover{color:inherit}
 .terminal__cursor{width:10px;height:20px;background:var(--term-ink);margin-left:-10px;opacity:0}
 .terminal:focus-within:has(.terminal__input:placeholder-shown) .terminal__cursor{animation:blink 1s steps(1) infinite}
 @keyframes blink{50%{opacity:1}}
-.terminal__btn{font-family:var(--f-sign);text-transform:uppercase;letter-spacing:.12em;font-size:15px;background:var(--term-ink);color:#121614;border:0;padding:0 20px;min-height:44px;cursor:pointer;border-radius:3px}
-.terminal__btn:hover{background:#F0C468}
 .funds{display:flex;flex-wrap:wrap;gap:12px 40px;align-items:baseline;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:22px 0}
 .funds__label{font-family:var(--f-sign);text-transform:uppercase;letter-spacing:.14em;font-size:14px;color:var(--muted)}
 .funds__item{font-family:var(--f-mono);font-size:15px}
@@ -52,10 +50,10 @@ a{color:inherit}a:hover{color:inherit}
 .post-card::after{content:"";position:absolute;left:50%;bottom:12px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--bg);box-shadow:inset 0 1px 2px rgb(0 0 0 / .25)}
 .post-card:hover{transform:translateY(-2px) rotate(-.6deg);box-shadow:0 6px 18px rgb(0 0 0 / .08)}
 .post-card:hover .post-card__title{color:var(--accent)}
-.post-card:focus-visible{outline:3px solid #2F5D8A;outline-offset:3px}
-.post-card__head{display:flex;justify-content:space-between;gap:12px;font-family:var(--f-mono);font-size:12px;color:var(--muted);padding-bottom:10px;border-bottom:2px solid var(--accent);margin-bottom:14px}
+.post-card:focus-visible{outline:3px solid var(--color-focus);outline-offset:3px}
+.post-card__head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;font-family:var(--f-mono);font-size:12px;color:var(--muted);padding-bottom:10px;border-bottom:2px solid var(--accent);margin-bottom:14px}
 .post-card__title{font-family:var(--f-body);font-weight:700;font-size:22px;line-height:1.3;margin:0 0 10px;transition:color var(--m150) var(--ease-out)}
-.post-card__excerpt{font-size:16px;line-height:2;margin:0 0 14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.post-card__excerpt{font-size:16px;line-height:1.6;margin:0 0 16px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .post-card__meta{font-family:var(--f-mono);font-size:13px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .post-card--feature{padding:28px 36px 44px}
 .post-card--feature .post-card__title{font-size:30px}
@@ -104,3 +102,16 @@ a{color:inherit}a:hover{color:inherit}
 
 /* Dark kraft tab counts must meet WCAG AA in the approved night palette. */
 :root[data-theme='dark'] .year-tabs__count { color: var(--ink); }
+
+
+.archive-folder{margin-block:var(--space-4)}
+.archive-folder .ui-folder__tabs{grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr))}
+.archive-search.filter-bar{margin:0 0 var(--space-3);padding:0;border:0;background:transparent;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-2);align-items:end}
+.archive-search__query{grid-column:1;grid-row:1;min-width:0}
+.archive-search__extra{grid-column:1/-1;grid-row:2;min-width:0}
+.archive-search__extra summary{font:var(--type-meta);cursor:pointer;min-height:44px;display:flex;align-items:center}
+.archive-search__extra summary:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
+.archive-search__filters{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2)}
+.archive-search .ui-search-submit{grid-row:1;grid-column:2}
+@media(min-width:1024px){.archive-search.filter-bar{grid-template-columns:minmax(150px,1fr) minmax(0,auto) auto}.archive-search__extra{grid-column:2;grid-row:1}.archive-search__extra summary{display:none}.archive-search__filters{grid-template-columns:100px auto;align-items:end}.archive-search .ui-search-submit{grid-column:3}}
+.archive-folder .post-card__excerpt{line-height:1.6;background-size:100% 1.6em}

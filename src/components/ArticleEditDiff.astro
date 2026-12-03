@@ -1,0 +1,41 @@
+---
+import type {OwnArticle} from '../server/article-service';
+import type {ArticleEdit} from '../server/article-edits';
+import {paragraphDiff} from '../lib/paragraph-diff';
+import {mediaUrl,type MediaItem} from '../lib/media';
+interface Props{original:OwnArticle;edit:ArticleEdit;oldMedia:MediaItem[];newMedia:MediaItem[];rubrics:{slug:string;label:string}[]}
+const {original,edit,oldMedia,newMedia,rubrics}=Astro.props;
+const rubric=(slug:string|null)=>rubrics.find(r=>r.slug===slug)?.label??slug??'Без рубрики';
+const rightsLabels:Record<string,string>={own:'Авторство',permission:'Разрешение',review:'Требует проверки'};
+const rights=(s:string)=>rightsLabels[s]??s;
+const fields=[['Заголовок',original.title,edit.title],['Рубрика',rubric(original.rubricSlug),rubric(edit.rubricSlug)],['Автор',original.attributedAuthor,edit.attributedAuthor],['Дата источника',original.publishedAtSource,edit.publishedAtSource],['Ссылка',original.sourceUrl,edit.sourceUrl],['Права',rights(original.rightsStatus),rights(edit.rightsStatus)]].filter(x=>x[1]!==x[2]);
+const diff=paragraphDiff(original.body,edit.body);
+const added=newMedia.filter(m=>!oldMedia.some(o=>o.id===m.id));
+const removed=oldMedia.filter(m=>!newMedia.some(o=>o.id===m.id));
+const changed=newMedia.filter(m=>oldMedia.some(o=>o.id===m.id&&(o.caption!==m.caption||o.alt!==m.alt)));
+---
+<section class="edit-diff" aria-label="Сравнение редакций">
+ <h3>Изменения в карточке</h3>
+ {fields.length?<dl>{fields.map(([label,before,after])=><div class="edit-diff__field"><dt>{label}</dt><dd><del>{before||'—'}</del><span aria-hidden="true"> → </span><ins>{after||'—'}</ins></dd></div>)}</dl>:<p>Без изменений.</p>}
+ <h3>Изменения текста</h3>
+ {diff.every(p=>p.kind==='equal')?<p>Текст не изменён.</p>:<div class="edit-diff__text">{diff.map(p=>p.kind==='equal'?<p class="edit-diff__same">{p.before}</p>:<div class="edit-diff__change" data-diff-kind={p.kind}>{p.kind!=='added'&&<div><strong>Было</strong><del>{p.before}</del></div>}{p.kind!=='removed'&&<div><strong>Стало</strong><ins>{p.after}</ins></div>}</div>)}</div>}
+ <h3>Иллюстрации</h3>
+ {!added.length&&!removed.length&&!changed.length?<p>Без изменений.</p>:<div class="edit-diff__media">{[...removed.map(item=>({item,label:'Удалена'})),...added.map(item=>({item,label:'Добавлена'})),...changed.map(item=>({item,label:'Изменено описание'}))].map(({item,label})=><figure><img src={mediaUrl(item.sha256)} alt={item.alt||item.caption||'Иллюстрация'} loading="lazy"/><figcaption>{label} · рис. {item.seq}{item.caption?' · '+item.caption:''}{label==='Изменено описание'&&<p>Было: {oldMedia.find(o=>o.id===item.id)?.caption||'—'}</p>}</figcaption></figure>)}</div>}
+</section>
+<style>
+.edit-diff{min-width:0;overflow-wrap:anywhere;margin-block:1rem}
+.edit-diff h3{margin-top:1.2rem}
+.edit-diff__field{border-bottom:1px solid currentColor;padding:.5rem 0}
+.edit-diff__field dt{font-weight:700}
+.edit-diff__field dd{margin:0}
+.edit-diff__change{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:.6rem 0}
+.edit-diff__change>div{border:1px solid currentColor;padding:.6rem;min-width:0}
+.edit-diff__change strong,.edit-diff__change del,.edit-diff__change ins{display:block;white-space:pre-wrap}
+.edit-diff del{background:#b23a2e20;text-decoration:line-through}
+.edit-diff ins{background:#27824a20;text-decoration:none}
+.edit-diff__same{white-space:pre-wrap;opacity:.8}
+.edit-diff__media{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:.6rem}
+.edit-diff__media figure{margin:0;min-width:0}
+.edit-diff__media img{width:100%;max-height:140px;object-fit:contain}
+@media(max-width:600px){.edit-diff__change{grid-template-columns:1fr}}
+</style>

@@ -1,0 +1,2 @@
+.ui-editor-toolbar{position:static;display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);padding:var(--space-4);border-top:1px solid var(--line);background:var(--surface)}
+@media(max-width:640px){.ui-editor-toolbar .ui-button{flex:1 1 auto}}

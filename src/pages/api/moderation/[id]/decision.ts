@@ -1,3 +1,6 @@
+import {reviewEdit} from '../../../../server/article-edits';
+import {ArticleValidationError} from '../../../../server/article-service';
+import {purgeArticleMediaCache} from '../../../../server/media-cache';
 import type { APIRoute } from 'astro';
 import { reviewArticle, ReviewDenied, ReviewConflict, ReviewValidationError, type ReviewAction } from '../../../../server/moderation-service';
 import { requireAccount } from '../../../../server/require-account';
@@ -16,12 +19,14 @@ export const POST: APIRoute = async ({ request, params }) => {
       typeof body.version !== 'number' || typeof body.reason !== 'string')
     return jsonResult(400, { error: 'Неверные параметры решения.' });
   try {
+    if(body.edit===true){const result=await reviewEdit(database(),account.id,params.id,body.version,body.action as ReviewAction,body.reason,body.rightsConfirmed===true);if(body.action==='approved')await purgeArticleMediaCache(result.articleId);return jsonResult(200,{article:result});}
     const result = await reviewArticle(database(), account.id, params.id, body.version, body.action as ReviewAction, body.reason, body.rightsConfirmed === true);
+    if(body.action==='hidden')await purgeArticleMediaCache(params.id);
     return jsonResult(200, { article: result });
   } catch (error) {
     if (error instanceof ReviewDenied) return jsonResult(403, { error: error.message });
     if (error instanceof ReviewConflict) return jsonResult(409, { error: error.message });
-    if (error instanceof ReviewValidationError) return jsonResult(400, { error: error.message });
+    if (error instanceof ReviewValidationError || error instanceof ArticleValidationError) return jsonResult(400, { error: error.message });
     return jsonResult(503, { error: 'Решение временно недоступно.' });
   }
 };

@@ -17,7 +17,9 @@ async function setup(t) {
   const db=createClient({url:'file:'+join(dir,'db.sqlite')});
   t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
   await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql','utf8'));
-  await db.executeMultiple(readFileSync('db/migrations/0004_author_profiles.sql','utf8'));
+  for (const migration of ['0002_article_appeals','0003_removal_appeals','0004_author_profiles','0006_rubrics']) {
+    await db.executeMultiple(readFileSync('db/migrations/'+migration+'.sql','utf8'));
+  }
   for (const [id,login,role] of [['owner','немо','superuser'],['member','автор','user'],['editor','редактор','moderator'],['other','другой','user']]) {
     await db.execute({sql:'INSERT INTO users(id,login,email,password_hash,role) VALUES(?,?,?,?,?)',
       args:[id,login,id+'@example.org','testhash',role]});
@@ -33,7 +35,7 @@ async function setup(t) {
 }
 const form=(slug='nemo',version=0)=>({
   displayName:'',slug,position:'',occupation:'',location:'',bio:'',
-  links:[],avatar:{initials:'',color:'stamp',emblem:'none'},showEmail:false,version,
+  links:[],avatar:{initials:'',color:'violet',emblem:'none'},showEmail:false,version,
 });
 
 test('normalizes Cyrillic slugs and enforces safe optional fields',()=>{
@@ -46,7 +48,7 @@ test('normalizes Cyrillic slugs and enforces safe optional fields',()=>{
   assert.throws(()=>validateProfile({...form(),links:[{label:'Bad',url:'http://example.org'}]}),ProfileValidationError);
   assert.throws(()=>validateProfile({...form(),links:[{label:'a',url:'https://example.org'}].concat(Array(3).fill({label:'a',url:'https://example.org'}))}),ProfileValidationError);
   assert.equal(validateProfile({...form(),bio:'a\n\n\n\nb'}).bio,'a\n\nb');
-  assert.equal(validateProfile({...form(),avatar:{initials:'НМ',color:'ink',emblem:'owl'}}).avatar.initials,'НМ');
+  assert.equal(validateProfile({...form(),avatar:{initials:'НМ',color:'black',emblem:'owl'}}).avatar.initials,'НМ');
 });
 test('profile is lazy, login is display fallback, slug collision and redirects persist',async t=>{
   const db=await setup(t);
@@ -157,4 +159,63 @@ test('linked display name is shown in article signatures and catalogue search; u
  assert.equal((await getPublishedArticle(db,'00000000-0000-4000-8000-000000000002')).author,'Неизвестный');
  assert.equal((await searchPublishedArticles(db,{query:'Тайная подпись'})).length,0);
 
+});
+
+test('only the four fixed inks are accepted and persist across all public projections',async t=>{
+  const db=await setup(t);
+  assert.equal((await getOwnProfile(db,'owner')).avatar.color,'violet');
+  let version=0;
+  for(const color of ['violet','blue','red','black']){
+    const input={...form('nemo',version),avatar:{initials:'НМ',color,emblem:'owl'}};
+    assert.equal(validateProfile(input).avatar.color,color);
+    const saved=await saveProfile(db,'owner',input);
+    version=saved.version;
+    assert.equal((await getOwnProfile(db,'owner')).avatar.color,color);
+    assert.equal((await getPublicDossier(db,'nemo')).profile.avatar.color,color);
+    assert.equal((await authorForPublishedArticle(db,'00000000-0000-4000-8000-000000000001')).avatar.color,color);
+    const card=(await listPublicAuthorCards(db)).find(x=>x.slug==='nemo');
+    assert.equal(card.color,color);
+    assert.equal(card.emblem,'owl');
+  }
+  for(const color of ['stamp','accent','signal','ink','green','garbage',null,42,undefined]){
+    assert.throws(()=>validateProfile({...form(),avatar:{initials:'НМ',color,emblem:'none'}}),
+      {name:'ProfileValidationError',message:'Недопустимый цвет или знак штампа.'});
+  }
+});
+
+test('stored legacy, unknown and missing inks decode as violet without losing valid stamp details',async t=>{
+  const db=await setup(t);
+  await saveProfile(db,'owner',form());
+  for(const color of ['stamp','accent','signal','ink','garbage',null,42,undefined]){
+    await db.execute({sql:'UPDATE profiles SET avatar_json=? WHERE user_id=?',
+      args:[JSON.stringify({initials:'НМ',color,emblem:'owl'}),'owner']});
+    const expected={initials:'НМ',color:'violet',emblem:'owl'};
+    assert.deepEqual((await getOwnProfile(db,'owner')).avatar,expected);
+    assert.deepEqual((await getPublicDossier(db,'nemo')).profile.avatar,expected);
+    assert.equal((await listPublicAuthorCards(db)).find(x=>x.slug==='nemo').color,'violet');
+  }
+});
+
+test('0005 maps all old inks on a fresh local SQLite copy and is idempotent',async t=>{
+  const db=await setup(t);
+  const old=['stamp','accent','signal','ink','garbage',undefined];
+  for(const [i,color] of old.entries()){
+    const id='stamp-migration-'+i;
+    await db.execute({sql:'INSERT INTO users(id,login,email,password_hash) VALUES(?,?,?,?)',args:[id,id,id+'@example.org','testhash']});
+    await db.execute({sql:'INSERT INTO profiles(user_id,slug,avatar_json) VALUES(?,?,?)',
+      args:[id,id,JSON.stringify({initials:'АБ',color,emblem:'key'})]});
+  }
+  const sql=readFileSync('db/migrations/0005_stamp_inks.sql','utf8');
+  const snapshot=async()=> (await db.execute("SELECT user_id,avatar_json FROM profiles ORDER BY user_id")).rows.map(r=>[r.user_id,r.avatar_json]);
+  await db.executeMultiple(sql);
+  const once=await snapshot();
+  assert.deepEqual(once.map(([,json])=>JSON.parse(json).color),['violet','red','blue','black','garbage',undefined]);
+  for(const [,json] of once){assert.equal(JSON.parse(json).initials,'АБ');assert.equal(JSON.parse(json).emblem,'key');}
+  for(const [i,color] of ['violet','red','blue','black','violet','violet'].entries()){
+    assert.equal((await getOwnProfile(db,'stamp-migration-'+i)).avatar.color,color);
+  }
+  await db.executeMultiple(sql);
+  assert.deepEqual(await snapshot(),once);
+  assert.equal((await db.execute("SELECT COUNT(*) AS n FROM schema_migrations WHERE version='0005_stamp_inks'")).rows[0].n,1);
+  console.log('0005: stamp→violet, accent→red, signal→blue, ink→black; unknown/missing → violet on read; second run unchanged');
 });

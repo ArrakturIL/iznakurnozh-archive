@@ -1,0 +1,7 @@
+---
+import './SegmentedControl.css';
+import FieldError from '../FieldError/FieldError.astro';
+interface Props{label:string;name:string;value:string;id?:string;required?:boolean;stacked?:boolean;options:{value:string;label:string;href?:string}[]}
+const {label,name,value,options,id,required=false,stacked=false}=Astro.props;
+---
+<fieldset id={id} aria-describedby={id?id+"-error":undefined} class:list={["ui-segmented",stacked&&"ui-segmented--stacked"]}><legend class="ui-segmented__legend">{label}{required&&" (обязательно)"}</legend><div class="ui-segmented__options">{options.map(option=>option.href?<a href={option.href} aria-current={value===option.value?'page':undefined} class="ui-segmented__option">{option.label}</a>:<label class="ui-segmented__option"><input type="radio" name={name} value={option.value} checked={value===option.value} required={required}/><span>{option.label}</span></label>)}</div>{id&&<FieldError id={id+'-error'} hidden/>}</fieldset>

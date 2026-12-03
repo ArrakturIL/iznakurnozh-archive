@@ -1,0 +1,6 @@
+.ui-folder__tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,120px),1fr));gap:var(--space-1);border-bottom:1px solid var(--control-border)}
+.ui-folder__sheet{padding:var(--space-4);border:1px solid var(--line);border-top:0;background:var(--surface)}
+
+.ui-folder{min-width:0}
+.ui-folder__tabs{grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr));align-items:stretch}
+@media(max-width:640px){.ui-folder__sheet{padding:var(--space-3)}}

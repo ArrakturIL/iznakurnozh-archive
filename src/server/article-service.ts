@@ -1,8 +1,10 @@
 /** Private draft lifecycle. No publication action is exposed to submitters. */
 import { randomUUID } from 'node:crypto';
 import type { Client, Row } from '@libsql/client';
+import {validateMediaReferences} from './media-service.ts';
 
 export interface DraftInput {
+  rubricSlug?: string | null;
   title: string;
   author: string;
   body: string;
@@ -12,6 +14,7 @@ export interface DraftInput {
 }
 
 export interface OwnArticle {
+  rubricSlug: string | null;
   id: string;
   submitterId: string;
   title: string;
@@ -73,9 +76,18 @@ export function validateDraft(input: DraftInput) {
   };
 }
 
+export async function validateRubric(db: Pick<Client,'execute'>, value: unknown, required = false) {
+  if (!required && (value === undefined || value === null || value === '')) return null;
+  if (typeof value !== 'string' || !(await db.execute({
+    sql: 'SELECT 1 FROM rubrics WHERE slug = ?', args: [value],
+  })).rows.length) throw new ArticleValidationError('Выберите рубрику.');
+  return value;
+}
+
 function mapArticle(row: Row): OwnArticle {
   return {
     id: String(row.id),
+    rubricSlug: row.rubric_slug == null ? null : String(row.rubric_slug),
     submitterId: String(row.submitter_id),
     title: String(row.title),
     attributedAuthor: String(row.attributed_author_name),
@@ -91,20 +103,21 @@ function mapArticle(row: Row): OwnArticle {
     changeRequestComment: row.status === 'changes_requested' && row.change_request_comment !== null ? String(row.change_request_comment) : null,
   };
 }
-const FIELDS = `id, submitter_id, title, attributed_author_name, body, source_url,
+const FIELDS = `rubric_slug, id, submitter_id, title, attributed_author_name, body, source_url,
                 source_published_at, rights_status, status, version, submitted_at, published_at, updated_at,
                 (SELECT reason FROM reviews WHERE article_id = articles.id
                   AND decision = 'changes_requested' ORDER BY created_at DESC, id DESC LIMIT 1) AS change_request_comment`;
 
 export async function createDraft(db: Pick<Client, 'execute'>, userId: string, input: DraftInput): Promise<OwnArticle> {
   const data = validateDraft(input);
+  const rubric = await validateRubric(db, input.rubricSlug);
   const id = randomUUID();
   await db.execute({
     sql: `INSERT INTO articles(id, submitter_id, title, attributed_author_name,
-         body, source_url, source_published_at, rights_status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         body, source_url, source_published_at, rights_status, rubric_slug)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     args: [id, userId, data.title, data.author, data.body,
-      data.sourceUrl, data.publishedAt, data.rightsStatus],
+      data.sourceUrl, data.publishedAt, data.rightsStatus, rubric],
   });
   const result = await getOwnArticle(db, userId, id);
   if (!result) throw new Error('Created draft not found');
@@ -136,20 +149,21 @@ export async function updateDraft(
   const data = validateDraft(input);
   const tx = await db.transaction('write');
   try {
+    const rubric = await validateRubric(tx, input.rubricSlug);
     const result = await tx.execute({
       sql: `UPDATE articles SET title = ?, attributed_author_name = ?, body = ?,
-        source_url = ?, source_published_at = ?, rights_status = ?, version = version + 1,
+        source_url = ?, source_published_at = ?, rights_status = ?, rubric_slug = ?, version = version + 1,
         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
         WHERE id = ? AND submitter_id = ? AND version = ?
         AND status IN ('draft','changes_requested')`,
       args: [data.title, data.author, data.body, data.sourceUrl, data.publishedAt,
-        data.rightsStatus, id, userId, version],
+        data.rightsStatus, rubric, id, userId, version],
     });
     if (result.rowsAffected !== 1) throw new DraftNotEditableError();
     await tx.execute({
-      sql: `INSERT INTO article_revisions(id, article_id, version, editor_id, title, body)
-        VALUES (?, ?, ?, ?, ?, ?)`,
-      args: [randomUUID(), id, version + 1, userId, data.title, data.body],
+      sql: `INSERT INTO article_revisions(id, article_id, version, editor_id, title, body, rubric_slug)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      args: [randomUUID(), id, version + 1, userId, data.title, data.body, rubric],
     });
     await tx.commit();
   } catch (error) {
@@ -162,17 +176,22 @@ export async function updateDraft(
 }
 
 export async function submitArticle(
-  db: Pick<Client, 'execute'>, userId: string, id: string, version: number,
+  db: Pick<Client, 'execute'|'transaction'>, userId: string, id: string, version: number,
 ): Promise<OwnArticle> {
   if (!Number.isSafeInteger(version) || version < 1) throw new DraftNotEditableError();
-  const result = await db.execute({
-    sql: `UPDATE articles SET status = 'submitted', submitted_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'),
-      updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now'), version = version + 1
-      WHERE id = ? AND submitter_id = ? AND version = ?
-      AND status IN ('draft','changes_requested')`,
-    args: [id, userId, version],
-  });
-  if (result.rowsAffected !== 1) throw new DraftNotEditableError();
+  const tx=await db.transaction('write');
+  try{
+    const own=await getOwnArticle(tx,userId,id);
+    if(!own||own.version!==version||!['draft','changes_requested'].includes(own.status))throw new DraftNotEditableError();
+    await validateRubric(tx,own.rubricSlug,true);
+    const problem=await validateMediaReferences(tx,id,own.body);
+    if(problem)throw new ArticleValidationError(problem);
+    const result=await tx.execute({sql:`UPDATE articles SET status='submitted',submitted_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+      updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1
+      WHERE id=? AND submitter_id=? AND version=? AND status IN ('draft','changes_requested')`,args:[id,userId,version]});
+    if(result.rowsAffected!==1)throw new DraftNotEditableError();
+    await tx.commit();
+  }catch(e){await tx.rollback().catch(()=>{});throw e;}
   const submitted = await getOwnArticle(db, userId, id);
   if (!submitted) throw new Error('Submitted article not found');
   return submitted;

@@ -1,0 +1,50 @@
+---
+import Button from './Button/Button.astro';
+import type {ArticleEdit} from '../server/article-edits';
+import type {OwnArticle} from '../server/article-service';
+import StatusChip from './StatusChip.astro';
+interface Props {article:OwnArticle;edit?:ArticleEdit|null;compact?:boolean}
+const {article,edit=null,compact=false}=Astro.props;
+---
+<div class:list={["article-edit-actions",compact&&"article-edit-actions--compact"]} data-edit-actions data-id={article.id} data-version={article.version} data-edit-id={edit?.editId??''} data-edit-version={edit?.version??''}>
+ {article.status==='published'&&<>
+  {edit&&<p>Правка: <StatusChip status={edit.status}/>{edit.reason&&<> · {edit.reason}</>}</p>}
+  {(!edit||['approved','rejected','discarded'].includes(edit.status))?<Button type="button" variant="secondary" size={compact?'sm':'md'} data-edit-action="open">Редактировать</Button>:<Button href={'/cabinet/new?id='+encodeURIComponent(article.id)} variant="secondary" size={compact?'sm':'md'}>Открыть правку</Button>}
+  {edit?.status==='submitted'&&<Button type="button" variant="secondary" size={compact?'sm':'md'} data-edit-action="withdraw">Отозвать правку</Button>}
+  {edit?.status==='under_review'&&<p>Материал уже на проверке.</p>}
+  {!compact&&edit&&['draft','submitted','changes_requested'].includes(edit.status)&&<Button type="button" variant="danger" size={compact?'sm':'md'} data-edit-action="discard">Отменить правку</Button>}
+ </>}
+ {article.status==='submitted'&&<Button type="button" variant="secondary" size={compact?'sm':'md'} data-edit-action="withdrawArticle">Вернуть в черновик</Button>}
+ {article.status==='under_review'&&<span>Материал уже на проверке.</span>}
+ {['hidden','removed'].includes(article.status)&&edit&&['draft','submitted','under_review','changes_requested'].includes(edit.status)&&<p>Правка заморожена: материал скрыт или изъят.</p>}
+ <span role="status" aria-live="polite" data-edit-status></span>
+</div>
+<script>
+ function bind(){
+  document.querySelectorAll<HTMLElement>('[data-edit-actions]').forEach(box=>{
+   if(box.dataset.bound)return;box.dataset.bound='true';
+   box.querySelectorAll<HTMLButtonElement>('[data-edit-action]').forEach(button=>button.addEventListener('click',async()=>{
+    const action=button.dataset.editAction,id=box.dataset.id,status=box.querySelector<HTMLElement>('[data-edit-status]');
+    if(!id||!action||!status||button.disabled)return;
+    if(action==='discard'&&!confirm('Отменить правку? Неопубликованные изменения будут потеряны.'))return;
+    button.disabled=true;status.textContent='Сохраняем…';
+    try{
+     const response=await fetch('/api/articles/'+encodeURIComponent(id)+'/edit',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,editId:box.dataset.editId,version:Number(action==='withdrawArticle'?box.dataset.version:box.dataset.editVersion)})});
+     const result=await response.json();if(!response.ok)throw new Error(result.error??'Действие не выполнено.');
+     if(action==='open'||action==='withdraw'||action==='withdrawArticle')window.location.assign('/cabinet/new?id='+encodeURIComponent(id));
+     else window.location.assign('/cabinet/articles/'+encodeURIComponent(id));
+    }catch(e){status.textContent=e instanceof Error?e.message:'Не удалось выполнить действие.';}
+    finally{button.disabled=false;}
+   }));
+  });
+ }
+ document.addEventListener('astro:page-load',bind);bind();
+</script>
+<style>
+.article-edit-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-block:.5rem;min-width:0}
+.article-edit-actions p{margin:0;overflow-wrap:anywhere}
+.article-edit-actions button{white-space:normal;overflow-wrap:normal;word-break:normal;max-width:100%}
+.article-edit-actions--compact{display:flex;flex-direction:column;align-items:flex-start;gap:0;margin:0;width:100%}
+.article-edit-actions--compact p,.article-edit-actions--compact span{max-width:100%}
+.article-edit-actions--compact [data-edit-status]:empty{display:none}
+</style>

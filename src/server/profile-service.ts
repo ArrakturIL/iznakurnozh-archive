@@ -1,5 +1,6 @@
 /** Member dossiers belong to users; public attribution requires an explicit authors.linked_user_id. */
 import { randomUUID } from 'node:crypto';
+import {DEFAULT_STAMP_COLOR,isStampColor} from '../lib/stamp-inks.ts';
 import type { Client } from '@libsql/client';
 import { can, isRole, type Role } from './roles.ts';
 import {
@@ -39,16 +40,24 @@ export interface PublicProfile {
   count: number;
   years: string[];
   firstPublication: string | null;
-  articles: {id:string;title:string;publishedAt:string}[];
+  articles: {id:string;title:string;rubricLabel:string;publishedAt:string}[];
 }
-const avatarDefault: ProfileAvatar = { initials: '', color: 'stamp', emblem: 'none' };
+const avatarDefault: ProfileAvatar = { initials: '', color: DEFAULT_STAMP_COLOR, emblem: 'none' };
 function decodeLinks(value: unknown): ProfileLink[] {
   try { const v: unknown = JSON.parse(String(value)); return Array.isArray(v) ? v as ProfileLink[] : []; }
   catch { return []; }
 }
 function decodeAvatar(value: unknown): ProfileAvatar {
-  try { const v: unknown = JSON.parse(String(value)); return (v && typeof v === 'object') ? v as ProfileAvatar : avatarDefault; }
-  catch { return avatarDefault; }
+  try {
+    const v: unknown = JSON.parse(String(value));
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return avatarDefault;
+    const a = v as Partial<ProfileAvatar>;
+    return {
+      initials:typeof a.initials==='string'?a.initials:avatarDefault.initials,
+      color:isStampColor(a.color)?a.color:DEFAULT_STAMP_COLOR,
+      emblem:a.emblem??avatarDefault.emblem,
+    };
+  } catch { return avatarDefault; }
 }
 async function slugTaken(db: Pick<Client,'execute'>, slug: string, userId: string): Promise<boolean> {
   const res = await db.execute({
@@ -155,14 +164,14 @@ export async function publicDossierForUser(db: Pick<Client,'execute'>,userId:str
   const row=user.rows[0];
   if (!row || !isRole(row.role)) return null;
   const articles=await db.execute({
-    sql:'SELECT a.id,a.title,a.published_at,coalesce(a.source_published_at,a.published_at) AS dated FROM articles a '+
+    sql:'SELECT a.id,a.title,(SELECT label FROM rubrics WHERE slug=a.rubric_slug) AS rubric_label,a.published_at,coalesce(a.source_published_at,a.published_at) AS dated FROM articles a '+
       'JOIN authors au ON au.id=a.author_id WHERE au.linked_user_id=? AND '+articleVisiblePredicate('a')+
       ' ORDER BY a.published_at DESC,a.id DESC LIMIT 100',
     args:[userId],
   });
   const hidden=row.hidden_by_staff_at!==null;
   const name=!hidden && row.display_name?String(row.display_name):String(row.login);
-  const items=articles.rows.map(a=>({id:String(a.id),title:String(a.title),publishedAt:String(a.published_at)}));
+  const items=articles.rows.map(a=>({id:String(a.id),title:String(a.title),rubricLabel:String(a.rubric_label ?? 'Без рубрики'),publishedAt:String(a.published_at)}));
   const years=[...new Set(articles.rows.map(a=>String(a.dated).slice(0,4)))].sort();
   const dates=articles.rows.map(a=>String(a.dated)).sort();
   return {
@@ -214,9 +223,9 @@ export async function authorForPublishedArticle(db:Pick<Client,'execute'>, artic
   const profile=await publicDossierForUser(db,String(result.rows[0].linked_user_id));
   return profile && !profile.hidden?profile:null;
 }
-export interface PublicAuthorCard { name:string;slug:string|null;position:string;initials:string;count:number;linked:boolean;hidden:boolean }
+export interface PublicAuthorCard { name:string;slug:string|null;position:string;initials:string;color:ProfileAvatar['color'];emblem:ProfileAvatar['emblem'];count:number;linked:boolean;hidden:boolean }
 export interface ArchiveAuthorDossier {
-  name:string; slug:string; articles:{id:string;title:string;publishedAt:string}[];
+  name:string; slug:string; articles:{id:string;title:string;rubricLabel:string;publishedAt:string}[];
 }
 export function archiveAuthorSlug(name:string,id:string):string {
   const suffix=id.replace(/[^a-z0-9]/gi,'').slice(-6).toLowerCase() || 'archive';
@@ -231,12 +240,12 @@ export async function getArchiveOnlyDossier(db:Pick<Client,'execute'>,slug:strin
     const id=String(row.id),name=String(row.display_name);
     if (archiveAuthorSlug(name,id)!==slug) continue;
     const articles=await db.execute({
-      sql:'SELECT a.id,a.title,a.published_at FROM articles a WHERE a.author_id=? AND '+
+      sql:'SELECT a.id,a.title,(SELECT label FROM rubrics WHERE slug=a.rubric_slug) AS rubric_label,a.published_at FROM articles a WHERE a.author_id=? AND '+
         articleVisiblePredicate('a')+' ORDER BY a.published_at DESC LIMIT 100',args:[id],
     });
     if (!articles.rows.length) return null;
     return {name,slug,articles:articles.rows.map(a=>({
-      id:String(a.id),title:String(a.title),publishedAt:String(a.published_at),
+      id:String(a.id),title:String(a.title),rubricLabel:String(a.rubric_label ?? 'Без рубрики'),publishedAt:String(a.published_at),
     }))};
   }
   return null;
@@ -260,7 +269,7 @@ export async function listPublicAuthorCards(db:Pick<Client,'execute'>):Promise<P
     const avatar=linked&&!hidden?decodeAvatar(row.avatar_json??'{}'):avatarDefault;
     return {name,slug,position:linked&&!hidden?String(row.position??''):'',
       initials:avatar.initials||name.split(/\s+/u).map(p=>p[0]??'').slice(0,2).join('').toUpperCase(),
-      count:Number(row.n),linked,hidden};
+      color:avatar.color,emblem:avatar.emblem,count:Number(row.n),linked,hidden};
   }).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
 }
 /** Email is fetched in this separate query; never join it into a profile or page response. */

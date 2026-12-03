@@ -1,0 +1,7 @@
+---
+import type {HTMLAttributes} from 'astro/types';
+import './FormStatus.css';
+type Props=HTMLAttributes<'p'>&{error?:boolean;busy?:boolean};
+const {id,error=false,busy=false,class:className,...attrs}=Astro.props;
+---
+<p {...attrs} id={id} class:list={['ui-form-status',className]} role={error?'alert':'status'} aria-live={error?'assertive':'polite'} aria-busy={busy?'true':undefined}><slot/></p>

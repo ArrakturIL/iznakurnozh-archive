@@ -1,0 +1,3 @@
+.ui-folder-tab{box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-height:44px;padding:var(--space-2) var(--space-3);border:1px solid var(--control-border);border-bottom:0;border-radius:6px 6px 0 0;background:color-mix(in srgb,var(--kraft) 25%,var(--surface));color:var(--ink);font:var(--type-meta);text-decoration:none;text-align:center;overflow-wrap:anywhere}
+.ui-folder-tab--active{background:var(--surface);position:relative;z-index:1;box-shadow:0 1px 0 var(--surface);font-weight:700}
+.ui-folder-tab:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}

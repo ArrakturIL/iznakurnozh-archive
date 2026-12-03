@@ -1,0 +1,18 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({
+  testDir:'.',
+  testMatch:process.env.DESIGN_FOUNDATION_ONLY==='1'?['design-foundation.e2e.ts']:process.env.STAMP_BASELINE==='1' ? ['stamp-inks.e2e.ts','about-baseline.e2e.ts'] : ['stamp-inks.e2e.ts','rubrics.e2e.ts','media.e2e.ts','site-pages.e2e.ts','article-view-polish.e2e.ts','plurals.e2e.ts','article-edits.e2e.ts'],
+  workers:1,
+  use:{baseURL:'https://localhost:4322',ignoreHTTPSErrors:true,deviceScaleFactor:3,trace:'retain-on-failure',reducedMotion:'reduce'},
+  projects:((process.env.STAMP_BASELINE==='1'||process.env.DESIGN_FOUNDATION_ONLY==='1'||process.env.STAMP_CHROMIUM_ONLY==='1')?['chromium']:['chromium','firefox','webkit']).map(browserName=>({
+    name:browserName,use:{browserName:browserName as 'chromium'|'firefox'|'webkit'},
+  })),
+  webServer:{
+    command:'npm run dev -- --host localhost --port 4322 --config tests/fixtures/stamp-astro.config.mjs',
+    url:'https://localhost:4322',
+    ignoreHTTPSErrors:true,
+    reuseExistingServer:false,
+    timeout:60000,
+  },
+});
+

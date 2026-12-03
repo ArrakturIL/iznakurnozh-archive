@@ -1,0 +1,67 @@
+---
+import {formatRuDate} from '../lib/ru-date';
+import Button from './Button/Button.astro';
+import EmptyState from './EmptyState/EmptyState.astro';
+import SearchSubmit from './SearchSubmit/SearchSubmit.astro';
+import SegmentedControl from './SegmentedControl/SegmentedControl.astro';
+import Field from './Field/Field.astro';
+import FolderTab from './FolderTab/FolderTab.astro';
+import FolderSheet from './FolderSheet/FolderSheet.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import '../styles/archive.css';
+import type {loadArchive} from '../server/archive-page';
+type Props = Awaited<ReturnType<typeof loadArchive>>;
+const {canonicalSlug,current,missing,invalidRubric,selected,filtered,articles,rubrics,unavailable}=Astro.props;
+function filterUrl(slug: string) {
+  const params = new URLSearchParams(Astro.url.searchParams);
+  if (slug) params.set('rubric',slug); else params.delete('rubric');
+  return '/archive' + (params.size ? '?' + params : '');
+}
+---
+<BaseLayout canonicalPath={current ? '/archive/r/'+current.slug : undefined} title={canonicalSlug ? (current?.label ?? "Рубрика не найдена") + " — Изнакурнож" : "Изнакурнож — архив"}>
+  <div class="crumbs"><a href="/">Главная</a> / Архив</div>
+  <div class="kicker" style="margin-top:18px">Генеральный каталог · все фонды</div>
+  <h1 class="page-title">{canonicalSlug ? current?.label ?? "Рубрика не найдена" : "Архив"}</h1>
+  {unavailable ? <p role="status">Каталог временно недоступен.</p> : missing ? null : (
+    <>
+      {canonicalSlug && <p>Материалов в рубрике: {current?.count}</p>}
+      <FolderSheet label="Рубрики архива" class="archive-folder" tabsClass="rubric-tabs">
+      <Fragment slot="tabs">{[{slug:"",label:"Все рубрики"},...rubrics].map(r=><FolderTab href={filterUrl(r.slug)} active={selected===r.slug}>{r.label}</FolderTab>)}</Fragment>
+      <form method="get" action="/archive" class="filter-bar archive-search" aria-label="Поиск опубликованных статей">
+        {selected && <input type="hidden" name="rubric" value={selected}/>}
+        <div class="archive-search__query"><Field id="live-query" label="Поиск" name="q" type="search" maxlength={100} value={Astro.url.searchParams.get('q')??''} placeholder="Заголовок, текст или автор"/></div>
+        <details class="archive-search__extra" data-archive-extra data-active={!!Astro.url.searchParams.get('year')||Astro.url.searchParams.get('sort')==='old'?'true':'false'} open>
+          <summary>Ещё: год оригинала и порядок</summary>
+          <div class="archive-search__filters">
+            <Field id="live-year" label="Год оригинала" hint="Если дата оригинала неизвестна, используется год поступления в архив." name="year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength={4} value={Astro.url.searchParams.get('year')??''} placeholder="2026"/>
+            <SegmentedControl id="live-sort" label="Порядок поступления в архив" name="sort" value={Astro.url.searchParams.get('sort')==='old'?'old':'new'} options={[{value:'new',label:'Сначала новые'},{value:'old',label:'Сначала старые'}]}/>
+          </div>
+        </details>
+        <SearchSubmit/>
+      </form>
+      <div class="result-line">Публикаций найдено: {articles.length}{articles.length === 100 ? ' (первые 100)' : ''}</div>
+      <div class="grid">
+        {articles.map(article => (
+          <a class="post-card" href={`/archive/p/${encodeURIComponent(article.id)}`}>
+            <div class="post-card__head"><span>{article.author}</span><time datetime={article.sourcePublishedAt ?? article.publishedAt}>{article.sourcePublishedAt ? 'Источник: ' : 'В архиве с '}{formatRuDate(article.sourcePublishedAt ?? article.publishedAt)}</time></div>
+            <small>{article.rubricLabel}</small>
+            <h2 class="post-card__title">{article.title}</h2>
+            <p class="post-card__excerpt">{article.body.slice(0,240)}</p>
+          </a>
+        ))}
+      </div>
+      {!articles.length && (filtered
+        ? <EmptyState title={invalidRubric ? 'Рубрика не найдена.' : 'Ничего не найдено.'} description={invalidRubric ? 'Выберите рубрику из списка или вернитесь ко всему архиву.' : 'Попробуйте изменить условия поиска или вернитесь ко всему архиву.'}>
+            <Button href="/archive" variant="secondary">Сбросить фильтры</Button>
+          </EmptyState>
+        : <EmptyState title="Пока нет опубликованных материалов." description="Здесь появятся материалы, опубликованные редакцией."/>)}
+
+      </FolderSheet>
+    </>
+  )}
+</BaseLayout>
+
+<script>
+ function bindArchiveFilters(){document.querySelectorAll<HTMLDetailsElement>('[data-archive-extra]').forEach(details=>{if(details.dataset.bound)return;details.dataset.bound='true';const mq=matchMedia('(min-width:1024px)');const sync=()=>{details.open=mq.matches||details.dataset.active==='true'};sync();mq.addEventListener('change',sync);document.addEventListener('astro:before-swap',()=>mq.removeEventListener('change',sync),{once:true});});}
+ document.addEventListener('astro:page-load',bindArchiveFilters);bindArchiveFilters();
+</script>

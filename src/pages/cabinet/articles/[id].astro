@@ -1,13 +1,24 @@
 ---
+import FormStatus from '../../../components/FormStatus/FormStatus.astro';
+import SelectField from '../../../components/SelectField/SelectField.astro';
+import Field from '../../../components/Field/Field.astro';
+import Button from '../../../components/Button/Button.astro';
 import CabinetLayout from '../../../layouts/CabinetLayout.astro';
+import ArticleBody from '../../../components/ArticleBody.astro';
+import {listArticleMedia,listPublishedMedia} from '../../../server/media-service';
 import StatusChip from '../../../components/StatusChip.astro';
 import {authEnabled,database} from '../../../server/db';
 import {getCurrentAccount} from '../../../server/account-service';
 import {sessionCookieValue} from '../../../server/http';
+import ArticleEditDiff from '../../../components/ArticleEditDiff.astro';
+import {getLatestEdit,listEditMedia,type ArticleEdit} from '../../../server/article-edits';
+import EditActions from '../../../components/EditActions.astro';
 import {readArticleCase} from '../../../server/article-service';
 import {readArticleHistory} from '../../../server/article-history';
 import {listOwnAppeals,listAppealsForReview} from '../../../server/appeal-service';
-import {EVENT_LABELS} from '../../../lib/strings.ru';
+import {listRubrics} from '../../../server/public-articles';
+import {can} from '../../../server/roles';
+import {EVENT_LABELS,AUTHOR_DECISION_EVENTS} from '../../../lib/strings.ru';
 export const prerender=false;
 Astro.response.headers.set('Cache-Control','private, no-store');
 Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
@@ -16,13 +27,20 @@ let account=null;
 let article=null as Awaited<ReturnType<typeof readArticleCase>>;
 let events=[] as Awaited<ReturnType<typeof readArticleHistory>>;
 let appeals=[] as Awaited<ReturnType<typeof listOwnAppeals>>;
+let rubrics: Awaited<ReturnType<typeof listRubrics>> = [];
 let unavailable=false;
+let edit:ArticleEdit|null=null;
+let editMedia:Awaited<ReturnType<typeof listEditMedia>>=[];
+let media:Awaited<ReturnType<typeof listArticleMedia>>=[];
 if(authEnabled()){
  try {
    account=await getCurrentAccount(database(),sessionCookieValue(Astro.request));
    if(account&&/^[a-f0-9-]{36}$/i.test(id)){
      article=await readArticleCase(database(),account.id,id);
      if(article){
+       media=await (['published','hidden','removed'].includes(article.status)?listPublishedMedia:listArticleMedia)(database(),id);
+       edit=await getLatestEdit(database(),id);
+       if (can(account.role,'article:review')) {rubrics=await listRubrics(database());if(edit&&['draft','submitted','under_review','changes_requested'].includes(edit.status))editMedia=await listEditMedia(database(),edit.editId);}
        events=await readArticleHistory(database(),account.id,id);
        try { appeals=(account.role==='admin'||account.role==='superuser'
          ? await listAppealsForReview(database(),account.id)
@@ -33,13 +51,20 @@ if(authEnabled()){
  }catch{unavailable=true;}
 }
 const isAuthor=!!account&&article?.submitterId===account.id;
+const staff=!!account&&can(account.role,'article:review');
+const history=events.filter(e=>AUTHOR_DECISION_EVENTS.has(e.eventType));
+function historyDescription(value:string|null):string{
+ return (value??'').replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,id=>{
+  const item=media.find(m=>m.id===id);return item?'рис. '+item.seq:'';
+ }).trim();
+}
 const isOwner=account?.role==='superuser';
 const canAppeal=isAuthor&&!!article&&['hidden','rejected','changes_requested'].includes(article.status)
   &&!appeals.some(item=>item.status==='pending');
 const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 ---
 <CabinetLayout account={account} title="Карточка материала — Изнакурнож">
- <div class="account-shell">
+ <div class="account-shell account-shell--stack">
    <div class="account-crumbs"><a href="/cabinet">Мои материалы</a> / Карточка</div>
    {!article||unavailable?<section class="account-panel"><h1 class="account-title">Материал недоступен</h1><p>{unavailable?'Сервис временно недоступен.':'Проверь вход и права доступа.'}</p></section>:<>
      <header class="account-head"><h1 class="account-title">{article.title}</h1><p><StatusChip status={article.status}/> · Обновлено {date(article.updatedAt)}</p></header>
@@ -48,37 +73,46 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
      <section class="account-panel">
        <p>Автор: {article.attributedAuthor}</p>
        {article.sourceUrl&&<p><a href={article.sourceUrl} target="_blank" rel="noopener noreferrer">Оригинальный источник</a></p>}
-       <div class="cabinet-prose">{article.body}</div>
-       {['draft','changes_requested'].includes(article.status)&&isAuthor&&<a class="account-action" href={'/cabinet/new?id='+encodeURIComponent(article.id)}>Редактировать</a>}
-       {article.status==='published'&&<a class="account-inline-link" href={'/archive/p/'+encodeURIComponent(article.id)}>Посмотреть публичную страницу</a>}
+       {account && can(account.role,'article:review') && (isOwner || !isAuthor) && ['submitted','under_review','published'].includes(article.status) &&
+         <form class="account-fields" data-case-api={'/api/moderation/'+encodeURIComponent(article.id)+'/rubric'}>
+           <input type="hidden" name="version" value={article.version}/>
+           <SelectField label="Рубрика" id="case-rubric" name="rubricSlug" required >
+             <option value="">Без рубрики</option>
+             {rubrics.map(r=><option value={r.slug} selected={r.slug===article.rubricSlug}>{r.label}</option>)}
+           </SelectField>
+           <Button variant="primary"  type="submit">Изменить рубрику</Button>
+           <FormStatus data-case-status/>
+         </form>}
+       {isAuthor&&<EditActions article={article} edit={edit}/>}
+       {staff&&edit&&['draft','submitted','under_review','changes_requested'].includes(edit.status)&&<details><summary>Правка опубликованного: <StatusChip status={edit.status}/>{article.status!=='published'?' · Заморожена':''}</summary>{['submitted','under_review'].includes(edit.status)&&(account?.role==='superuser'||!isAuthor)&&<p><a href={'/cabinet/moderation?item='+edit.editId}>Очередь редакции</a></p>}<ArticleEditDiff original={article} edit={edit} oldMedia={media} newMedia={editMedia} rubrics={rubrics}/></details>}
+       <ArticleBody body={article.body} items={media} title={article.title} staff className="cabinet-prose"/>
+       {['draft','changes_requested'].includes(article.status)&&isAuthor&&<Button variant="secondary" size="sm" href={'/cabinet/new?id='+encodeURIComponent(article.id)}>Редактировать</Button>}
+       {article.status==='published'&&<Button variant="ghost" size="sm" href={'/archive/p/'+encodeURIComponent(article.id)}>Посмотреть публичную страницу</Button>}
      </section>
-     {events.length>0&&<section class="account-panel">
+     {history.length>0&&<section class="account-panel">
        <h2 class="account-panel__title">История решений</h2>
-       <ol class="cabinet-recent">{events.map(e=><li><time datetime={e.createdAt}>{date(e.createdAt)}</time><div><strong>{EVENT_LABELS[e.eventType]??e.eventType}</strong> · {e.actorLogin??'Система'}{e.description&&<p>{e.description}</p>}</div></li>)}</ol>
+       <ol class="cabinet-recent">{history.map(e=><li><time datetime={e.createdAt}>{date(e.createdAt)}</time><div><strong>{EVENT_LABELS[e.eventType]??e.eventType}</strong> · {e.actorLogin??'Система'}{historyDescription(e.description)&&<p>{historyDescription(e.description)}</p>}</div></li>)}</ol>
      </section>}
-     <section class="account-panel">
+     {(staff||canAppeal||appeals.length>0)&&<section class="account-panel">
        <h2 class="account-panel__title">Обжалования</h2>
        {appeals.map(a=><div class="cabinet-appeal-entry"><p><strong>{a.status==='pending'?'На рассмотрении':a.status==='upheld'?'Удовлетворено':'Отклонено'}</strong> · {date(a.createdAt)}</p><p>{a.explanation}</p>{a.response&&<p><strong>Ответ редакции:</strong> {a.response}</p>}</div>)}
        {canAppeal&&<form class="account-fields" data-case-api={'/api/articles/'+encodeURIComponent(article.id)+'/appeal'}>
-         <label class="account-field__label" for="appeal-explanation">Почему ты не согласен с решением?</label>
-         <textarea class="account-field__input" name="explanation" id="appeal-explanation" rows="4" minlength="10" maxlength="2000" required placeholder="Укажи, какое решение оспариваешь и что редакция могла не учесть."></textarea>
-         <label class="account-field__label" for="appeal-evidence">Ссылка на подтверждение (необязательно)</label>
-         <input class="account-field__input" name="evidenceUrl" id="appeal-evidence" type="url" placeholder="https://"/>
-         <button type="submit" class="account-action">Оспорить решение</button>
-         <p data-case-status role="status" aria-live="polite"></p>
+         <Field label="Почему ты не согласен с решением?" multiline  name="explanation" id="appeal-explanation" rows={4} minlength="10" maxlength="2000" required placeholder="Укажи, какое решение оспариваешь и что редакция могла не учесть."></Field>
+         <Field label="Ссылка на подтверждение" optional  name="evidenceUrl" id="appeal-evidence" type="url" placeholder="https://"/>
+         <Button variant="primary" type="submit" >Оспорить решение</Button>
+         <FormStatus data-case-status/>
        </form>}
        {!canAppeal&&appeals.length===0&&<p>Для этого материала нет открытых обжалований.</p>}
-     </section>
+     </section>}
      {isOwner&&article.status==='hidden'&&<section class="account-panel">
        <h2 class="account-panel__title">Пересмотреть скрытие</h2>
        <p>Перед восстановлением повторно проверь права на публикацию.</p>
        <form class="account-fields" data-case-api={'/api/admin/articles/'+encodeURIComponent(article.id)+'/restore'}>
          <input type="hidden" name="version" value={article.version}/>
-         <label class="account-field__label" for="restore-reason">Основание восстановления</label>
-         <textarea id="restore-reason" class="account-field__input" name="reason" required minlength="10" maxlength="2000"></textarea>
+         <Field label="Основание восстановления" multiline id="restore-reason"  name="reason" required minlength="10" maxlength="2000"></Field>
          <label><input name="rightsConfirmed" type="checkbox" value="true" required/> Права на публикацию проверены повторно</label>
-         <button class="account-action" type="submit">Восстановить публикацию</button>
-         <p data-case-status role="status" aria-live="polite"></p>
+         <Button variant="primary"  type="submit">Восстановить публикацию</Button>
+         <FormStatus data-case-status/>
        </form>
      </section>}
      {isOwner&&<section class="account-panel">
@@ -87,12 +121,10 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
          <p>Это удалит статью, редакции, историю рецензирования и обжалования из рабочей базы. Заявления об изъятии и минимальная запись в журнале останутся для учёта. Отменить действие нельзя.</p>
          <form class="account-fields" data-case-api={'/api/admin/articles/'+encodeURIComponent(article.id)+'/purge'} data-dangerous>
            <input type="hidden" name="version" value={article.version}/>
-           <label class="account-field__label" for="purge-reason">Причина полного удаления</label>
-           <textarea name="reason" id="purge-reason" class="account-field__input" required minlength="10" maxlength="2000"></textarea>
-           <label class="account-field__label" for="purge-confirm">Введи УДАЛИТЬ</label>
-           <input name="confirmation" id="purge-confirm" class="account-field__input" required pattern="УДАЛИТЬ" autocomplete="off"/>
-           <button type="submit" class="account-action">Удалить навсегда</button>
-           <p data-case-status role="status" aria-live="polite"></p>
+           <Field label="Причина полного удаления" multiline name="reason" id="purge-reason"  required minlength="10" maxlength="2000"></Field>
+           <Field label="Введи УДАЛИТЬ" name="confirmation" id="purge-confirm"  required pattern="УДАЛИТЬ" autocomplete="off"/>
+           <Button variant="danger" type="submit" >Удалить навсегда</Button>
+           <FormStatus data-case-status/>
          </form>
        </details>
      </section>}

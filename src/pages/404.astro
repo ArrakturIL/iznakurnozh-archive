@@ -1,4 +1,5 @@
 ---
+import SearchSubmit from '../components/SearchSubmit/SearchSubmit.astro';
 import TerminalSearchField from '../components/TerminalSearchField/TerminalSearchField.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/not-found.css';
@@ -13,9 +14,9 @@ import '../styles/not-found.css';
       <form class="terminal" role="search" action="/archive" method="get">
         <div class="terminal__bar"><span class="terminal__lamp terminal__lamp--g" aria-hidden="true"></span><span class="terminal__lamp" aria-hidden="true"></span><span class="terminal__lamp terminal__lamp--r" aria-hidden="true"></span><span>ЭВМ «Алдан» · поиск по фондам</span></div>
         <div class="terminal__row">
-          <label class="terminal__prompt" for="q">АЛДАН ▸</label>
+          <label class="terminal__prompt" for="q" aria-hidden="true">АЛДАН ▸</label>
           <TerminalSearchField />
-          <button class="terminal__btn" type="submit">Искать</button>
+          <SearchSubmit terminal/>
         </div>
       </form>
       <div class="lost__links"><a class="nav__item" href="/">На главную</a><a class="nav__item" href="/archive">В архив</a></div>

@@ -1,4 +1,7 @@
 ---
+import {formatRuDate} from '../../lib/ru-date';
+import Field from '../../components/Field/Field.astro';
+import Button from '../../components/Button/Button.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AuthorDossier from '../../components/AuthorDossier.astro';
 import StampAvatar from '../../components/StampAvatar.astro';
@@ -45,32 +48,29 @@ if(dossier&&authEnabled()){
         {editor&&<section class="profile-staff" aria-label="Модерация профиля">
           <h2 class="profile-edit__heading">Редакция · управление личным делом</h2>
           <form data-profile-moderate data-user-id={dossier.profile.userId} data-action={dossier.profile.hidden?'restore':'hide'}>
-            <label class="account-field" for="profile-moderate-reason">
-              <span class="account-field__label">Причина решения</span>
-              <textarea id="profile-moderate-reason" class="account-field__input" name="reason" maxlength="1000" required={!dossier.profile.hidden}></textarea>
-            </label>
-            <button class="account-action" type="submit">{dossier.profile.hidden?'Восстановить профиль':'Скрыть профиль'}</button>
+            <Field label="Причина решения" id="profile-moderate-reason" name="reason" maxlength="1000" required={!dossier.profile.hidden} multiline rows={3}/>
+            <Button variant={dossier.profile.hidden?'secondary':'danger'}  type="submit">{dossier.profile.hidden?'Восстановить профиль':'Скрыть профиль'}</Button>
             <span data-profile-moderate-status role="status"></span>
           </form>
         </section>}
         {!dossier.profile.hidden&&<section class="profile-publications">
           <h2>Публикации в фондах</h2>
           {dossier.profile.articles.length ? <div class="profile-publications__list">{dossier.profile.articles.map(article=>
-            <a class="profile-publications__item" href={`/archive/p/${encodeURIComponent(article.id)}`}><strong>{article.title}</strong><p>{article.publishedAt.slice(0,10)}</p></a>
+            <a class="profile-publications__item" href={`/archive/p/${encodeURIComponent(article.id)}`}><strong>{article.title}</strong> <small>{article.rubricLabel}</small><p>{formatRuDate(article.publishedAt)}</p></a>
           )}</div> : <p>Опубликованных материалов пока нет.</p>}
         </section>}
       </>
     ) : archived ? (
       <>
         <section class="profile-dossier">
-          <div class="profile-dossier__masthead"><StampAvatar name={archived.name} size={96}/><div>
+          <div class="profile-dossier__masthead"><StampAvatar name={archived.name} identity={archived.slug} size={96}/><div>
             <div class="kicker">Архивный автор · без аккаунта</div>
             <h1 class="profile-dossier__name">{archived.name}</h1>
             <p>Автор материалов, хранящихся в архиве. Личное дело участника не привязано.</p>
           </div></div>
         </section>
         <section class="profile-publications"><h2>Публикации в фондах</h2><div class="profile-publications__list">{archived.articles.map(article=>
-          <a class="profile-publications__item" href={`/archive/p/${encodeURIComponent(article.id)}`}><strong>{article.title}</strong></a>
+          <a class="profile-publications__item" href={`/archive/p/${encodeURIComponent(article.id)}`}><strong>{article.title}</strong> <small>{article.rubricLabel}</small></a>
         )}</div></section>
       </>
     ) : <h1 class="page-title">Такого дела в фондах нет</h1>

@@ -14,6 +14,11 @@
   --term-ink: #E2B04A;
   --term-dim: #907E51;
   --color-focus: #2F5D8A;
+  --control-border: #827660;
+  --request-bg: var(--stamp);
+  --request-ink: var(--surface);
+  --case-tab-bg: var(--kraft);
+  --case-tab-ink: var(--ink);
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -30,6 +35,11 @@
   --term-ink: #E2B04A;
   --term-dim: #907E51;
   --color-focus: #8DB8E3;
+  --control-border: #8C806A;
+  --request-bg: var(--stamp);
+  --request-ink: var(--bg);
+  --case-tab-bg: var(--kraft);
+  --case-tab-ink: var(--ink);
 }
 :root {
   --f-body: 'PT Serif', Georgia, serif;
@@ -49,4 +59,18 @@
   :root {
     --m100: 0ms; --m150: 0ms; --m200: 0ms; --m300: 0ms; --m-stamp: 0ms; --m-count: 0ms;
   }
+}
+
+:root {
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
+  --text-xs: 12px; --text-sm: 14px; --text-md: 16px; --text-lg: 20px;
+  --text-xl: 28px; --text-2xl: 40px;
+  --type-brand: 400 var(--text-xl)/1.2 var(--f-mark);
+  --type-display: 500 var(--text-2xl)/1.2 var(--f-sign);
+  --type-section: 500 var(--text-xl)/1.2 var(--f-sign);
+  --type-editorial: 700 var(--text-lg)/1.3 var(--f-body);
+  --type-body: 400 var(--text-md)/1.6 var(--f-body);
+  --type-meta: 400 var(--text-xs)/1.5 var(--f-mono);
+  --type-control: 500 var(--text-sm)/1.4 var(--f-sign);
 }

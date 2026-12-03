@@ -2,6 +2,7 @@
 // Runs in the browser only on an enabled, authenticated editor.
 ---
 <script>
+  import {canonicalMediaBody} from '../lib/media';
   interface SavedArticle {
     id: string;
     version: number;
@@ -14,10 +15,17 @@
       const status = form.parentElement?.querySelector<HTMLElement>('[data-article-status]');
       const save = form.querySelector<HTMLButtonElement>('[data-save-draft]');
       const submit = form.querySelector<HTMLButtonElement>('[data-submit-article]');
-      if (!status || !save || !submit) return;
+      if (!status || !save || !submit || form.dataset.editorEditable==='false') return;
+      const editId=form.dataset.editId||'';
       let articleId = form.dataset.articleId || '';
       let version = Number(form.dataset.articleVersion || '0');
       let dirty = false;
+      let saving=false;
+      const mediaBusy=()=>form.dataset.mediaBusy==='true';
+      const mediaPending=()=>form.dataset.mediaHasPending==='true';
+      const mediaFailed=()=>form.dataset.mediaFailed==='true';
+      const syncSubmit=()=>{submit.disabled=dirty||saving||!articleId||!version||mediaBusy()||mediaPending()||mediaFailed();};
+      form.addEventListener('media:state',syncSubmit);
       const warnUnsaved = (event: BeforeUnloadEvent) => {
         if (dirty) { event.preventDefault(); event.returnValue = ''; }
       };
@@ -38,56 +46,95 @@
       function payload() {
         const values = new FormData(form);
         return {
+          rubricSlug: values.get('rubric'),
           title: values.get('title'),
           author: values.get('author'),
           publishedAt: values.get('published_at'),
           sourceUrl: values.get('source_url'),
-          body: values.get('body'),
+          body: canonicalMediaBody(String(values.get('body')??'')),
           rightsStatus: values.get('rights_status'),
         };
       }
 
-      function markDirty() { if (!submit || !status) return; dirty = true; submit.disabled = true; status.textContent = 'Есть несохранённые изменения'; }
+      const fieldIds:Record<string,string>={title:'article-title',author:'article-author',rights_status:'article-rights',body:'article-text'};
+      const clearLocal=(name:string)=>{const id=fieldIds[name];if(!id)return;const control=document.getElementById(id),error=document.getElementById(id+'-error');control?.removeAttribute('aria-invalid');control?.querySelectorAll('input').forEach(el=>el.removeAttribute('aria-invalid'));if(error){error.hidden=true;error.textContent='';}};
+      // The illustrations panel lives inside the form, but its own controls (file, alt, caption)
+      // are saved through the media API and must not mark the article text as unsaved.
+      function markDirty(event: Event) {
+        if (!submit || !status) return;
+        if (event.target instanceof Element && event.target.closest('[data-media-panel]')) return;
+        if(event.target instanceof HTMLInputElement||event.target instanceof HTMLTextAreaElement)clearLocal(event.target.name);
+        dirty = true; submit.disabled = true; status.textContent = 'Есть несохранённые изменения';
+      }
       form.addEventListener('input', markDirty);
       form.addEventListener('change', markDirty);
-      form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        if (save.disabled) return;
-        save.disabled = true;
-        submit.disabled = true;
+
+      /** Saves the draft; resolves with the article id, rejects with a user-facing message. */
+      // Mirrors the server's draft requirements so the author sees every missing field at once.
+      const missingFields = () => {
+        const values = new FormData(form);
+        const required: [string, string][] = [['title','заголовок'],['author','автор'],['rights_status','основание для публикации'],['body','текст статьи']];
+        return required.filter(([name]) => !String(values.get(name) ?? '').trim()).map(([, label]) => label);
+      };
+      const saveDraft = async (): Promise<string> => {
+        if (save.disabled) throw new Error('Черновик уже сохраняется, подожди секунду.');
+        const missing = missingFields();
+        if (missing.length) {
+          const values=new FormData(form);
+          for(const [name,id] of Object.entries(fieldIds)){if(!String(values.get(name)??'').trim()){const control=document.getElementById(id),error=document.getElementById(id+'-error');control?.setAttribute('aria-invalid','true');control?.querySelectorAll('input').forEach(el=>el.setAttribute('aria-invalid','true'));if(error){error.hidden=false;error.textContent='Заполни это поле.';}}}
+          const message = 'Для черновика не хватает: ' + missing.join(', ') + '.';
+          status.textContent = message;
+          throw new Error(message);
+        }
+        saving=true;save.disabled = true;
+        syncSubmit();
         status.textContent = 'Сохранение черновика…';
         try {
           const article = await send(
-            articleId ? `/api/articles/${encodeURIComponent(articleId)}` : '/api/articles',
-            articleId ? 'PATCH' : 'POST', { ...payload(), ...(articleId ? { version } : {}) },
+            editId ? `/api/articles/${encodeURIComponent(articleId)}/edit` : articleId ? `/api/articles/${encodeURIComponent(articleId)}` : '/api/articles',
+            editId?'POST':articleId ? 'PATCH' : 'POST', { ...payload(), ...(articleId ? { version } : {}), ...(editId?{editId,action:'save'}:{}) },
           );
           articleId = article.id;
           version = article.version;
+          form.dataset.articleId=articleId;
+          form.dataset.articleVersion=String(version);
+          if(editId)document.querySelectorAll<HTMLElement>('[data-edit-actions]').forEach(box=>{if(box.dataset.editId===editId)box.dataset.editVersion=String(version);});
           dirty = false;
           status.textContent = 'Сохранено в ' + new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
-          submit.disabled = false;
+          syncSubmit();
           history.replaceState(null, '', '/cabinet/new?id=' + encodeURIComponent(articleId));
+          form.dispatchEvent(new CustomEvent('article:saved'));
+          return articleId;
         } catch (error) {
-          status.textContent = error instanceof Error ? error.message : 'Не удалось сохранить черновик.';
-        } finally { save.disabled = false; }
+          const message = error instanceof Error ? error.message : 'Не удалось сохранить черновик.';
+          status.textContent = message;
+          throw new Error(message);
+        } finally { saving=false;save.disabled = false;syncSubmit(); }
+      };
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (save.disabled||mediaBusy()) return;
+        saveDraft().catch(() => { /* message already shown in the status line */ });
       });
+      // Used by the illustrations panel to re-save the text after it swaps temporary image marks for real ones.
+      (form as HTMLFormElement & { saveArticleDraft?: () => Promise<string> }).saveArticleDraft = saveDraft;
 
       submit.addEventListener('click', async () => {
-        if (!articleId || !version || submit.disabled) return;
+        if (!articleId || !version || submit.disabled||mediaBusy()||mediaPending()||mediaFailed()||dirty||saving) return;
         save.disabled = true;
         submit.disabled = true;
         status.textContent = 'Отправка на проверку…';
         try {
-          await send(`/api/articles/${encodeURIComponent(articleId)}/submit`, 'POST', { version });
+          await send(`/api/articles/${encodeURIComponent(articleId)}/${editId?'edit':'submit'}`, 'POST', {version,...(editId?{editId,action:'submit'}:{})});
           dirty = false;
           window.location.assign('/cabinet');
         } catch (error) {
           status.textContent = error instanceof Error ? error.message : 'Не удалось отправить статью.';
           save.disabled = false;
-          submit.disabled = false;
+          syncSubmit();
         }
       });
-      if (articleId && version && !save.disabled) submit.disabled = false;
+      syncSubmit();
     });
   }
   document.addEventListener('astro:page-load', bindEditors);

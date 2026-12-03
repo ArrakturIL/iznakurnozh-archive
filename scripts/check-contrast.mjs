@@ -1,3 +1,4 @@
+import {readFileSync} from 'node:fs';
 // WCAG AA audit of text/background pairs in the approved Tokens artboard.
 const palette = {
   light: { bg: '#F3ECDD', surface: '#FBF7EE', ink: '#1F1D1A', muted: '#6A6358', stamp: '#5B3F8C', accent: '#B23A2E' },
@@ -22,6 +23,29 @@ for (const [mode, colors] of Object.entries(palette)) {
     console.log(`${good ? 'PASS' : 'FAIL'} ${mode}: ${fg}/${bg}: ${contrast.toFixed(2)}:1`);
     if (!good) failures++;
   }
+}
+// Read the actual constant CSS tokens, rather than duplicating the ink palette.
+const stampCss=readFileSync(new URL('../src/styles/profile.css',import.meta.url),'utf8');
+function stampToken(name){
+  const value=stampCss.match(new RegExp('--stamp-'+name+':\\s*(#[0-9a-fA-F]{6})(?=\\s*[;}])'))?.[1];
+  if(!value)throw new Error('Missing stamp token: '+name);
+  return value;
+}
+for(const color of ['violet','blue','red','black']){
+  const contrast=ratio(stampToken('ink-'+color),stampToken('paper'));
+  const good=contrast>=4.5;
+  console.log(`${good?'PASS':'FAIL'} stamp: ${color}/paper: ${contrast.toFixed(2)}:1`);
+  if(!good)failures++;
+}
+const tokenSource=readFileSync(new URL('../src/tokens/tokens.css',import.meta.url),'utf8');
+for(const mode of ['light','dark']){
+ const block=tokenSource.match(new RegExp(":root\\[data-theme='"+mode+"'\\]\\s*\\{([\\s\\S]*?)\\}"))?.[1];
+ const tokens=Object.fromEntries([...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(m=>[m[1],m[2].trim()]));
+ const resolve=name=>{const v=tokens[name];if(!v)throw Error('Missing token '+name);return v.startsWith('var(')?resolve(v.slice(6,-1)):v;};
+ for(const [fg,bg,min]of [['request-ink','request-bg',4.5],['case-tab-ink','case-tab-bg',4.5],['control-border','surface',3],['control-border','bg',3],['color-focus','surface',3],['color-focus','bg',3]]){
+  const contrast=ratio(resolve(fg),resolve(bg));const good=contrast>=min;
+  console.log(`${good?'PASS':'FAIL'} ${mode}: ${fg}/${bg}: ${contrast.toFixed(2)}:1`);if(!good)failures++;
+ }
 }
 if (failures) {
   console.error(`${failures} pair(s) fail WCAG AA; the source palette is kept unchanged pending owner decision.`);

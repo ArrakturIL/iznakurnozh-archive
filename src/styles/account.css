@@ -11,10 +11,10 @@
 .account-panel--narrow{max-width:580px}
 .account-panel__top{font:12px var(--f-mono);color:var(--muted);display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;border-bottom:2px solid var(--accent);padding-bottom:12px;margin-bottom:24px}
 .account-panel__title{font:500 23px/1.3 var(--f-sign);text-transform:uppercase;letter-spacing:.07em;margin:0 0 18px}
-.account-fields{display:grid;gap:18px}
+.account-fields{display:grid;gap:var(--space-4)}
 .account-field{display:flex;flex-direction:column;gap:8px;min-width:0}
-.account-field__label{font:13px var(--f-mono);color:var(--muted)}
-.account-field__input{box-sizing:border-box;min-width:0;width:100%;min-height:46px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body);padding:10px 12px}
+.account-field__label{font:var(--type-meta);color:var(--muted)}
+.account-field__input{box-sizing:border-box;min-width:0;width:100%;min-height:46px;border:1px solid var(--control-border);border-radius:3px;background:var(--bg);color:var(--ink);font:16px/1.5 var(--f-body);padding:10px 12px}
 .account-field__input:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 .account-field textarea{min-height:260px;resize:vertical;line-height:1.65}
 .account-field__hint{font:12px/1.5 var(--f-mono);color:var(--muted);margin:0}
@@ -24,7 +24,7 @@
 .account-action:disabled{opacity:.53;cursor:not-allowed}
 .account-action--secondary{background:transparent;color:var(--ink)}
 .account-action:focus-visible,.account-inline-link:focus-visible{outline:2px solid var(--color-focus);outline-offset:3px}
-.account-inline-link{font:14px var(--f-mono);color:var(--accent);text-underline-offset:3px}
+.account-inline-link{font:inherit;color:var(--ink);text-decoration:none;text-underline-offset:3px}.account-inline-link:hover,.account-inline-link:focus-visible{text-decoration:underline}
 .account-note{font:13px/1.7 var(--f-mono);color:var(--muted);background:color-mix(in srgb,var(--kraft) 16%,var(--surface));border-left:3px solid var(--kraft);padding:12px 14px;margin:0 0 22px}
 .account-note--important{border-color:var(--accent)}
 .account-side{border:1px dashed var(--kraft);padding:24px;background:color-mix(in srgb,var(--surface) 70%,transparent)}
@@ -38,12 +38,14 @@
 .account-tile a{margin-top:auto;align-self:start}
 .account-rule{border:0;border-top:1px solid var(--line);margin:24px 0}
 @media (max-width:780px){.account-layout{grid-template-columns:minmax(0,1fr)}.account-side{order:2}}
-@media (max-width:640px){.account-shell{padding-top:24px}.account-panel{padding:22px 18px}.account-intro{font-size:16px}.account-form__actions{align-items:stretch}.account-form__actions .account-action{width:100%}}
+@media (max-width:640px){.account-shell{padding-top:24px}.account-panel{padding:22px 18px}.account-intro{font-size:16px}.account-form__actions{align-items:stretch}.account-form__actions .account-action,.account-form__actions .ui-button{width:100%}}
 
 /* Authentication follows the ЭВМ «Алдан» terminal on the homepage. */
 .account-panel--terminal{
   --auth-ink:var(--term-ink);
   --auth-dim:var(--term-dim);
+  --button-bg:var(--auth-ink);--button-fg:var(--term-bg);--button-border:var(--auth-ink);
+  --text-link-fg:var(--auth-ink);--field-hint-fg:var(--auth-dim);--field-error-fg:#e7c5a6;--form-status-fg:var(--auth-ink);--form-alert-fg:#e7c5a6;--color-focus:var(--auth-ink);
   background:var(--term-bg);
   color:var(--auth-ink);
   border:1px solid #2e3530;
@@ -95,3 +97,5 @@
 @media(prefers-reduced-motion:reduce){
   .account-panel--terminal .auth-caret-block{animation:none}
 }
+
+.account-shell--stack{display:grid;gap:20px}.account-shell--stack>.account-panel{margin:0}@media(max-width:640px){.account-shell--stack{gap:16px}}.account-shell:not(.account-shell--stack)>.account-panel+.account-panel{margin-top:20px}@media(max-width:640px){.account-shell:not(.account-shell--stack)>.account-panel+.account-panel{margin-top:16px}}

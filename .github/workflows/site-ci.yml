@@ -1,25 +1,78 @@
 name: Site CI
 on:
   push:
-    branches: ['main', 'feat/**']
+    branches: ['main']
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+concurrency:
+  # An unrelated label must not cancel an active branch run or requested full check.
+  group: ${{ github.workflow }}-${{ github.event.action == 'labeled' && github.event.label.name != 'full-e2e' && github.run_id || github.ref }}
+  cancel-in-progress: true
 jobs:
-  verify:
+  change-scope:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      run_app: ${{ steps.scope.outputs.run_app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: scope
+        env:
+          CHANGE_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CHANGE_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+          CHANGE_COMPARISON: ${{ github.event_name == 'pull_request' && 'pr' || 'range' }}
+          EXPLICIT_FULL: ${{ github.event.action == 'ready_for_review' || contains(github.event.pull_request.labels.*.name, 'full-e2e') }}
+        run: |
+          if [ "$EXPLICIT_FULL" = true ]; then
+            echo run_app=true >> "$GITHUB_OUTPUT"
+          else
+            node scripts/check-change-scope.mjs ci >> "$GITHUB_OUTPUT"
+          fi
+  verify:
+    needs: change-scope
+    # Keep the named check present even when the application suite is skipped.
+    if: ${{ !cancelled() && needs.change-scope.outputs.run_app != 'false' }}
+    runs-on: ubuntu-latest
+    env:
+      FULL_BROWSER_MATRIX: ${{ github.event_name == 'push' || github.event.action == 'ready_for_review' || contains(github.event.pull_request.labels.*.name, 'full-e2e') }}
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: npm-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package.json') }}
+          restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-node22-
       - run: npm install --no-audit --no-fund
+      - name: Test release change detection
+        run: node --test tests/backend/build-scope.test.mjs
       - name: Test authentication primitives
         run: node --experimental-strip-types --test tests/backend/auth.test.mjs
       - name: Test account flows against local SQLite
         run: node --experimental-strip-types --test tests/backend/accounts.test.mjs
       - name: Test role permissions and owner isolation
         run: node --experimental-strip-types --test tests/backend/roles.test.mjs
+      - name: Test rubrics on fresh and populated SQLite
+        run: node --experimental-strip-types --test tests/backend/rubrics.test.mjs
+      - name: Test media migration, access, lifecycle and limits
+        run: node --experimental-strip-types --test tests/backend/media.test.mjs
+      - name: Test published article edits and withdrawal on fresh and seeded SQLite
+        run: node --experimental-strip-types --test tests/backend/article-edits.test.mjs
+      - name: Test Russian noun agreement
+        run: node --experimental-strip-types --test tests/backend/plurals.test.mjs
+      - name: Test figure grouping and Russian dates
+        run: node --experimental-strip-types --test tests/backend/article-view-polish.test.mjs
+      - name: Test editable site pages, escaping and revision audit
+        run: node --experimental-strip-types --test tests/backend/site-pages.test.mjs
       - name: Test draft lifecycle against local SQLite
         run: node --experimental-strip-types --test tests/backend/articles.test.mjs
       - name: Test moderation queue and role management
@@ -45,8 +98,29 @@ jobs:
       - run: npm run check
       - run: npm run lint
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      - id: playwright-version
+        run: |
+          echo "version=$(node -p 'require("@playwright/test/package.json").version')" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright-version.outputs.version }}-full-${{ env.FULL_BROWSER_MATRIX }}
+      - name: Install selected browsers and system dependencies
+        run: |
+          if [ "$FULL_BROWSER_MATRIX" = true ]; then
+            npx playwright install --with-deps chromium firefox webkit
+          else
+            npx playwright install --with-deps chromium
+          fi
       - run: npm run test:e2e
+      - name: Upload design foundation showcase
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: design-foundation-showcase
+          path: test-results/design-foundation/
+          retention-days: 90
+          if-no-files-found: error
       - name: Upload preview screenshots
         if: always()
         uses: actions/upload-artifact@v4
@@ -62,3 +136,102 @@ jobs:
           path: test-results/visual/
           if-no-files-found: ignore
       - run: npm run check:contrast
+      - name: Authenticated local fixtures (selected browsers)
+        env:
+          STAMP_CHROMIUM_ONLY: ${{ env.FULL_BROWSER_MATRIX == 'true' && '0' || '1' }}
+        run: node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs
+      - name: Upload rubric route screenshots
+        uses: actions/upload-artifact@v4
+        with:
+          name: rubric-routes
+          path: test-results/screenshots/rubri*.jpg
+          if-no-files-found: error
+      - name: Upload article illustration screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: article-media-routes
+          path: test-results/screenshots/media-*.jpg
+          if-no-files-found: error
+      - name: Upload local media diagnostics on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: media-test-diagnostics
+          path: test-results/media.e2e.ts-*/
+          if-no-files-found: ignore
+      - name: Upload article view polish screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: article-view-polish
+          path: test-results/screenshots/polish-*.jpg
+          if-no-files-found: error
+      - name: Upload published edit screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: article-edits-routes
+          path: test-results/screenshots/edit-*.jpg
+          if-no-files-found: error
+      - name: Upload editable pages screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: site-pages-routes
+          path: test-results/screenshots/pages-*.jpg
+          if-no-files-found: error
+      - name: Stamp screenshots before the change (base commit)
+        if: github.event_name == 'pull_request' && env.FULL_BROWSER_MATRIX == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/stamp-before" "$BASE_SHA"
+          mkdir -p "$RUNNER_TEMP/stamp-before/tests/fixtures"
+          cp tests/fixtures/{stamp-inks.e2e.ts,about-baseline.e2e.ts,stamp-astro.config.mjs,stamp-playwright.config.ts,run-stamp-e2e.mjs} "$RUNNER_TEMP/stamp-before/tests/fixtures/"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/stamp-before/node_modules"
+          cd "$RUNNER_TEMP/stamp-before"
+          STAMP_BASELINE=1 STAMP_SCREENSHOT_DIR="$GITHUB_WORKSPACE/stamp-evidence/before" node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs
+      - name: Upload stamp before/after screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stamp-inks-before-after
+          path: stamp-evidence/
+          if-no-files-found: error
+
+
+
+  design-foundation-evidence:
+    needs: change-scope
+    if: ${{ !cancelled() && needs.change-scope.outputs.run_app != 'false' && github.event_name == 'pull_request' && startsWith(github.head_ref, 'gpt/design-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Capture current foundation
+        run: DESIGN_FOUNDATION_ONLY=1 STAMP_SCREENSHOT_DIR="$GITHUB_WORKSPACE/test-results/design-foundation/after" node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs
+      - name: Capture base foundation
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/design-before" "$BASE_SHA"
+          cp tests/fixtures/{design-foundation.e2e.ts,stamp-astro.config.mjs,stamp-playwright.config.ts,run-stamp-e2e.mjs} "$RUNNER_TEMP/design-before/tests/fixtures/"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/design-before/node_modules"
+          cd "$RUNNER_TEMP/design-before"
+          DESIGN_FOUNDATION_ONLY=1 STAMP_SCREENSHOT_DIR="$GITHUB_WORKSPACE/test-results/design-foundation/before" node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: design-foundation-before-after
+          path: test-results/design-foundation/
+          retention-days: 90
+          if-no-files-found: error
