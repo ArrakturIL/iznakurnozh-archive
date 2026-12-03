@@ -5,6 +5,13 @@ only to the active owner (the `superuser` role). It refreshes on demand with
 private/no-store responses and no background traffic, writes or
 extra services. It does not expose an API, raw logs, database rows or secrets.
 
+## Verified production checkpoint (04 Dec 2026, Israel)
+
+- PR #45 released the owner-only dashboard; [PR #46](https://github.com/ArrakturIL/iznakurnozh-archive/pull/46) released production diagnostics and the Vercel counter code. Full Site CI passed for #46. Production runs `c2e72a3`; home responds 200, guest to `/cabinet/tech` responds 403.
+- Turso: an authenticated production visit produced the safe category `payload`. This means a successful HTTP response could not be parsed as JSON with at least one recognized non-negative integer metric under `database.total`. The result does not distinguish non-JSON, absent/null fields or an unexpected shape/type. Diagnose the real response via an authorized read-only path, retaining only field names/types and status. Do not log the response body, reissue a key, widen access or report that Turso is fixed.
+- Vercel: no read-only installation or deployment-counter credential is configured. A private integration form with Deployments: Read was inspected, not saved. Its support contact is marked public, and registration also requires agreement and an OAuth installation flow. Do not publish a contact or substitute a broad personal token. Transfer and function errors currently link out.
+- Reference design: [Regional Watch collectors](https://github.com/ArrakturIL/regional-osint-feeds/blob/main/docs/architecture/collectors.md) collect Cloudflare metrics separately via an authorized job and retain timestamped aggregates in private D1. Its dashboard reads the snapshot and shows limits, history and freshness. Take the snapshot/display pattern, not Cloudflare-specific APIs or credentials. For the archive, confirm each supported provider source and label its scope and window; a missing figure is never zero. A collector or schedule would be a separate owner decision.
+
 ## Available without more credentials
 
 | Item | Measurement |
