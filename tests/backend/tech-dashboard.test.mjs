@@ -182,3 +182,11 @@ test('Vercel token is never read by preview requests or used for non-owner calls
   await assert.rejects(tech.loadTechDashboard(db,'user',metricsEnv,usageNow,fakeFetch),{name:'TechDashboardDenied'});
   assert.equal(requests,0);
 });
+
+test('Turso totals accept per-instance usage when no total is given', () => {
+  assert.deepEqual(tech.tursoTotals({database:{instances:[{usage:{rows_read:5,rows_written:1,storage_bytes:4096}},{usage:{rows_read:7,rows_written:0,storage_bytes:4096}}]}}),
+    {rowsRead:12,rowsWritten:1,storageBytes:8192});
+  assert.deepEqual(tech.tursoTotals({database:{usage:{rows_read:3,rows_written:2,storage_bytes:10}}}),{rowsRead:3,rowsWritten:2,storageBytes:10});
+  assert.equal(tech.tursoTotals({database:{instances:[]}}),null);
+  assert.equal(tech.tursoTotals('x'),null);
+});

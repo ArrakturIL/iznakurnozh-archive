@@ -45,6 +45,35 @@ const providerOptions = (token: string, signal: AbortSignal): RequestInit => ({
   signal,
 });
 
+type UsageTotals = { rowsRead: number | null; rowsWritten: number | null; storageBytes: number | null };
+const asRecord = (value: unknown) => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+function usageOf(value: unknown): UsageTotals | null {
+  const usage = asRecord(value);
+  if (!usage) return null;
+  const totals = { rowsRead: size(usage.rows_read), rowsWritten: size(usage.rows_written), storageBytes: size(usage.storage_bytes) };
+  return totals.rowsRead === null && totals.rowsWritten === null && totals.storageBytes === null ? null : totals;
+}
+/** Documented shape is `database.total`; also accept `database.usage`, top-level totals, or per-instance usage summed. */
+export function tursoTotals(payload: unknown): UsageTotals | null {
+  const root = asRecord(payload);
+  const database = asRecord(root?.database);
+  const direct = usageOf(database?.total) ?? usageOf(database?.usage) ?? usageOf(root?.total) ?? usageOf(root?.usage);
+  if (direct) return direct;
+  const instances = Array.isArray(database?.instances) ? database.instances : null;
+  if (!instances?.length) return null;
+  const parts = instances.map(instance => usageOf(asRecord(instance)?.usage));
+  if (parts.some(part => part === null)) return null;
+  const sum = (key: keyof UsageTotals) => parts.every(part => part![key] !== null) ? parts.reduce((total, part) => total + part![key]!, 0) : null;
+  return { rowsRead: sum('rowsRead'), rowsWritten: sum('rowsWritten'), storageBytes: sum('storageBytes') };
+}
+function payloadShape(value: unknown, depth = 0): unknown {
+  if (Array.isArray(value)) return depth > 2 ? 'array' : [value.length ? payloadShape(value[0], depth + 1) : 'empty'];
+  const record = asRecord(value);
+  if (!record) return value === null ? 'null' : typeof value;
+  if (depth > 2) return 'object';
+  return Object.fromEntries(Object.keys(record).slice(0, 20).map(key => [key, payloadShape(record[key], depth + 1)]));
+}
+
 async function readTursoUsage(env: Env, now: Date, fetchUsage: typeof fetch): Promise<TursoUsage> {
   const token = env.TURSO_USAGE_API_TOKEN?.trim();
   if (env.VERCEL_ENV !== 'production' || !token) return { state: 'not_configured' };
@@ -60,12 +89,14 @@ async function readTursoUsage(env: Env, now: Date, fetchUsage: typeof fetch): Pr
     const payload = await response.json().catch(error => {
       if (error instanceof SyntaxError) return null;
       throw error;
-    }) as { database?: { total?: Record<string, unknown> } } | null;
-    const total = payload?.database?.total;
-    const rowsRead = size(total?.rows_read);
-    const rowsWritten = size(total?.rows_written);
-    const storageBytes = size(total?.storage_bytes);
-    if (rowsRead === null && rowsWritten === null && storageBytes === null) return invalidPayload();
+    }) as unknown;
+    const totals = tursoTotals(payload);
+    if (!totals) {
+      // Field names only, never values: enough to adapt the parser if Turso changes the shape.
+      console.warn('[tech-dashboard] Turso usage payload shape:', payloadShape(payload));
+      return invalidPayload();
+    }
+    const { rowsRead, rowsWritten, storageBytes } = totals;
     return { state: 'available', from, to, rowsRead, rowsWritten, storageBytes };
   } catch (error) {
     return transportFailure(error);
