@@ -1,0 +1,72 @@
+# Agent notes, November 2026 (archived 04.12.2026)
+
+> Historical. Superseded by the root `AGENTS.md`. Kept verbatim for context; do not act on the status claims below.
+
+## First read
+
+1. Read `STATUS.md` (canonical **current** status), `README.md` and the original project task/design decisions before making changes.
+2. Reconcile any status claims against GitHub branch/PR/CI records, deployed Vercel commit and actual site files. If they disagree, **artifacts win**; explicitly correct stale docs.
+3. Work only within the owner's task. Report unrelated issues separately; do not silently expand scope.
+
+## Current phase (verified 2026-11-28; overrides historical notes below)
+
+- **First functioning Production release is LIVE.** PR #10 was merged into `main` as `cfd180f`, PR #14 as `90145b5`. Production deployment `dpl_YGzZhSv5v1uZr64LbgKq2dq997rj` is READY on commit `90145b5`; this deploy uses production env flags `AUTH_ENABLED=true`, `PUBLIC_ARCHIVE_ENABLED=true`, `TAKEDOWN_ENABLED=true`.
+- Production Turso `iznakurnozh-archive` has 14 tables, migrations `0001`–`0003`, **one account `немо` with role `superuser` and three published demo-derived stories attributed to `немо`**. User registration was confirmed by owner, and production `/api/health/auth` returned 200 `db=ok`. Public homepage, archive, author listing and all three new article detail pages returned 200, with old fictional author names absent; legacy demo detail URLs returned 404.
+- Fictional demo text **is not genuine archived Facebook content**. It was migrated to production by explicit owner request. Demo data remains in Git for old mockups/fallback but is inactive on live production; never claim it was deleted from source.
+- Production and isolated Preview `iznakurnozh-preview-test` have **separately scoped database-access tokens**, `TURSO_AUTH_TOKEN` targeted to Production vs Preview. Do not reveal values or change secret scopes without specific permission. Site uses only free-tier services.
+- The previous registration 503 was investigated in PR #14; after owner generated a production Turso token, scopes were separated and a fresh production deployment made, `SELECT 1` succeeded. The earlier 503 was a **database connection failure**; no independent proof of precise Turso token rejection code. Preserve history in [production auth incident](docs/production-auth-incident-2026-11-28.md).
+- Features exist in merged code: role-aware cabinet, editing/moderation/appeals/takedown and audit. **Do not claim full production end-to-end QA of every role or appeals.** Email verification/password reset unavailable. Domain EU.org and Resend not active (pending external resolution). Public registration currently enabled, with acknowledged risk.
+- [STATUS.md](STATUS.md) is canonical; [README.md](README.md) is a summary. **Historical sections below were authored before production went live and may refer to PR #10 as unmerged or production as unchanged. Their historical assertions are superseded by this block.**
+- PR #15 updates documentation; **do not merge it** or deploy to production without fresh explicit owner approval. Owner handles old branch cleanup; no branch deletion without explicit permission.
+- Keep `design/mockup-v1/` unchanged. No automated Facebook access or new paid services. Focus on tasks owner explicitly requests.
+
+## Public API abuse throttling (draft PR #10)
+
+The owner resumed backend work and asked for endpoint rate limiting as the first security task. A durable SQLite/Turso HMAC-hashed-IP limiter is implemented for registration (5/hour), login (20/15 min) and takedown intake (3/hour). It uses Astro adapter-provided `clientAddress`, never trusts arbitrary forwarded headers, and fails closed when the trusted client IP, `ABUSE_HASH_KEY` or database is missing. It returns HTTP 429 with Retry-After when exceeded. See `docs/abuse-protection.md`, its CI coverage, and the `rate_limit_buckets` table in `0001_initial.sql` (applied in Preview only). No production writes, new secret modifications, migrations or releases are authorized. Keep all implementation in PR #10 unless the owner requests a new branch.
+
+## Public visibility and bounded counter cleanup (2026-11-23)
+
+The owner approved the follow-up work covering expired throttle-counter cleanup, offline load checks and preventing hidden/removed content from appearing publicly. The limiter now opportunistically deletes up to 100 **expired** counters with 1/64 sampling, without cron or production DB writes. Tests cover >200 expired buckets and a 400-request offline SQLite burst; neither is a production infrastructure load test. `ABUSE_HASH_KEY` is configured for isolated Preview only; production configuration needs fresh explicit approval. See `docs/abuse-protection.md`.
+
+Public SSR routes `/`, `/archive`, `/archive/p/[id]`, `/authors` and `/sitemap.xml` now derive live content from the common verified-published query; the old static demo article/author detail routes are SSR, 404/noindex in live mode. No-store headers prevent serving cached content from the app, but external search-engine copies remain outside its control. `tests/backend/public-visibility.test.mjs` covers published/hidden/removed/unverified read and sitemap behavior. Live author dossiers and pagination past 100 remain incomplete; isolated Preview testing has been carried out, but the full role and security matrix is outstanding. See `docs/public-visibility.md`. `main`, Turso production and Vercel production stay untouched.
+
+## Domain and transactional email handoff (2026-11-23)
+
+The owner manually created a DNS zone on **deSEC** for `iznakurnozh.eu.org` using `ns1.desec.io` and `ns2.desec.org`, then submitted the EU.org application. EU.org's nameserver validation reported valid SOA and NS responses and stored request ID **`20261123204433-arf-7192`**. **The domain is NOT yet approved or delegated**, so do not add it as an active site/email domain or infer availability. The original Vercel project and URL remain unchanged. Next action is to await the owner's EU.org approval notification and independently verify delegation before any DNS, Vercel or Resend configuration. See `docs/domain-eu-org.md`.
+
+The owner insists on **no paid domain** and prefers **Resend Free** for transactional registration verification, reset and editorial notifications after domain approval. Resend `setup.md` was reviewed but no mail service, domain verification, secret or send operation has been configured. Treat all such changes as separately approval-gated. The owner also confirmed **essential authentication/security cookies only**, no tracking or marketing cookies. Document cookie purpose and retention before production release.
+
+## Owner approval boundary — per action, not permanent
+
+Never do any of the following without a **new explicit owner's “ок” for the specific action**:
+
+- Merge or push directly to `main`; delete repository branches or rewrite history.
+- Deploy to production or promote/assign a production deployment.
+- Write to production storage/data, or delete data.
+- Modify secrets/credentials, configure schedules, enable paid quotas, or add external services.
+
+A previously approved merge/release does **not** authorize a later one. Branch commits, draft PRs, CI and preview inspection are the normal safe path.
+
+## Data/Meta rules
+
+- **No automated access to Facebook**: do not scrape its HTML, GraphQL/Graph endpoints, mobile pages or CDN; no browser automation, session cookies, token sharing, CAPTCHA or rate-limit circumvention. Group administrator support is not Meta's authorization to scrape.
+- The original proposed capture flow uses **human-operated ArchiveWeb.page** recordings to produce WACZ, then a separately approved offline ingest pipeline. Do not implement it until asked. Never upload the owner's raw WACZ, personal data or account credentials to a public build.
+- Publish no real posts without appropriate rights/consent and a functional removal path. Prioritize posts, not commenters. Do not store commenter identifiers by default.
+- Communications on behalf of the owner: use the **specific approved message and recipient(s)**. Verify the role of any contact channel; do not confuse research-only access programmes with general platform support. Sending is an external side effect.
+
+## Vercel Hobby deployment budget: mandatory workflow (2026-11-23)
+
+**Hard free-tier limit: 100 deployments per rolling 86,400 seconds (24 hours), account/team scoped.** This covers deployments created by Git pushes and manual redeploys; do not assume a midnight reset or that an individual PR has its own budget. Official limits: https://vercel.com/docs/limits. The failed preview deployment on 2026-11-23 returned HTTP 402 `api-deployments-free-per-day` and `Retry-After: 86400`. Exact unlocking time was not supplied; retry **no earlier than 2026-11-24 evening (Asia/Jerusalem)**, confirming that the quota is actually available. Some community reports document delayed/inaccurate reset signals. Never upgrade or pay to bypass this without a new owner approval.
+
+**Do not create one deployment per commit.** Prefer focused batches of code/doc changes, then local/CI tests; create or redeploy a Preview **only at a deliberate milestone** after checks pass. Minimize even docs-only pushes to linked branches because Git integration can automatically deploy every push. Check the team deployment count/quota before triggering a build and avoid repetitive retries. If possible, aggregate related file changes into a single Git commit/push. Do not silently alter Vercel build/deploy settings to suppress deployments: such a change requires separate review.
+
+Current continuation: check GitHub CI for the latest PR #10 SHA, then perform authenticated mobile/role QA and author/removal appeal E2E in the isolated Preview. Do not repeat setup already verified. Do not trigger redeploys for routine documentation commits. Production and `main` remain untouched.
+
+## Engineering and QA
+
+- Stack: Astro 6, TypeScript, scoped component CSS, self-hosted Fontsource fonts, Vercel Hobby, GitHub Actions; no paid/new services without consent.
+- Inspect the latest source, logs and screenshots before changing behavior. Avoid hardcoded demo-specific assumptions in new data-processing features.
+- Run `npm run check`, `npm run lint`, `npm run build`, `npm run test:e2e`, `npm run check:contrast` for code changes. The Vercel adapter in draft PR #10 does not support `astro preview`: Playwright starts `astro dev`; the production build is checked separately. Report genuine run URLs/results instead of assuming green.
+- Browser test matrix: 7 routes × 3 screen widths × 2 themes, screenshots as Actions artifact. Treat visual approval as owner-provided, not proof of pixel-level diff.
+- Current `site-ci.yml` covers `feat/**` and PRs, not a standalone push to `main`; do not claim main was separately CI-tested without evidence.
+- Update `STATUS.md` at the end of substantial changes: completed, verification links, known gaps, next action, approval boundaries. Keep it under 8 KB and in Russian; keep engineering/agent documentation in English.
