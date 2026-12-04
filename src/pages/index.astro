@@ -6,7 +6,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import HutMark from '../components/HutMark/HutMark.astro';
 import '../styles/home.css';
 import { database } from '../server/db';
-import { listPublishedArticles, publicArchiveEnabled } from '../server/public-articles';
+import { countPublishedArchive, listPublishedArticles, publicArchiveEnabled } from '../server/public-articles';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control','no-store');
@@ -14,8 +14,12 @@ const enabled = publicArchiveEnabled();
 let articles = [] as Awaited<ReturnType<typeof listPublishedArticles>>;
 // An unconfigured environment renders an empty public archive, never fiction.
 let unavailable = false;
+let totals = { documents: 0, authors: 0 };
 if (enabled) {
-  try { articles = await listPublishedArticles(database(),100); }
+  try {
+    const db = database();
+    [articles, totals] = await Promise.all([listPublishedArticles(db, 12), countPublishedArchive(db)]);
+  }
   catch { unavailable = true; }
 }
 if (unavailable) Astro.response.status = 503;
@@ -25,7 +29,7 @@ if (unavailable) Astro.response.status = 503;
     <div>
       <div class="kicker">Форма № 1-А · Запрос в фонды</div>
       <h1 class="hero__title">Тексты группы «Изнакурнож» — <em>на вечном хранении</em></h1>
-      <p class="hero__lead">Статьи и посты участников в одном месте, чтобы ничего не потерялось. Ищите по автору или слову. Год можно указать в каталоге.</p>
+      <p class="hero__lead">Статьи и посты участников в одном месте. Ищите по автору или слову.</p>
       <SearchTerminal />
     </div>
     <div class="hero__art"><HutMark size="large" decorative={false} /><span class="stamp hero__stamp">Хранить вечно</span></div>
@@ -34,8 +38,8 @@ if (unavailable) Astro.response.status = 503;
     <>
       <section class="funds" aria-label="Опубликованные материалы">
         <span class="funds__label">В фондах</span>
-        <span class="funds__item"><span class="funds__num">{articles.length}</span>{articles.length === 100 ? 'первых документов' : plural(articles.length,['документ','документа','документов'])}</span>
-        <span class="funds__item"><span class="funds__num">{new Set(articles.map(post => post.author)).size}</span>авторов среди выбранных</span>
+        <span class="funds__item"><span class="funds__num">{totals.documents}</span>{plural(totals.documents,['документ','документа','документов'])}</span>
+        <span class="funds__item"><span class="funds__num">{totals.authors}</span>{plural(totals.authors,['автор','автора','авторов'])}</span>
       </section>
       <section class="section" aria-labelledby="recent-h">
         <div class="section__head">
@@ -43,7 +47,7 @@ if (unavailable) Astro.response.status = 503;
           <a class="about__link" href="/archive">Весь архив →</a>
         </div>
         <div class="archive-card-grid">
-          {articles.slice(0,12).map(article => (
+          {articles.map(article => (
             <ArchiveCard article={article} placement="home"/>
           ))}
         </div>

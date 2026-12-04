@@ -19,11 +19,14 @@ test('author files a rubric and the archive serves its index card',async({page,c
   const unknown=await page.goto('/archive/r/unknown');
   expect(unknown?.status()).toBe(404);
   expect(unknown?.headers()['x-robots-tag']).toContain('noindex');
+  await expect(page.getByRole('link',{name:'Весь архив'})).toHaveAttribute('href','/archive');
   for(const width of [375,1280]) {
     for(const theme of ['light','dark']){
       await page.setViewportSize({width,height:850});
       await page.addInitScript(value=>localStorage.setItem('iznakurnozh-theme',value),theme);
       await page.goto('/archive?year=2026&sort=old');
+      const picker=page.locator('[data-archive-rubrics]');
+      if (await picker.getAttribute('open') === null) await picker.locator('summary').click();
       await page.getByRole('link',{name:'История',exact:true}).click();
       expect(new URL(page.url()).searchParams.get('year')).toBe('2026');
       expect(new URL(page.url()).searchParams.get('sort')).toBe('old');
@@ -57,4 +60,41 @@ test('catalogue dates agree with year filters and invalid rubric queries are exp
   await page.goto('/cabinet/new');
   await expect(page.getByRole('link',{name:'Войти в архив'})).toHaveAttribute('href','/login');
   await expect(page.getByRole('textbox',{name:/Заголовок/})).toBeDisabled();
+});
+
+test('archive explains invalid years and empty rubrics, then restores filtered results from an article',async({page,browserName})=>{
+  test.skip(browserName !== 'chromium' || process.env.STAMP_BASELINE==='1');
+  await page.setViewportSize({width:375,height:850});
+  await page.goto('/archive?year=20xy');
+  const year=page.getByRole('textbox',{name:'Год оригинала'});
+  await expect(year).toHaveAttribute('aria-invalid','true');
+  await expect(page.getByText('Укажи год четырьмя цифрами.')).toBeVisible();
+  await expect(page.getByText(/Публикаций найдено:/)).toHaveCount(0);
+  await page.goto('/archive');
+  await page.getByText('Ещё: год оригинала и порядок').click();
+  await year.fill('20xy');
+  await page.getByRole('button',{name:'Искать'}).click();
+  await expect(page).toHaveURL(url=>url.searchParams.get('year')==='20xy');
+  await expect(year).toBeFocused();
+  await expect(year).toHaveAccessibleDescription(/Укажи год четырьмя цифрами/);
+  await page.goto('/archive/r/physics');
+  await expect(page.getByRole('heading',{name:'В этой рубрике пока нет материалов.'})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Весь архив'})).toHaveAttribute('href','/archive');
+  const results='/archive?rubric=history&q=иллюстрации&year=2026&sort=old';
+  await page.goto(results);
+  await expect(page.getByRole('status').filter({hasText:'Публикаций найдено: 1'})).toBeVisible();
+  await page.locator('.archive-card-grid .post-card').click();
+  await expect(page.getByRole('heading',{name:'Иллюстрации для проверки'})).toBeVisible();
+  await page.getByRole('link',{name:'Вернуться к результатам'}).click();
+  await expect(page).toHaveURL(url=>url.pathname==='/archive' && url.searchParams.toString()===new URL('https://localhost:4322'+results).searchParams.toString());
+  await expect(page.locator('#archive-results')).toBeFocused();
+  await expect(page.locator('#archive-results')).toHaveAccessibleDescription('Публикаций найдено: 1');
+  await page.getByRole('searchbox',{name:'Поиск'}).fill('нетсовпадений');
+  await page.getByRole('button',{name:'Искать'}).click();
+  await expect(page.locator('#archive-results')).toBeFocused();
+  await expect(page.locator('#archive-results')).toHaveAccessibleDescription('Публикаций найдено: 0');
+  await expect(page.getByRole('status').filter({hasText:'Публикаций найдено: 0'})).toBeVisible();
+  const missing=await page.goto('/archive/p/00000000-0000-4000-8000-000000000404');
+  expect(missing?.status()).toBe(404);
+  await expect(page.getByText('Публикация не найдена либо была скрыта.')).toBeVisible();
 });

@@ -40,7 +40,7 @@ const stale=!!edit&&edit.originalVersion!==edit.baseVersion;
 const editable = !stale && !!account && !unavailable && (!requestedId || !!article && ['draft','changes_requested'].includes(article.status));
 
 ---
-<CabinetLayout account={account} title="Редактор — Изнакурнож" description="Создание и редактирование статьи.">
+<CabinetLayout account={account} clientNavigation={!editable} title="Редактор — Изнакурнож" description="Создание и редактирование статьи.">
   <div class="account-shell">
     <div class="account-crumbs"><a href="/">Главная</a> / <a href="/cabinet">Личный кабинет</a> / Новая статья</div>
     <header class="account-head">
@@ -81,7 +81,7 @@ const editable = !stale && !!account && !unavailable && (!requestedId || !!artic
           <div class="cabinet-editor__actions"><EditorToolbar>
             <Button variant="secondary" data-save-draft formnovalidate type="submit" disabled={!editable}>{edit?'Сохранить правку':'Сохранить черновик'}</Button>
             <Button variant="primary" data-submit-article type="button" disabled>{edit?'Отправить правку на проверку':'Отправить на проверку'}</Button>
-            <FormStatus data-article-status>{edit?'Правка открыта':article?'Черновик открыт':'Ещё не сохранено'}</FormStatus>
+            <FormStatus data-article-status tabindex="-1">{edit?'Правка открыта':article?'Черновик открыт':'Ещё не сохранено'}</FormStatus>
           </EditorToolbar></div>
         </form>
       </section>

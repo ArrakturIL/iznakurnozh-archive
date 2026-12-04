@@ -9,7 +9,7 @@ test('only the owner can open the technical dashboard; figures are legible on mo
   for(const token of [
     'MEDIA_TEST_STAFF_SESSION','PAGE_TEST_MOD_SESSION','STAMP_TEST_SESSION','PRESENCE_TEST_OWNER_SESSION',
   ]){
-    const context=await browser.newContext({baseURL:site,ignoreHTTPSErrors:true,viewport:{width:375,height:850}});
+    const context=await browser.newContext({baseURL:site,ignoreHTTPSErrors:true,viewport:{width:320,height:820}});
     try {
       await context.addCookies([{name:'__Host-izna_session',value:process.env[token]!,url:site,secure:true,httpOnly:true,sameSite:'Lax'}]);
       const view=await context.newPage();
@@ -20,6 +20,10 @@ test('only the owner can open the technical dashboard; figures are legible on mo
       if(token==='PRESENCE_TEST_OWNER_SESSION'){
         expect(result?.status()).toBe(200);
         await expect(snapshot).toBeVisible();
+        const overview=snapshot.getByRole('region',{name:'Коротко'});
+        await expect(overview).toBeInViewport();
+        await expect(overview.getByRole('link',{name:'Ошибки сегодня (UTC)'})).toHaveAttribute('href','#tech-errors');
+        await expect(overview.getByText('Нет данных',{exact:true})).toHaveCount(2);
         await expect(snapshot.getByRole('heading',{name:'База данных'})).toBeVisible();
         await expect(snapshot.getByText('0012_server_errors',{exact:true})).toBeVisible();
         await expect(snapshot.getByText('Тестовый сайт',{exact:true})).toBeVisible();
@@ -36,7 +40,7 @@ test('only the owner can open the technical dashboard; figures are legible on mo
         await snapshot.locator('summary').click();
         await expect(snapshot.getByText('users',{exact:true})).toBeVisible();
         await expect(view.locator('.cabinet-nav__mobile [aria-current=page]')).toHaveText('Техника');
-        expect(await view.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+        expect(await view.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
       }else{
         expect(result?.status()).toBe(403);
         await expect(snapshot).toHaveCount(0);

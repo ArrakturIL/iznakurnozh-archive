@@ -5,11 +5,11 @@ import AuthFormEnhancer from '../components/AuthFormEnhancer.astro';
 import '../styles/account.css';
 import '../styles/cabinet.css';
 import type { PublicAccount } from '../server/account-service';
-interface Props { title: string; description?: string; account: PublicAccount | null; }
-const {title,description,account} = Astro.props;
+interface Props { title: string; description?: string; account: PublicAccount | null; clientNavigation?: boolean; }
+const {title,description,account,clientNavigation} = Astro.props;
 const currentPath = Astro.url.pathname.replace(/\/$/,'') || '/';
 ---
-<BaseLayout title={title} description={description}>
+<BaseLayout title={title} description={description} clientNavigation={clientNavigation}>
   <div class:list={["cabinet-frame", !account && "cabinet-frame--guest"]}>
     <CabinetNav account={account} currentPath={currentPath}/>
     <div class="cabinet-main"><slot /></div>

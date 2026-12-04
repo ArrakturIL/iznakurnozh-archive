@@ -10,7 +10,7 @@ extra services. It does not expose an API, raw logs, database rows or secrets.
 | Item | Measurement |
 |---|---|
 | Running release | Vercel environment and commit SHA from [system variables](https://vercel.com/docs/environment-variables/system-environment-variables#vercel_git_commit_sha), not the branch's latest commit. Missing local values are reported as unknown. |
-| Database | SQLite page count × page size, reusable pages, latest recorded migration and counts in the archive's 22 known tables. Logical database size is not billed storage. Read queries only; the page-count query was checked against the isolated Preview Turso database. |
+| Database | SQLite page count × page size, reusable pages, latest recorded migration and counts in the archive's 23 known tables after migration `0012_server_errors`. Logical database size is not billed storage. Read queries only; the page-count query was checked against the isolated Preview Turso database. |
 | Illustrations | Active bytes and files vs. the application's 4 GB upload cap (same filter as uploads). Deleted rows' retained payload is shown separately, not counted against the application cap. |
 | GitHub Actions | Direct link to the project's checks. [Standard runners are free for public repositories](https://docs.github.com/en/actions/concepts/billing-and-usage). This is not a live GitHub billing counter and does not apply if the repository becomes private or starts using billed runners. |
 
@@ -49,6 +49,22 @@ without a project or target filter. Pagination is bounded to five requests
 and a shared five-second deadline; failures never become zero or partial counts.
 Preview never sends a provider request. Before sign-off compare the live
 snapshot with the Vercel team's deployment list for the same window.
+
+## Application server errors
+
+[PR #49](https://github.com/ArrakturIL/iznakurnozh-archive/pull/49) adds an
+owner-only summary: totals for today (UTC) and seven days, plus the five most
+recent groups. It is not the provider's complete runtime log. The application
+groups server exceptions and 5xx results by UTC day, route and error signature,
+normalizes messages, caps each day at 50 distinct rows plus a catch-all, and
+prunes old rows with a 30-day cutoff. Repeats are aggregated and throttled per
+signature and warm server instance; in-memory repeats can be lost when an
+instance stops. It stores no request body, cookies or raw stack trace.
+
+The migration marker and new table were checked read-only in both databases on
+04 December; each had 23 application tables and no error rows at check time.
+No production failure was induced. The Vercel Usage link is separate from this
+summary and still opens the provider dashboard.
 
 ## Other provider metrics
 

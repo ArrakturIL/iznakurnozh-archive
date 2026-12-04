@@ -63,7 +63,8 @@
   text-decoration:none;
   transition:background-color var(--m150) var(--ease-out),color var(--m150) var(--ease-out);
 }
-.site-header .nav__item:hover{background:var(--ink);color:var(--bg)}
+.site-header .nav__item:hover,.site-header .nav__item[aria-current]{background:var(--ink);color:var(--bg)}
+.site-header .nav__item[aria-current]{font-weight:700}
 @media(max-width:640px){
   .site-header .site-header__row{padding-block:16px}
   .site-header .brand__sub{display:none}
@@ -94,8 +95,6 @@
  .site-header .brand{gap:8px;min-height:44px}
  .site-header .brand__name{font-size:18px}
  .site-header .brand__hut{width:32px;min-width:32px;height:32px;flex-basis:32px;margin-top:0;align-self:center}
- .site-header__theme .lamp{width:44px;padding:8px;justify-content:center}
- .site-header__theme .lamp__label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 }
 
 /* The desktop header historically spans the full shell width. */

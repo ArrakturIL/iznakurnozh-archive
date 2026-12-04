@@ -83,3 +83,67 @@ test('publish, edit privately, review differences and replace illustration',asyn
   for(const width of [375,1280]){await pub.setViewportSize({width,height:900});await capture(pub.locator('article.case'),'test-results/screenshots/edit-public-'+width+'.jpg');}
  }finally{await staff.close();await guest.close();}
 });
+
+test('unsaved article survives site navigation and browser Back cancellation',async({page,context})=>{
+ await context.addCookies([{name:'__Host-izna_session',value:process.env.STAMP_TEST_SESSION!,url:origin,secure:true,httpOnly:true}]);
+ await page.goto('/cabinet');
+ await page.getByRole('link',{name:'Новый материал',exact:true}).first().click();
+ const title=page.locator('#article-title'),text=page.locator('#article-text');
+ const exit=page.locator('.account-crumbs a[href="/cabinet"]');
+ await title.fill('Проверка сохранения статьи');
+ await page.locator('#article-author').fill('Локальный автор');
+ await page.locator('#article-rights input[value="own"]').check();
+ await text.fill('Текст первого сохранения.');
+ const deniedExit=page.waitForEvent('dialog',{timeout:3500}).then(async d=>{expect(d.type()).toBe('beforeunload');await d.dismiss();});
+ await Promise.all([deniedExit,exit.click({noWaitAfter:true})]);
+ await expect(page).toHaveURL(/\/cabinet\/new$/);
+ await expect(text).toHaveValue('Текст первого сохранения.');
+ const deniedBack=page.waitForEvent('dialog',{timeout:3500}).then(async d=>{expect(d.type()).toBe('beforeunload');await d.dismiss();});
+ await Promise.all([deniedBack,page.evaluate(()=>history.back())]);
+ await expect(text).toHaveValue('Текст первого сохранения.');
+});
+
+test('unsaved article edits remain dirty after an older save and can be retried',async({page,context})=>{
+ await context.addCookies([{name:'__Host-izna_session',value:process.env.STAMP_TEST_SESSION!,url:origin,secure:true,httpOnly:true}]);
+ await page.goto('/cabinet/new');
+ const text=page.locator('#article-text');
+ const save=page.locator('[data-save-draft]'),submit=page.locator('[data-submit-article]');
+ const status=page.locator('[data-article-status]'),exit=page.locator('.account-crumbs a[href="/cabinet"]');
+ await page.locator('#article-title').fill('Проверка сохранения статьи');
+ await page.locator('#article-author').fill('Локальный автор');
+ await page.locator('#rubric').selectOption('history');
+ await page.locator('#article-rights input[value="own"]').check();
+ await text.fill('Текст первого сохранения.');
+ let unblock!:()=>void;
+ const blocked=new Promise<void>(r=>{unblock=r;});
+ await page.route('**/api/articles',async route=>{
+  if(route.request().method()==='POST'){await blocked;await route.continue();}
+  else await route.continue();
+ });
+ try{
+  await save.click();
+  await expect(status).toHaveText('Сохранение черновика…');
+  await expect(submit).toBeDisabled();
+  await text.fill('Правка во время сохранения.');
+ }finally{unblock();}
+ await expect(page).toHaveURL(/\/cabinet\/new\?id=/);
+ await expect(save).toBeEnabled();
+ await expect(submit).toBeDisabled();
+ await expect(status).toContainText('несохранённые изменения');
+ await expect(text).toHaveValue('Правка во время сохранения.');
+ const id=new URL(page.url()).searchParams.get('id');
+ await page.route('**/api/articles/'+id,async route=>{await route.abort('failed');},{times:1});
+ await save.click();
+ await expect(status).toHaveText('Не удалось связаться с сервером. Текст остался в редакторе. Повтори сохранение.');
+ await expect(text).toHaveValue('Правка во время сохранения.');
+ await expect(submit).toBeDisabled();
+ await save.click();
+ await expect(status).toContainText('Сохранено в');
+ await expect(submit).toBeEnabled();
+ await exit.click();
+ await expect(page).toHaveURL(/\/cabinet\/?$/);
+ await page.goto('/cabinet/new?id='+id);
+ await expect(text).toHaveValue('Правка во время сохранения.');
+ await submit.click();
+ await expect(page).toHaveURL(/\/cabinet\/?$/);
+});

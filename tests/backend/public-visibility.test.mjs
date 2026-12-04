@@ -7,6 +7,7 @@ import {createClient} from '@libsql/client';
 import {
  getPublishedArticle,listPublishedArticles,searchPublishedArticles,
 } from '../../src/server/public-articles.ts';
+import {archiveReturnPath} from '../../src/server/archive-navigation.ts';
 import {publishedArticlePaths} from '../../src/server/public-sitemap.ts';
 
 test('hidden, removed and unverified texts never appear in article, search, author list or sitemap',async t=>{
@@ -51,4 +52,30 @@ test('hidden, removed and unverified texts never appear in article, search, auth
  await db.execute({sql:"UPDATE articles SET status='published',rights_verified_at=NULL WHERE id=?",args:[id]});
  assert.equal(await getPublishedArticle(db,id),null);
  assert.deepEqual(await publishedArticlePaths(db),[]);
+});
+
+test('search folds Cyrillic case in titles, bodies and authors and treats glob characters literally',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'izna-cyrillic-'));
+ const db=createClient({url:'file:'+join(dir,'public.sqlite')});
+ t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
+ for (const name of ['0001_initial','0004_author_profiles','0006_rubrics']) await db.executeMultiple(readFileSync('db/migrations/'+name+'.sql','utf8'));
+ await db.execute("INSERT INTO users(id,login,email,password_hash) VALUES('writer','writer','writer@example.org','testhash')");
+ await db.execute(`INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,rights_verified_by,rights_verified_at,published_at,status,rubric_slug)
+  VALUES('00000000-0000-4000-8000-000000000001','writer','Ёж и CHaT','СтЕпАн','ПеРеКрЁсТоК [*?]','own','writer','2026-11-01','2026-11-01','published','history'),
+  ('00000000-0000-4000-8000-000000000002','writer','Еж и чаты','Автор','Другое','own','writer','2026-11-02','2026-11-02','published',NULL)`);
+ for(const query of ['ёж','ЁЖ И chat','перекрёсток','СТЕПАН','[*?]']){
+  assert.deepEqual((await searchPublishedArticles(db,{query,rubric:'history',year:'2026'})).map(row=>row.title),['Ёж и CHaT']);
+ }
+ assert.deepEqual((await searchPublishedArticles(db,{query:'ЕЖ'})).map(row=>row.title),['Еж и чаты']);
+ assert.deepEqual(await searchPublishedArticles(db,{query:'[Ёё]'}),[]);
+ assert.deepEqual(await searchPublishedArticles(db,{query:'%'}),[]);
+});
+
+
+test('article return navigation accepts only catalogue routes and public filters',()=>{
+ assert.equal(archiveReturnPath('/archive/r/history/?year=2025&sort=old&private=1'),'/archive/r/history?year=2025&sort=old#archive-results');
+ assert.equal(archiveReturnPath('/archive/p/private-id'),null);
+ assert.equal(archiveReturnPath('/archive/../cabinet'),null);
+ assert.equal(archiveReturnPath('//other.example/archive'),null);
+ assert.equal(archiveReturnPath('https://other.example/archive'),null);
 });

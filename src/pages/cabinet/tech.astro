@@ -83,6 +83,15 @@ const pct=percent===null?null:percent>0&&percent<0.01?'< 0,01%':new Intl.NumberF
       <div class="tech-grid" data-tech-snapshot>
         <p class="tech-refresh"><span>Снимок: <time datetime={snapshot.checkedAt}>{displayTime(snapshot.checkedAt)}</time></span>
           <a class="ui-text-link" href="/cabinet/tech" data-astro-reload>Обновить сводку</a></p>
+        <section class="tech-panel tech-overview" aria-labelledby="tech-overview">
+          <h2 id="tech-overview">Коротко</h2>
+          <dl class="tech-overview__values">
+            <div><dt><a class="ui-text-link" href="#tech-errors">Ошибки сегодня (UTC)</a></dt><dd>{num(errors?.today)}</dd></div>
+            <div><dt><a class="ui-text-link" href="#tech-media">Иллюстрации</a></dt><dd>{pct ?? missing}</dd></div>
+            <div><dt><a class="ui-text-link" href="#tech-vercel">Деплои за 24 часа</a></dt><dd>{deployments?.state==='available'?num(deployments.deployments):missing}</dd></div>
+            <div><dt><a class="ui-text-link" href="#tech-turso">Размер по Turso</a></dt><dd>{turso?.state==='available'?bytes(turso.storageBytes):missing}</dd></div>
+          </dl>
+        </section>
         <section class="tech-panel" aria-labelledby="tech-release">
           <h2 id="tech-release">Версия сайта</h2>
           <dl class="tech-values">
@@ -162,6 +171,14 @@ const pct=percent===null?null:percent>0&&percent<0.01?'< 0,01%':new Intl.NumberF
 .tech-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 260px),1fr));gap:var(--space-4)}
 .tech-refresh {grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2);margin:0;color:var(--muted);font:var(--type-meta);align-items:center}
 .tech-panel {background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:var(--space-4);min-width:0;overflow-wrap:anywhere}
+.tech-overview {grid-column:1/-1}
+.tech-overview__values {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--space-3);margin:0}
+.tech-overview__values div {min-width:0;border-inline-start:2px solid var(--line);padding-inline-start:var(--space-2)}
+.tech-overview__values dt {font:var(--type-meta)}
+.tech-overview__values dd {margin:var(--space-1) 0 0;font:var(--type-section);font-variant-numeric:tabular-nums}
+@media (max-width:767px) {
+  .tech-overview__values {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
 .tech-panel h2,.tech-counts summary {font:var(--type-section);margin:0 0 var(--space-3)}
 .tech-values {display:grid;gap:var(--space-2);margin:0}
 .tech-values div {display:grid;gap:var(--space-1);grid-template-columns:minmax(0,1fr) minmax(0,1fr);border-bottom:1px solid var(--line);padding-block:var(--space-2);align-items:baseline}

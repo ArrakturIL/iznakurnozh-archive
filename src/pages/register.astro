@@ -26,7 +26,9 @@ const enabled = authEnabled();
         <div class="account-panel__top"><span>Личное дело</span><span>Новый автор</span></div>
         <h2 id="register-heading" class="account-panel__title">Заполнить анкету</h2>
         <p class="account-note account-note--important" role="status">{enabled ? 'Укажи логин, электронную почту и пароль. После регистрации откроется личный кабинет.' : 'Регистрация сейчас недоступна. Попробуй позже.'}</p>
-        <form class="account-fields" data-auth-api="/api/auth/register" onsubmit="return false" autocomplete="on">
+        <form class="account-fields" data-auth-api="/api/auth/register" data-auth-registration-enabled={String(enabled)} method="post" action="/api/auth/register" onsubmit="return false" autocomplete="on">
+          {enabled && <p class="account-note" data-auth-readiness>Если форма не загрузилась, обновите страницу и убедитесь, что JavaScript включён. Регистрация недоступна, пока форма не готова.</p>}
+          <fieldset class="account-fields registration-controls" data-auth-registration-controls disabled={enabled}>
           <div class="account-field">
             <label class="account-field__label" for="register-username">Логин (обязательно)</label>
             <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="64" required  aria-describedby="register-username-hint register-username-error" /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span><FieldHint id="register-username-hint">Логин будет вашим отображаемым именем в архиве. Не указывайте здесь электронную почту.</FieldHint><FieldError id="register-username-error" hidden/>
@@ -43,8 +45,9 @@ const enabled = authEnabled();
             <label class="account-field__label" for="register-password-confirm">Повторите пароль (обязательно)</label>
             <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" maxlength="256" required  aria-describedby="register-password-confirm-error" /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span><FieldError id="register-password-confirm-error" hidden/>
           </div>
+          </fieldset>
           <div class="account-form__actions">
-            <Button type="submit" disabled={!enabled}>Оформить пропуск</Button>
+            <Button type="submit" disabled>Оформить пропуск</Button>
             <TextLink class="ui-text-link--target" href="/login">Пропуск уже есть? Ко входу</TextLink>
           </div>
         </form>
@@ -60,3 +63,7 @@ const enabled = authEnabled();
   <AuthCaretEnhancer />
   <AuthFormEnhancer />
 </BaseLayout>
+
+<style>
+  .registration-controls{border:0;margin:0;padding:0;min-inline-size:0}
+</style>

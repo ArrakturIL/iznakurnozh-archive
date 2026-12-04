@@ -44,8 +44,10 @@ const assignable: Role[] = ['user','moderator','admin'];
     <header class="account-head"><h1 class="account-title">Пользователи</h1><p class="account-intro">Здесь можно изменить роли и доступ. Все действия записываются в журнал.</p></header>
     {!allowed||unavailable?<AccessState title="Доступ ограничен" type={unavailable?'unavailable':'restricted'} description={unavailable?'Сервис временно недоступен.':'Управление доступно администратору и владельцу.'}/>:<>
       {showPresence && <p class="account-field__hint">Активны за последние 5 минут: <strong>{activeCount}</strong></p>}
-      <Field id="users-search" label="Найти по логину" type="search" placeholder="Имя пользователя" autocomplete="off"/>
-      {users.length?<div class="account-panel cabinet-table-wrap">
+      {users.length?<div class="cabinet-user-list" data-user-list>
+        <Field id="users-search" label="Найти по логину" type="search" placeholder="Имя пользователя" autocomplete="off"/>
+        <p class="account-field__hint" role="status" data-user-search-status></p>
+        <div class="account-panel cabinet-table-wrap" data-user-results>
         <table class="cabinet-table"><thead><tr><th scope="col">Логин</th><th scope="col">Роль</th><th scope="col">Статус</th><th scope="col">Регистрация</th>{showPresence && <th scope="col">Был</th>}<th scope="col">Действия</th></tr></thead><tbody>
           {users.map(user=>{
             const seen = showPresence ? formatLastSeen(user.lastSeenAt ?? null, snapshot) : null;
@@ -76,6 +78,7 @@ const assignable: Role[] = ['user','moderator','admin'];
             </td>
           </tr>;})}
         </tbody></table>
+        </div>
       </div>:<EmptyState title="Пользователей нет" description="Здесь появятся зарегистрированные пользователи."/>}
     </>}
   </div>
@@ -90,15 +93,26 @@ const assignable: Role[] = ['user','moderator','admin'];
   <RoleManagementEnhancer/>
   <script>
     function bindUsersUI(){
-      const input=document.getElementById('users-search');
-      if(input instanceof HTMLInputElement && !input.dataset.bound){
+      const list=document.querySelector<HTMLElement>('[data-user-list]');
+      const input=list?.querySelector<HTMLInputElement>('#users-search');
+      if(list && input && !input.dataset.bound){
         input.dataset.bound='true';
-        input.addEventListener('input',()=>{
+        const rows=list.querySelectorAll<HTMLElement>('[data-user-row]');
+        const status=list.querySelector<HTMLElement>('[data-user-search-status]');
+        const results=list.querySelector<HTMLElement>('[data-user-results]');
+        const filter=()=>{
           const query=input.value.trim().toLocaleLowerCase('ru-RU');
-          document.querySelectorAll<HTMLElement>('[data-user-row]').forEach(row=>{
-            row.hidden=!(row.dataset.login??'').includes(query);
+          let matches=0;
+          rows.forEach(row=>{
+            const match=(row.dataset.login??'').includes(query);
+            row.hidden=!match;
+            if(match) matches++;
           });
-        });
+          if(results) results.hidden=matches===0;
+          if(status) status.textContent=matches===0?'Пользователи не найдены. Проверьте логин или очистите поиск.':'';
+        };
+        input.addEventListener('input',filter);
+        filter();
       }
       document.querySelectorAll<HTMLButtonElement>('[data-role-cancel]').forEach(button=>{
         if(button.dataset.bound)return;button.dataset.bound='true';
@@ -110,6 +124,12 @@ const assignable: Role[] = ['user','moderator','admin'];
   </script>
 </CabinetLayout>
 <style>
+  .cabinet-user-list [data-user-results][hidden] {display:none}
+  @media (max-width:767px) {
+    .cabinet-user-list td[data-label="Действия"] {grid-template-columns:minmax(0,1fr)}
+    .cabinet-user-list .cabinet-user-actions {min-width:0}
+  }
+
   .user-presence-recent::before {
     content: '';
     display: inline-block;

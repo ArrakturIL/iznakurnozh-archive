@@ -11,12 +11,15 @@ import {formatRuDate} from '../../../lib/ru-date';
 import { can } from '../../../server/roles';
 import { database } from '../../../server/db';
 import { getPublishedArticle, publicArchiveEnabled } from '../../../server/public-articles';
+import { archiveReturnPath } from '../../../server/archive-navigation';
 import { authorForPublishedArticle } from '../../../server/profile-service';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control', 'no-store');
 Astro.response.headers.set('X-Robots-Tag', 'noindex');
 const id = Astro.params.id ?? '';
+const resultsPath = archiveReturnPath(Astro.url.searchParams.get('from'));
+let unavailable = false;
 let article = null;
 let editedAt:string|null=null;
 let media:Awaited<ReturnType<typeof listPublishedMedia>>=[];
@@ -35,18 +38,19 @@ if (publicArchiveEnabled()) {
       }
       await tx.commit();
     }catch(e){await tx.rollback().catch(()=>{});throw e;}
-  } catch { article=null;media=[];author=null;Astro.response.status=503; }
+  } catch { article=null;media=[];author=null;unavailable=true;Astro.response.status=503; }
 }
 if (article && sessionCookieValue(Astro.request)) {
   const account = await getActiveAccount(database(),sessionCookieValue(Astro.request)).catch(()=>null);
   staff = !!account && can(account.role,'article:review');
   Astro.response.headers.set('Cache-Control','private, no-store');
 }
-if (!article && Astro.response.status !== 503) Astro.response.status = 404;
-if (article) Astro.response.headers.delete('X-Robots-Tag');
+if (!article && !unavailable) Astro.response.status = 404;
+if (article || unavailable) Astro.response.headers.delete('X-Robots-Tag');
 ---
-<BaseLayout title={article ? `${article.title} — Изнакурнож` : 'Материал недоступен — Изнакурнож'}>
+<BaseLayout title={article ? `${article.title} — Изнакурнож` : unavailable ? 'Материал временно недоступен — Изнакурнож' : 'Материал недоступен — Изнакурнож'} canonicalPath={article ? '/archive/p/'+article.id : undefined}>
   <div class="crumbs"><a href="/">Главная</a> / <a href="/archive">Архив</a> / Материал</div>
+  {resultsPath && <p class="case__return"><a href={resultsPath}>Вернуться к результатам</a></p>}
   {article ? (
     <article class="case">
       <div class="case__tab">Архивный материал</div>
@@ -68,8 +72,8 @@ if (article) Astro.response.headers.delete('X-Robots-Tag');
     </article>
   ) : (
     <section class="case">
-      <h1 class="post__title">Материал недоступен</h1>
-      <p>Публикация не найдена либо была скрыта.</p>
+      <h1 class="post__title">{unavailable ? 'Материал временно недоступен' : 'Материал недоступен'}</h1>
+      {unavailable ? <p role="status">Не удалось загрузить публикацию. Попробуй обновить страницу позже.</p> : <p>Публикация не найдена либо была скрыта.</p>}
     </section>
   )}
 </BaseLayout>

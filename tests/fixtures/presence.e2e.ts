@@ -57,3 +57,26 @@ test('public reading records activity, private management shows it only to the o
     await expect(page.locator('td[data-label="Был"]')).toHaveCount(0);
   } finally { db.close(); }
 });
+
+test('an owner can filter users and use the role controls without overflow at 320px', async ({browser}) => {
+  const context = await browser.newContext({baseURL: site, ignoreHTTPSErrors: true, viewport: {width: 320, height: 820}});
+  try {
+    await context.addCookies([{name:'__Host-izna_session', value: process.env.PRESENCE_TEST_OWNER_SESSION!, url: site, secure:true,httpOnly:true,sameSite:'Lax'}]);
+    const page = await context.newPage();
+    await page.goto('/cabinet/users');
+    const search = page.getByRole('searchbox',{name:'Найти по логину'});
+    const firstRow = page.locator('[data-user-row][data-login="stamp-test"]');
+    await search.fill('нет-такого-логина');
+    await expect(page.locator('[data-user-search-status]')).toHaveText(/Пользователи не найдены/);
+    await expect(page.locator('[data-user-results]')).toBeHidden();
+    await search.fill(' STAMP-TEST ');
+    await expect(firstRow).toBeVisible();
+    await expect(page.locator('[data-user-row]:visible')).toHaveCount(1);
+    await expect(page.locator('[data-user-search-status]')).toBeEmpty();
+    await firstRow.getByText('Изменить роль', {exact:true}).click();
+    await expect(firstRow.getByRole('button',{name:'Сохранить роль'})).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    await search.clear();
+    expect(await page.locator('[data-user-row]:visible').count()).toBeGreaterThan(1);
+  } finally { await context.close(); }
+});

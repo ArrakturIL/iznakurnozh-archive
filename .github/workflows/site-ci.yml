@@ -68,7 +68,7 @@ jobs:
       - name: Test published article edits and withdrawal on fresh and seeded SQLite
         run: node --experimental-strip-types --test tests/backend/article-edits.test.mjs
       - name: Test Russian noun agreement
-        run: node --experimental-strip-types --test tests/backend/plurals.test.mjs
+        run: node --experimental-strip-types --test tests/backend/plurals.test.mjs tests/backend/home-counters.test.mjs
       - name: Test figure grouping and Russian dates
         run: node --experimental-strip-types --test tests/backend/article-view-polish.test.mjs
       - name: Test editable site pages, escaping and revision audit

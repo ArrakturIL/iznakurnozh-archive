@@ -61,3 +61,30 @@ test('site page permissions, live preview, save, conflict, revert, original publ
   }
  }finally{await guest.close();await moderator.close();}
 });
+
+test('unsaved site page survives cancelled navigation and retries a broken response',async({page,context})=>{
+ const origin='https://localhost:4322';
+ await context.addCookies([{name:'__Host-izna_session',value:process.env.MEDIA_TEST_STAFF_SESSION!,url:origin,secure:true,httpOnly:true}]);
+ await page.goto('/about');
+ await page.getByRole('link',{name:'Править',exact:true}).click();
+ const title=page.locator('#page-title'),exit=page.locator('.account-crumbs a[href="/cabinet/pages"]');
+ const save=page.getByRole('button',{name:'Сохранить страницу'}),status=page.locator('[data-page-status]');
+ await title.fill('Черновик страницы не должен исчезнуть');
+ const deniedExit=page.waitForEvent('dialog',{timeout:3500}).then(async d=>{expect(d.type()).toBe('beforeunload');await d.dismiss();});
+ await Promise.all([deniedExit,exit.click({noWaitAfter:true})]);
+ await expect(page).toHaveURL(/\/cabinet\/pages\/about$/);
+ await expect(title).toHaveValue('Черновик страницы не должен исчезнуть');
+ const deniedBack=page.waitForEvent('dialog',{timeout:3500}).then(async d=>{expect(d.type()).toBe('beforeunload');await d.dismiss();});
+ await Promise.all([deniedBack,page.evaluate(()=>history.back())]);
+ await expect(page).toHaveURL(/\/cabinet\/pages\/about$/);
+ await expect(title).toHaveValue('Черновик страницы не должен исчезнуть');
+ await page.route('**/api/pages/about',async route=>{await route.fulfill({status:502,contentType:'text/html',body:'<h1>Bad Gateway</h1>'});},{times:1});
+ await save.click();
+ await expect(status).toHaveText('Сервер прислал неожиданный ответ. Текст остался в редакторе. Повтори сохранение.');
+ await expect(title).toHaveValue('Черновик страницы не должен исчезнуть');
+ await expect(title).toBeEditable();
+ await save.click();
+ await expect(status).toContainText('Сохранено · версия');
+ await exit.click();
+ await expect(page).toHaveURL(/\/cabinet\/pages$/);
+});
