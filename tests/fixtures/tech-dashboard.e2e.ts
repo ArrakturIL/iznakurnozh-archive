@@ -21,13 +21,15 @@ test('only the owner can open the technical dashboard; figures are legible on mo
         expect(result?.status()).toBe(200);
         await expect(snapshot).toBeVisible();
         await expect(snapshot.getByRole('heading',{name:'База данных'})).toBeVisible();
-        await expect(snapshot.getByText('0011_user_last_seen',{exact:true})).toBeVisible();
+        await expect(snapshot.getByText('0012_server_errors',{exact:true})).toBeVisible();
         await expect(snapshot.getByText('Тестовый сайт',{exact:true})).toBeVisible();
         await expect(snapshot.getByRole('link',{name:'a'.repeat(40)})).toBeVisible();
         const vercel=snapshot.getByRole('region',{name:'Vercel',exact:true});
         await expect(vercel.getByText('Доступ на чтение не настроен',{exact:true})).toBeVisible();
-        await expect(vercel.getByRole('link',{name:'Расход команды в Vercel'})).toHaveAttribute('href','https://vercel.com/nemo-3e05/usage');
-        await expect(vercel.getByRole('link',{name:'Открыть журнал Vercel'})).toHaveAttribute('href','https://vercel.com/nemo-3e05/iznakurnozh-archive/logs');
+        await expect(vercel.getByRole('link',{name:'Расход в Vercel'})).toHaveAttribute('href',/^https:\/\/vercel\.com\/d\?to=%2F%5Bteam%5D%2F%7E%2Fusage/);
+        const errors=snapshot.getByRole('region',{name:'Ошибки сайта'});
+        await expect(errors.getByText('Сегодня (UTC)',{exact:true})).toBeVisible();
+        await expect(errors.getByRole('link',{name:'Журнал Vercel за последний час'})).toHaveAttribute('href','https://vercel.com/nemo-3e05/iznakurnozh-archive/logs');
         const turso=snapshot.getByRole('region',{name:'Turso: расход базы архива'});
         await expect(turso.getByText('Нет данных',{exact:true})).toHaveCount(3);
         await expect(turso.getByText('Доступ на чтение не настроен.',{exact:true})).toBeVisible();

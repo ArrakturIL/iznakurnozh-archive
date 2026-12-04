@@ -48,9 +48,11 @@ const displayTime=(value:string)=>{
 const envNames={production:'Рабочий сайт',preview:'Тестовый сайт',development:'Локальная разработка'} as const;
 const vercelTeam='https://vercel.com/nemo-3e05';
 const vercel=vercelTeam+'/iznakurnozh-archive';
+const vercelUsage='https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fusage&title=Usage';
 const github='https://github.com/ArrakturIL/iznakurnozh-archive';
 const turso=snapshot?.turso;
 const deployments=snapshot?.vercel;
+const errors=snapshot?.errors;
 if(turso?.state==='unavailable'){
   const failure=turso.failure;
   console.warn('[tech-dashboard] Turso usage:', failure.kind, failure.kind==='http'?failure.status:'');
@@ -113,11 +115,22 @@ const pct=percent===null?null:percent>0&&percent<0.01?'< 0,01%':new Intl.NumberF
           <h2 id="tech-vercel">Vercel</h2>
           <dl class="tech-values">
             <div><dt>Деплои за последние 24 часа</dt><dd>{deployments?.state==='available'?num(deployments.deployments):providerStatus(deployments)}</dd></div>
-            <div><dt>Передача данных</dt><dd><TextLink href={vercelTeam+'/usage'}>Расход команды в Vercel</TextLink></dd></div>
-            <div><dt>Ошибки функций архива</dt><dd><TextLink href={vercel+'/logs'}>Открыть журнал Vercel</TextLink></dd></div>
           </dl>
-          <p class="tech-note">Счётчик показывает деплои, которые видит интеграция в команде; это не остаток квоты. На Hobby Vercel хранит журнал функций один час.</p>
-          <div class="tech-links"><TextLink href={vercel+'/deployments'}>Деплои архива</TextLink><TextLink href="https://vercel.com/docs/limits">Лимиты Vercel</TextLink></div>
+          <p class="tech-note">Деплои за сутки при лимите Hobby — 100. Передачу данных и вызовы функций Vercel на Hobby по API не отдаёт: только в разделе «Usage».</p>
+          <div class="tech-links"><TextLink href={vercel+'/deployments'}>Деплои архива</TextLink><TextLink href={vercelUsage}>Расход в Vercel</TextLink><TextLink href="https://vercel.com/docs/limits">Лимиты Vercel</TextLink></div>
+        </section>
+        <section class="tech-panel" aria-labelledby="tech-errors">
+          <h2 id="tech-errors">Ошибки сайта</h2>
+          {errors?<dl class="tech-values">
+            <div><dt>Сегодня (UTC)</dt><dd>{num(errors.today)}</dd></div>
+            <div><dt>За 7 дней</dt><dd>{num(errors.week)}</dd></div>
+          </dl>:<p class="tech-note">Журнал ошибок недоступен: таблица ещё не создана или база не ответила.</p>}
+          {errors&&errors.recent.length>0&&<ul class="tech-errors">{errors.recent.map(row=><li>
+            <div class="tech-errors__head"><code>{row.route==='*'?'разные адреса':row.route}</code><span>{num(row.count)} × · <time datetime={row.lastAt}>{displayTime(row.lastAt)}</time></span></div>
+            <div class="tech-errors__what">{row.kind}{row.message&&': '+row.message}</div>
+          </li>)}</ul>}
+          <p class="tech-note">Сайт сам записывает сбои: адрес, тип и текст без личных данных. Повторы одной ошибки складываются в один счётчик, за сутки — не больше 50 разных строк, хранятся 30 дней. Число может быть чуть меньше реального: последние повторы за минуту иногда не успевают записаться.</p>
+          <TextLink href={vercel+'/logs'}>Журнал Vercel за последний час</TextLink>
         </section>
         <section class="tech-panel" aria-labelledby="tech-turso">
           <h2 id="tech-turso">Turso: расход базы архива</h2>
@@ -160,6 +173,10 @@ const pct=percent===null?null:percent>0&&percent<0.01?'< 0,01%':new Intl.NumberF
 .tech-table-list div {grid-template-columns:minmax(0,1fr) auto}
 .tech-note {font:var(--type-meta);color:var(--muted);margin:var(--space-3) 0 var(--space-2)}
 .tech-links {display:flex;flex-wrap:wrap;gap:var(--space-2) var(--space-3);margin-top:var(--space-2)}
+.tech-errors {list-style:none;margin:var(--space-3) 0 0;padding:0;display:grid;gap:var(--space-2)}
+.tech-errors li {border-bottom:1px solid var(--line);padding-block:var(--space-2);display:grid;gap:var(--space-1)}
+.tech-errors__head {display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-2);font:var(--type-meta);color:var(--muted)}
+.tech-errors__what {overflow-wrap:anywhere}
 .tech-meter {display:block;font:var(--type-meta);color:var(--muted);margin-top:var(--space-3)}
 .tech-meter meter {display:block;width:100%;margin-top:var(--space-1)}
 </style>
