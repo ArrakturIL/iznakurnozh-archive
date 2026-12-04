@@ -3,6 +3,7 @@
 ---
 <script>
   import {canonicalMediaBody} from '../lib/media';
+  import {editorNavigationWarning,requestEditorJson} from '../lib/editor-client';
   interface SavedArticle {
     id: string;
     version: number;
@@ -13,33 +14,37 @@
       if (form.dataset.articleReady === 'true') return;
       form.dataset.articleReady = 'true';
       const status = form.parentElement?.querySelector<HTMLElement>('[data-article-status]');
+      const fieldset = form.querySelector<HTMLFieldSetElement>('fieldset');
       const save = form.querySelector<HTMLButtonElement>('[data-save-draft]');
       const submit = form.querySelector<HTMLButtonElement>('[data-submit-article]');
-      if (!status || !save || !submit || form.dataset.editorEditable==='false') return;
+      if (!status || !fieldset || !save || !submit || form.dataset.editorEditable==='false') return;
       const editId=form.dataset.editId||'';
       let articleId = form.dataset.articleId || '';
       let version = Number(form.dataset.articleVersion || '0');
       let dirty = false;
       let saving=false;
+      let submitting=false;
+      let inputRevision=0;
+      const warnOnLeave=editorNavigationWarning();
       const mediaBusy=()=>form.dataset.mediaBusy==='true';
       const mediaPending=()=>form.dataset.mediaHasPending==='true';
       const mediaFailed=()=>form.dataset.mediaFailed==='true';
-      const syncSubmit=()=>{submit.disabled=dirty||saving||!articleId||!version||mediaBusy()||mediaPending()||mediaFailed();};
-      form.addEventListener('media:state',syncSubmit);
-      const warnUnsaved = (event: BeforeUnloadEvent) => {
-        if (dirty) { event.preventDefault(); event.returnValue = ''; }
+      const syncSubmit=()=>{
+        const pending=dirty||saving||submitting||mediaBusy()||mediaPending()||mediaFailed();
+        submit.disabled=pending||!articleId||!version;
+        warnOnLeave(pending);
       };
-      window.addEventListener('beforeunload', warnUnsaved);
-      document.addEventListener('astro:before-swap', () => window.removeEventListener('beforeunload', warnUnsaved), {once:true});
+      form.addEventListener('media:state',syncSubmit);
 
-      async function send(url: string, method: 'POST' | 'PATCH', value: object): Promise<SavedArticle> {
-        const response = await fetch(url, {
+      async function send(url: string, method: 'POST' | 'PATCH', value: object, retry: string): Promise<SavedArticle> {
+        const {response,result}=await requestEditorJson<{error?:string;article?:SavedArticle}>(url, {
           method, credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(value),
-        });
-        const result: { error?: string; article?: SavedArticle } = await response.json();
-        if (!response.ok || !result.article) throw new Error(result.error ?? 'Не удалось выполнить действие.');
+        }, retry);
+        if (!response.ok || !result.article || typeof result.article.id!=='string' || !Number.isSafeInteger(result.article.version)) {
+          throw new Error(result.error || 'Не удалось выполнить действие. Текст остался в редакторе. ' + retry);
+        }
         return result.article;
       }
 
@@ -64,7 +69,7 @@
         if (!submit || !status) return;
         if (event.target instanceof Element && event.target.closest('[data-media-panel]')) return;
         if(event.target instanceof HTMLInputElement||event.target instanceof HTMLTextAreaElement)clearLocal(event.target.name);
-        dirty = true; submit.disabled = true; status.textContent = 'Есть несохранённые изменения';
+        inputRevision++; dirty = true; syncSubmit(); status.textContent = 'Есть несохранённые изменения';
       }
       form.addEventListener('input', markDirty);
       form.addEventListener('change', markDirty);
@@ -86,6 +91,7 @@
           status.textContent = message;
           throw new Error(message);
         }
+        const sentRevision=inputRevision;
         saving=true;save.disabled = true;
         syncSubmit();
         status.textContent = 'Сохранение черновика…';
@@ -93,16 +99,19 @@
           const article = await send(
             editId ? `/api/articles/${encodeURIComponent(articleId)}/edit` : articleId ? `/api/articles/${encodeURIComponent(articleId)}` : '/api/articles',
             editId?'POST':articleId ? 'PATCH' : 'POST', { ...payload(), ...(articleId ? { version } : {}), ...(editId?{editId,action:'save'}:{}) },
+            'Повтори сохранение.',
           );
           articleId = article.id;
           version = article.version;
           form.dataset.articleId=articleId;
           form.dataset.articleVersion=String(version);
           if(editId)document.querySelectorAll<HTMLElement>('[data-edit-actions]').forEach(box=>{if(box.dataset.editId===editId)box.dataset.editVersion=String(version);});
-          dirty = false;
-          status.textContent = 'Сохранено в ' + new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
+          // The returned version belongs to the sent snapshot, not any newer edits.
+          dirty = inputRevision!==sentRevision;
+          status.textContent = dirty ? 'Есть несохранённые изменения. Сохрани ещё раз.' :
+            'Сохранено в ' + new Date().toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});
           syncSubmit();
-          history.replaceState(null, '', '/cabinet/new?id=' + encodeURIComponent(articleId));
+          history.replaceState(history.state, '', '/cabinet/new?id=' + encodeURIComponent(articleId));
           form.dispatchEvent(new CustomEvent('article:saved'));
           return articleId;
         } catch (error) {
@@ -120,18 +129,26 @@
       (form as HTMLFormElement & { saveArticleDraft?: () => Promise<string> }).saveArticleDraft = saveDraft;
 
       submit.addEventListener('click', async () => {
-        if (!articleId || !version || submit.disabled||mediaBusy()||mediaPending()||mediaFailed()||dirty||saving) return;
+        if (!articleId || !version || submit.disabled||mediaBusy()||mediaPending()||mediaFailed()||dirty||saving||submitting) return;
+        submitting=true;
+        // Lock the editable fields, but leave the live status exposed and focused.
+        fieldset.disabled=true;
         save.disabled = true;
-        submit.disabled = true;
+        syncSubmit();
         status.textContent = 'Отправка на проверку…';
+        status.focus({preventScroll:true});
         try {
-          await send(`/api/articles/${encodeURIComponent(articleId)}/${editId?'edit':'submit'}`, 'POST', {version,...(editId?{editId,action:'submit'}:{})});
+          await send(`/api/articles/${encodeURIComponent(articleId)}/${editId?'edit':'submit'}`, 'POST', {version,...(editId?{editId,action:'submit'}:{})}, 'Повтори отправку.');
           dirty = false;
+          warnOnLeave(false);
           window.location.assign('/cabinet');
         } catch (error) {
           status.textContent = error instanceof Error ? error.message : 'Не удалось отправить статью.';
+          submitting=false;
+          fieldset.disabled=false;
           save.disabled = false;
           syncSubmit();
+          submit.focus({preventScroll:true});
         }
       });
       syncSubmit();

@@ -5,11 +5,12 @@
   function bindAccountForms() {
     document.querySelectorAll<HTMLFormElement>('form[data-auth-api]').forEach((form) => {
       if (form.dataset.authBound === 'true') return;
-      form.dataset.authBound = 'true';
       const endpoint = form.dataset.authApi;
       const status = form.parentElement?.querySelector<HTMLElement>('[data-auth-status]');
       const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
       if (!endpoint || !status || !submit) return;
+      const readiness = form.querySelector<HTMLElement>('[data-auth-readiness]');
+      const controls = form.querySelector<HTMLFieldSetElement>('[data-auth-registration-controls]');
       const clearError=(input:HTMLInputElement)=>{input.removeAttribute('aria-invalid');const error=document.getElementById(input.id+'-error');if(error){error.textContent='';error.hidden=true;}};
       form.querySelectorAll<HTMLInputElement>('input[id]').forEach(input=>input.addEventListener('input',()=>clearError(input)));
       form.addEventListener('submit', async (event) => {
@@ -49,6 +50,12 @@
           submit.disabled = false;
         }
       });
+      form.dataset.authBound = 'true';
+      if (form.dataset.authRegistrationEnabled === 'true' && controls && readiness) {
+        controls.disabled = false;
+        submit.disabled = false;
+        readiness.hidden = true;
+      }
     });
   }
   document.addEventListener('astro:page-load', bindAccountForms);

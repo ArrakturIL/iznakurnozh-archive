@@ -65,15 +65,18 @@ export async function searchPublishedArticles(
   let where = publicPredicate;
   if (options.rubric) { where += ' AND a.rubric_slug=?'; args.push(options.rubric); }
   if (query) {
-    const escapeLike = (text: string) => text.replaceAll('\\','\\\\')
-      .replaceAll('%','\\%').replaceAll('_','\\_');
-    const raw = '%' + escapeLike(query) + '%';
-    const lower = '%' + escapeLike(query.toLocaleLowerCase('ru')) + '%';
-    // libSQL lower() only folds ASCII; preserve exact-case Unicode matches too.
-    where += " AND ((lower(a.title) LIKE ? ESCAPE '\\' OR a.title LIKE ? ESCAPE '\\') OR " +
-      "(lower(a.body) LIKE ? ESCAPE '\\' OR a.body LIKE ? ESCAPE '\\') OR " +
-      "(lower(" + authorName + ") LIKE ? ESCAPE '\\' OR (" + authorName + ") LIKE ? ESCAPE '\\'))";
-    args.push(lower,raw,lower,raw,lower,raw);
+    // SQLite LIKE only folds ASCII; parameterized GLOB classes match both
+    // simple Unicode cases (including Ё) without a migration or client-side scan.
+    const pattern = '*' + [...query].map(character => {
+      const lower = character.toLocaleLowerCase('ru');
+      const upper = character.toLocaleUpperCase('ru');
+      if (lower !== upper && [...lower].length === 1 && [...upper].length === 1) {
+        return '[' + lower + upper + ']';
+      }
+      return character === '*' || character === '?' || character === '[' ? '[' + character + ']' : character;
+    }).join('') + '*';
+    where += ' AND (a.title GLOB ? OR a.body GLOB ? OR (' + authorName + ') GLOB ?)';
+    args.push(pattern,pattern,pattern);
   }
   if (year) {
     where += ' AND substr(coalesce(a.source_published_at,a.published_at),1,4)=?';
@@ -98,4 +101,16 @@ export async function listRubrics(db: Pick<Client,'execute'>) {
     FROM rubrics r LEFT JOIN articles a ON a.rubric_slug=r.slug AND ${publicPredicate}
     GROUP BY r.slug,r.label,r.sort_order ORDER BY r.sort_order,r.slug`);
   return result.rows.map(row => ({slug: String(row.slug), label: String(row.label), count: Number(row.total)}));
+}
+
+export async function countPublishedArchive(db: Pick<Client,'execute'>) {
+  const result = await db.execute(`SELECT COUNT(*) AS documents,
+    COUNT(DISTINCT CASE
+      WHEN au.linked_user_id IS NOT NULL THEN 'user:' || au.linked_user_id
+      WHEN a.author_id IS NOT NULL THEN 'author:' || a.author_id
+      ELSE 'signature:' || trim(a.attributed_author_name)
+    END) AS authors FROM articles a LEFT JOIN authors au ON au.id = a.author_id
+    WHERE ${publicPredicate}`);
+  const row = result.rows[0];
+  return { documents: Number(row?.documents ?? 0), authors: Number(row?.authors ?? 0) };
 }

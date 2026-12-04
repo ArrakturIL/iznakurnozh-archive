@@ -4,12 +4,13 @@ import './ArchiveCard.css';
 interface Props {
   article: { id:string; author:string; title:string; body:string; rubricLabel?:string|null; sourcePublishedAt?:string|null; publishedAt:string };
   placement: 'home'|'archive';
+  href?: string;
 }
-const {article,placement}=Astro.props;
+const {article,placement,href}=Astro.props;
 const Heading=placement==='home'?'h3':'h2';
 const date=placement==='archive' ? (article.sourcePublishedAt ?? article.publishedAt) : article.publishedAt;
 ---
-<a class="post-card" href={`/archive/p/${encodeURIComponent(article.id)}`}>
+<a class="post-card" href={href ?? `/archive/p/${encodeURIComponent(article.id)}`}>
   <div class="post-card__head">
     <span>{article.author}</span>
     <time datetime={date}>{placement==='archive' ? (article.sourcePublishedAt ? 'Источник: ' : 'В архиве с ') : ''}{formatRuDate(date)}</time>

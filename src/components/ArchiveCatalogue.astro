@@ -9,54 +9,95 @@ import FolderTab from './FolderTab/FolderTab.astro';
 import FolderSheet from './FolderSheet/FolderSheet.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/archive.css';
+import {archiveReturnPath} from '../server/archive-navigation';
 import type {loadArchive} from '../server/archive-page';
 type Props = Awaited<ReturnType<typeof loadArchive>>;
-const {canonicalSlug,current,missing,invalidRubric,selected,filtered,articles,rubrics,unavailable}=Astro.props;
+const {canonicalSlug,current,missing,invalidRubric,invalidYear,selected,filtered,articles,rubrics,unavailable}=Astro.props;
+const returnPath = archiveReturnPath(Astro.url.pathname + Astro.url.search);
+const emptyRubric = !!current && current.count === 0;
+function articleHref(id:string) {
+  return '/archive/p/'+encodeURIComponent(id)+(returnPath ? '?from='+encodeURIComponent(returnPath) : '');
+}
 function filterUrl(slug: string) {
   const params = new URLSearchParams(Astro.url.searchParams);
   if (slug) params.set('rubric',slug); else params.delete('rubric');
-  return '/archive' + (params.size ? '?' + params : '');
+  return '/archive' + (params.size ? '?' + params : '')+'#archive-results';
 }
 ---
 <BaseLayout canonicalPath={current ? '/archive/r/'+current.slug : undefined} title={canonicalSlug ? (current?.label ?? "Рубрика не найдена") + " — Изнакурнож" : "Изнакурнож — архив"}>
   <div class="crumbs"><a href="/">Главная</a> / Архив</div>
   <div class="kicker" style="margin-top:18px">Генеральный каталог · все фонды</div>
   <h1 class="page-title">{canonicalSlug ? current?.label ?? "Рубрика не найдена" : "Архив"}</h1>
-  {unavailable ? <p role="status">Каталог временно недоступен.</p> : missing ? null : (
+  {unavailable ? <p role="status">Каталог временно недоступен.</p> : missing ? (
+    <EmptyState title="Такой рубрики нет." description="Вернись в каталог, чтобы выбрать другую рубрику.">
+      <Button href="/archive" variant="secondary">Весь архив</Button>
+    </EmptyState>
+  ) : (
     <>
       {canonicalSlug && <p>Материалов в рубрике: {current?.count}</p>}
       <FolderSheet label="Рубрики архива" class="archive-folder" tabsClass="rubric-tabs">
-      <Fragment slot="tabs">{[{slug:"",label:"Все рубрики"},...rubrics].map(r=><FolderTab href={filterUrl(r.slug)} active={selected===r.slug}>{r.label}</FolderTab>)}</Fragment>
-      <form method="get" action="/archive" class="filter-bar archive-search" aria-label="Поиск опубликованных статей">
+      <details slot="tabs" class="archive-rubrics" data-archive-rubrics open>
+        <summary>{current ? 'Рубрики: '+current.label : 'Все рубрики'}</summary>
+        <div class="archive-rubrics__tabs">
+          {[{slug:"",label:"Все рубрики"},...rubrics].map(r=><FolderTab href={filterUrl(r.slug)} active={selected===r.slug}>{r.label}</FolderTab>)}
+        </div>
+      </details>
+      <form method="get" action="/archive#archive-results" class="filter-bar archive-search" aria-label="Поиск опубликованных статей">
         {selected && <input type="hidden" name="rubric" value={selected}/>}
         <div class="archive-search__query"><Field id="live-query" label="Поиск" name="q" type="search" maxlength={100} value={Astro.url.searchParams.get('q')??''} placeholder="Заголовок, текст или автор"/></div>
         <details class="archive-search__extra" data-archive-extra data-active={!!Astro.url.searchParams.get('year')||Astro.url.searchParams.get('sort')==='old'?'true':'false'} open>
           <summary>Ещё: год оригинала и порядок</summary>
           <div class="archive-search__filters">
-            <Field id="live-year" label="Год оригинала" hint="Если дата оригинала неизвестна, используется год поступления в архив." name="year" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength={4} value={Astro.url.searchParams.get('year')??''} placeholder="2026"/>
+            <Field id="live-year" label="Год оригинала" hint="Четыре цифры. Если дата оригинала неизвестна, используется год поступления в архив." name="year" type="text" inputmode="numeric" value={Astro.url.searchParams.get('year')??''} error={invalidYear ? 'Укажи год четырьмя цифрами.' : undefined} placeholder="2026"/>
             <SegmentedControl id="live-sort" label="Порядок поступления в архив" name="sort" value={Astro.url.searchParams.get('sort')==='old'?'old':'new'} options={[{value:'new',label:'Сначала новые'},{value:'old',label:'Сначала старые'}]}/>
           </div>
         </details>
         <SearchSubmit/>
       </form>
-      <div class="result-line">Публикаций найдено: {articles.length}{articles.length === 100 ? ' (первые 100)' : ''}</div>
-      <div class="archive-card-grid">
-        {articles.map(article => (
-          <ArchiveCard article={article} placement="archive"/>
-        ))}
-      </div>
-      {!articles.length && (filtered
-        ? <EmptyState title={invalidRubric ? 'Рубрика не найдена.' : 'Ничего не найдено.'} description={invalidRubric ? 'Выберите рубрику из списка или вернитесь ко всему архиву.' : 'Попробуйте изменить условия поиска или вернитесь ко всему архиву.'}>
-            <Button href="/archive" variant="secondary">Сбросить фильтры</Button>
-          </EmptyState>
-        : <EmptyState title="Пока нет опубликованных материалов." description="Здесь появятся материалы, опубликованные редакцией."/>)}
-
+      <section id="archive-results" tabindex="-1" aria-label="Результаты поиска" aria-describedby="archive-results-summary">
+        {invalidYear ? <p id="archive-results-summary" role="status" class="result-line">Исправь год, чтобы показать результаты.</p> : (
+          <>
+            <p id="archive-results-summary" class="result-line" role="status">Публикаций найдено: {articles.length}{articles.length === 100 ? ' (первые 100)' : ''}</p>
+            <div class="archive-card-grid">
+              {articles.map(article => (
+                <ArchiveCard article={article} placement="archive" href={articleHref(article.id)}/>
+              ))}
+            </div>
+            {!articles.length && (filtered
+              ? <EmptyState
+                  title={invalidRubric ? 'Рубрика не найдена.' : emptyRubric ? 'В этой рубрике пока нет материалов.' : 'Ничего не найдено.'}
+                  description={emptyRubric ? 'Выбери другую рубрику или вернись ко всему архиву.' : invalidRubric ? 'Выбери рубрику из списка или сбрось фильтры.' : 'Попробуй изменить условия поиска или вернись ко всему архиву.'}>
+                  <Button href="/archive" variant="secondary">{emptyRubric ? 'Весь архив' : 'Сбросить фильтры'}</Button>
+                </EmptyState>
+              : <EmptyState title="Пока нет опубликованных материалов." description="Здесь появятся материалы, опубликованные редакцией."/>)}
+          </>
+        )}
+      </section>
       </FolderSheet>
     </>
   )}
 </BaseLayout>
 
 <script>
- function bindArchiveFilters(){document.querySelectorAll<HTMLDetailsElement>('[data-archive-extra]').forEach(details=>{if(details.dataset.bound)return;details.dataset.bound='true';const mq=matchMedia('(min-width:1024px)');const sync=()=>{details.open=mq.matches||details.dataset.active==='true'};sync();mq.addEventListener('change',sync);document.addEventListener('astro:before-swap',()=>mq.removeEventListener('change',sync),{once:true});});}
- document.addEventListener('astro:page-load',bindArchiveFilters);bindArchiveFilters();
+ function bindArchiveDisclosure(selector:string,desktopWidth:number,preserveActive=false) {
+   const details=document.querySelector<HTMLDetailsElement>(selector);
+   if (!details || details.dataset.bound) return;
+   details.dataset.bound='true';
+   const desktop=matchMedia(`(min-width:${desktopWidth}px)`);
+   const sync=()=>{details.open=desktop.matches || (preserveActive && details.dataset.active==='true');};
+   sync();
+   desktop.addEventListener('change',sync);
+   document.addEventListener('astro:before-swap',()=>desktop.removeEventListener('change',sync),{once:true});
+ }
+ function bindArchive() {
+   bindArchiveDisclosure('[data-archive-extra]',1024,true);
+   bindArchiveDisclosure('[data-archive-rubrics]',641);
+   if (location.hash==='#archive-results') {
+     const invalidYear=document.querySelector<HTMLInputElement>('#live-year[aria-invalid="true"]');
+     if (invalidYear) invalidYear.focus();
+     else document.getElementById('archive-results')?.focus({preventScroll:true});
+   }
+ }
+ document.addEventListener('astro:page-load',bindArchive);
+ bindArchive();
 </script>

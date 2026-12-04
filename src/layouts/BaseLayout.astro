@@ -6,8 +6,8 @@ import '../tokens/tokens.css';
 import '../tokens/reset.css';
 import '../tokens/typography.css';
 import '../styles/shell.css';
-interface Props { title: string; description?: string; canonicalPath?: string; }
-const { title, description = 'Архив текстов группы «Изнакурнож»' } = Astro.props;
+interface Props { title: string; description?: string; canonicalPath?: string; clientNavigation?: boolean; }
+const { title, clientNavigation = true, description = 'Архив текстов группы «Изнакурнож»' } = Astro.props;
 ---
 <!doctype html>
 <html lang="ru" data-theme="light">
@@ -27,7 +27,7 @@ const { title, description = 'Архив текстов группы «Изна�
         document.documentElement.setAttribute('data-theme', theme);
       })();
     </script>
-    <ClientRouter />
+    {clientNavigation && <ClientRouter />}
   </head>
   <body class="site">
     <a class="skip-link" href="#content">К основному содержанию</a>
@@ -42,8 +42,6 @@ const { title, description = 'Архив текстов группы «Изна�
         const current = readTheme();
         document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]').forEach((button) => {
           button.setAttribute('aria-pressed', String(current === 'dark'));
-          const label = button.querySelector('.lamp__label');
-          if (label) label.textContent = current === 'dark' ? button.dataset.nightLabel || '' : button.dataset.dayLabel || '';
         });
       }
       function applyTheme(theme: 'light' | 'dark') {

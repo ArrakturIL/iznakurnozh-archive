@@ -1,14 +1,34 @@
 <script>
   function bindRemovals(){
     document.querySelectorAll<HTMLFormElement>('[data-removal-form]').forEach(form=>{
-      if(form.dataset.bound==='true')return;
-      form.dataset.bound='true';
+      if(form.dataset.bound==='true'||form.dataset.formEnabled!=='true')return;
       const note=form.querySelector<HTMLElement>('[data-removal-message]');
       const button=form.querySelector<HTMLButtonElement>('button[type=submit]');
-      if(!note||!button)return;
+      const controls=form.querySelector<HTMLFieldSetElement>('[data-removal-controls]');
+      const readiness=form.querySelector<HTMLElement>('[data-removal-readiness]');
+      const receipt=form.querySelector<HTMLElement>('[data-removal-receipt]');
+      const receiptTitle=receipt?.querySelector<HTMLElement>('h3');
+      const id=receipt?.querySelector<HTMLElement>('[data-receipt-id]');
+      const claimCode=receipt?.querySelector<HTMLElement>('[data-receipt-code]');
+      if(!note||!button||!controls||!readiness||!receipt||!receiptTitle||!id||!claimCode)return;
+      receipt.querySelectorAll<HTMLButtonElement>('[data-copy-receipt]').forEach(copy=>{
+        copy.addEventListener('click',async()=>{
+          const isNumber=copy.dataset.copyReceipt==='id';
+          const value=(isNumber?id:claimCode).textContent;
+          if(!value)return;
+          try{
+            await navigator.clipboard.writeText(value);
+            note.textContent=isNumber?'Номер заявления скопирован.':'Секретный код скопирован.';
+          }catch{
+            note.textContent='Не удалось скопировать. Выделите нужное значение и скопируйте вручную.';
+          }
+        });
+      });
       form.addEventListener('submit',async(event)=>{
         event.preventDefault();
         if(button.disabled)return;
+        const focusedSubmitter=document.activeElement===button;
+        let received=false;
         button.disabled=true;
         note.textContent='Заявление отправляется…';
         const values=new FormData(form);
@@ -25,15 +45,26 @@
           });
           const result:{error?:string;claimCode?:string;id?:string}=await response.json();
           if(!response.ok){note.textContent=result.error??'Не удалось подать заявление.';return;}
-          note.replaceChildren();
-          const summary=document.createElement('span');summary.textContent='Заявление получено. Сохрани номер и секретный код, чтобы узнать результат или оспорить отказ:';
-          const code=document.createElement('code');code.style.cssText='display:block;overflow-wrap:anywhere;margin:10px 0';code.textContent=(result.id??'')+' / '+(result.claimCode??'');
-          const link=document.createElement('a');link.href='/removal/appeal';link.textContent='Проверить статус или обжаловать отказ';
-          note.append(summary,code,document.createElement('br'),link);
+          if(!result.id||!result.claimCode){
+            note.textContent='Квитанция не получена. Номер и код для проверки статуса не выданы.';
+            return;
+          }
+          id.textContent=result.id;
+          claimCode.textContent=result.claimCode;
+          receipt.hidden=false;
+          note.textContent='';
+          received=true;
+          receiptTitle.focus();
           form.reset();
-        }catch{note.textContent='Ошибка соединения. Заявление не отправлено.';}
-        finally{button.disabled=false;}
+        }catch{note.textContent='Не удалось подтвердить отправку заявления. Введённые данные остались в форме.';}
+        finally{
+          button.disabled=false;
+          if(!received&&focusedSubmitter&&form.isConnected&&document.activeElement===document.body)button.focus();
+        }
       });
+      form.dataset.bound='true';
+      controls.disabled=false;
+      readiness.hidden=true;
     });
   }
   document.addEventListener('astro:page-load',bindRemovals);
