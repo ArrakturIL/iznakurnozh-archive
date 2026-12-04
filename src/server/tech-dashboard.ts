@@ -1,11 +1,12 @@
 /** Owner-only, aggregate, read-only technical snapshot. */
 import type { Client, Row } from '@libsql/client';
 import { MEDIA_TOTAL_CAP } from '../lib/media.ts';
+import { readServerErrors } from './error-log.ts';
 
 const TABLES = [
   'article_appeals','article_edit_media','article_edits','article_revisions','articles','audit_events',
   'authors','media_files','profiles','provenance','rate_limit_buckets','removal_appeals','removal_claims',
-  'removal_requests','reviews','rubrics','schema_migrations','sessions','site_page_revisions','site_pages',
+  'removal_requests','reviews','rubrics','schema_migrations','server_errors','sessions','site_page_revisions','site_pages',
   'slug_redirects','users',
 ] as const;
 const countsQuery = TABLES.map(table => `SELECT '${table}' AS table_name, COUNT(*) AS n FROM ${table}`).join(' UNION ALL ');
@@ -156,7 +157,7 @@ export async function loadTechDashboard(db: Reader, actorId: string, env: Env, n
   });
   if (!actor.rows[0]) throw new TechDashboardDenied();
   // Independent read-only statements let a temporarily unavailable section remain unknown.
-  const [storage, migration, mediaRows, countRows, turso, vercel] = await Promise.all([
+  const [storage, migration, mediaRows, countRows, turso, vercel, errors] = await Promise.all([
     readRows(db, `SELECT (SELECT page_size FROM pragma_page_size()) *
       (SELECT page_count FROM pragma_page_count()) AS logical_bytes,
       (SELECT page_size FROM pragma_page_size()) *
@@ -169,6 +170,7 @@ export async function loadTechDashboard(db: Reader, actorId: string, env: Env, n
     readRows(db, countsQuery),
     readTursoUsage(env, now, fetchUsage),
     readVercelDeployments(env, now, fetchUsage),
+    readServerErrors(db, now),
   ]);
   const rawMigration = migration?.[0], rawMedia = mediaRows?.[0];
   const environment = env.VERCEL_ENV;
@@ -177,6 +179,7 @@ export async function loadTechDashboard(db: Reader, actorId: string, env: Env, n
     checkedAt:now.toISOString(),
     turso,
     vercel,
+    errors,
     release:{
       environment:selectedEnvironment,
       sha:/^[a-f0-9]{40}$/i.test(env.VERCEL_GIT_COMMIT_SHA ?? '') ? env.VERCEL_GIT_COMMIT_SHA!.toLowerCase() : null,
