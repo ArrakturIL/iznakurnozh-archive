@@ -88,3 +88,38 @@ test('unsaved site page survives cancelled navigation and retries a broken respo
  await exit.click();
  await expect(page).toHaveURL(/\/cabinet\/pages$/);
 });
+
+test('home «О проекте» block is edited from the cabinet and reverts to the built-in text',async({page,context,browser,browserName})=>{
+ test.skip(browserName!=='chromium');
+ const origin='https://localhost:4322';
+ await context.addCookies([{name:'__Host-izna_session',value:process.env.MEDIA_TEST_STAFF_SESSION!,url:origin,secure:true,httpOnly:true}]);
+ const guest=await browser.newContext({baseURL:origin,ignoreHTTPSErrors:true});
+ try{
+  const g=await guest.newPage();await g.goto('/');
+  const block=g.locator('[data-home-about]');
+  const original=await block.innerText();
+  expect(original).toContain('Архив общедоступных авторских публикаций');
+  await expect(g.getByRole('link',{name:'Править блок →'})).toHaveCount(0);
+  await expect(g.getByRole('link',{name:'Как убрать свой текст →'})).toBeVisible();
+  await page.goto('/cabinet/pages');
+  await expect(page.getByRole('link',{name:'Главная: блок «О проекте»'})).toBeVisible();
+  await page.goto('/');
+  await page.getByRole('link',{name:'Править блок →'}).click();
+  await expect(page).toHaveURL(/\/cabinet\/pages\/home-about$/);
+  await expect(page.locator('[data-page-editor]')).toHaveAttribute('data-version','1');
+  await expect(page.locator('[data-revision="1"] summary')).toContainText('Исходный текст');
+  await page.locator('[name=body]').fill('Новый текст **на главной**.\n\nВторой абзац со [ссылкой](https://example.org).');
+  await page.getByRole('button',{name:'Сохранить страницу'}).click();
+  await expect(page.locator('[data-page-status]')).toHaveText('Сохранено · версия 2');
+  await g.reload();
+  await expect(block.locator('strong')).toHaveText('на главной');
+  await expect(block.locator('p')).toHaveCount(2);
+  await expect(block.getByRole('link',{name:'ссылкой'})).toHaveAttribute('href','https://example.org/');
+  await g.goto('/about');await expect(g.locator('[data-about-body]')).not.toContainText('на главной');
+  await page.locator('[data-revision="1"] summary').click();
+  page.once('dialog',dialog=>dialog.accept());
+  await page.locator('[data-revision="1"] [data-revert]').click();
+  await expect(page.locator('[data-page-status]')).toHaveText('Сохранено · версия 3');
+  await g.goto('/');await expect(block).toHaveText(original);
+ }finally{await guest.close();}
+});
