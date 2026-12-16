@@ -8,7 +8,7 @@ export class PageError extends Error{
   constructor(status:number,message:string){super(message);this.status=status;this.name='PageError';}
 }
 export interface SitePage{slug:PageSlug;title:string;body:string;version:number;updatedAt:string|null;updatedBy:string|null}
-export interface PageRevision{version:number;title:string;body:string;createdAt:string;author:string|null}
+export interface PageRevision{version:number;title:string;body:string;createdAt:string|null;author:string|null}
 const nullable=(v:unknown)=>v==null?null:String(v);
 const project=(slug:PageSlug,r:Row):SitePage=>({slug,title:String(r.title),body:String(r.body),version:Number(r.version),updatedAt:nullable(r.updated_at),updatedBy:nullable(r.updated_by)});
 export async function readSitePage(db:Reader,slug:PageSlug):Promise<SitePage|null>{
@@ -23,10 +23,22 @@ async function requireEditor(db:Reader,id:string){
  const r=await db.execute({sql:"SELECT role FROM users WHERE id=? AND status='active'",args:[id]});
  const role=r.rows[0]?.role;if(!isRole(role)||!can(role,'pages:edit'))throw new PageError(403,'Недостаточно прав.');
 }
+/** Page as the editor sees it: the stored row, or the built-in text as version 1 until the first save. */
+export async function editableSitePage(db:Reader,slug:PageSlug):Promise<SitePage>{
+ const page=await readSitePage(db,slug);if(page)return page;
+ const {title,body}=EDITABLE_PAGES[slug];return {slug,title,body,version:1,updatedAt:null,updatedBy:null};
+}
 export async function pageHistory(db:Reader,actorId:string,slug:PageSlug):Promise<PageRevision[]>{
  await requireEditor(db,actorId);
  const r=await db.execute({sql:'SELECT r.version,r.title,r.body,r.created_at,u.login AS author FROM site_page_revisions r LEFT JOIN users u ON u.id=r.created_by WHERE r.slug=? ORDER BY r.version DESC',args:[slug]});
+ if(!r.rows.length){const {title,body}=EDITABLE_PAGES[slug];return [{version:1,title,body,createdAt:null,author:null}];}
  return r.rows.map(x=>({version:Number(x.version),title:String(x.title),body:String(x.body),createdAt:String(x.created_at),author:nullable(x.author)}));
+}
+/** A page added in code has no row yet: store its built-in text as version 1, exactly like the 0008 seed. */
+async function materializeDefault(tx:Reader,slug:PageSlug){
+ const {title,body}=EDITABLE_PAGES[slug];
+ await tx.execute({sql:'INSERT OR IGNORE INTO site_pages(slug,title,body) VALUES(?,?,?)',args:[slug,title,body]});
+ await tx.execute({sql:"INSERT OR IGNORE INTO site_page_revisions(id,slug,version,title,body,created_at,created_by) SELECT 'seed-'||slug||'-1',slug,version,title,body,updated_at,updated_by FROM site_pages WHERE slug=? AND version=1",args:[slug]});
 }
 export async function changeSitePage(db:Pick<Client,'transaction'>,actorId:string,slug:unknown,expected:unknown,change:{title:unknown;body:unknown}|{revertTo:unknown}):Promise<SitePage>{
  if(!isPageSlug(slug))throw new PageError(404,'Страница не найдена.');
@@ -34,6 +46,7 @@ export async function changeSitePage(db:Pick<Client,'transaction'>,actorId:strin
  const tx=await db.transaction('write');
  try{
   await requireEditor(tx,actorId);
+  await materializeDefault(tx,slug);
   const current=await readSitePage(tx,slug);
   if(!current)throw new PageError(404,'Страница не найдена.');
   if(current.version!==expected)throw new PageError(409,PAGE_CONFLICT);

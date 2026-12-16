@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import {renderPageMarkdown} from '../../src/lib/page-markdown.ts';
 import {EDITABLE_PAGES,PAGE_CONFLICT} from '../../src/lib/site-pages.ts';
-import {changeSitePage,publicSitePage,pageHistory} from '../../src/server/site-page-service.ts';
+import {changeSitePage,publicSitePage,pageHistory,editableSitePage} from '../../src/server/site-page-service.ts';
 import {can} from '../../src/server/roles.ts';
 test('safe subset, clauses and literal unsafe markup',()=>{
  const html=renderPageMarkdown('## One\n\n**bold** *italic* [link](https://example.org)\n\n- first\n- second\n\n## Two\n<script>alert(1)</script> [bad](javascript:alert) ![img](https://example.org/a) [mail](mailto:x@example.org)');
@@ -33,4 +33,28 @@ test('seed matches fallback, permission, optimistic lock, revision and audit',as
  assert.deepEqual((await pageHistory(db,'a','about')).map(x=>x.version),[3,2,1]);
  assert.deepEqual(s.prepare("SELECT event_type FROM audit_events ORDER BY rowid").all().map(x=>x.event_type),['page.updated','page.reverted']);
  assert.equal((await publicSitePage({execute:async()=>{throw Error('offline');}},'about')).body,fallback.body);
+});
+test('page added in code: built-in text until first save, then stored with the original as version 1',async t=>{
+ const s=new DatabaseSync(':memory:');t.after(()=>s.close());
+ s.exec(readFileSync('db/migrations/0001_initial.sql','utf8'));s.exec(readFileSync('db/migrations/0008_site_pages.sql','utf8'));
+ const db={async execute(stmt){const {sql,args=[]}=typeof stmt==='string'?{sql:stmt}:stmt;const q=s.prepare(sql);return q.columns().length?{rows:q.all(...args),rowsAffected:0}:{rows:[],rowsAffected:q.run(...args).changes};},async transaction(){s.exec('BEGIN IMMEDIATE');return{execute:db.execute,commit:async()=>s.exec('COMMIT'),rollback:async()=>s.exec('ROLLBACK')};}};
+ s.exec("INSERT INTO users(id,login,email,password_hash,role) VALUES('m','mod','m@example.org','x','moderator'),('a','admin','a@example.org','x','admin')");
+ const builtIn=EDITABLE_PAGES['home-about'];
+ assert.equal(s.prepare("SELECT count(*) n FROM site_pages WHERE slug='home-about'").get().n,0);
+ const fallback=await publicSitePage(db,'home-about');
+ assert.deepEqual([fallback.title,fallback.body,fallback.version],[builtIn.title,builtIn.body,1]);
+ const editing=await editableSitePage(db,'home-about');assert.equal(editing.version,1);
+ assert.deepEqual((await pageHistory(db,'a','home-about')).map(x=>[x.version,x.author,x.createdAt]),[[1,null,null]]);
+ await assert.rejects(changeSitePage(db,'m','home-about',1,{title:'No',body:'No'}),{status:403});
+ assert.equal(s.prepare("SELECT count(*) n FROM site_pages WHERE slug='home-about'").get().n,0,'a refused edit stores nothing');
+ const saved=await changeSitePage(db,'a','home-about',1,{title:'О проекте',body:'Новый текст на главной.'});
+ assert.equal(saved.version,2);
+ assert.equal((await publicSitePage(db,'home-about')).body,'Новый текст на главной.');
+ assert.equal((await publicSitePage(db,'about')).body,EDITABLE_PAGES.about.body,'other pages untouched');
+ const history=await pageHistory(db,'a','home-about');
+ assert.deepEqual(history.map(x=>[x.version,x.author]),[[2,'admin'],[1,null]]);
+ assert.equal(history[1].body,builtIn.body);
+ const reverted=await changeSitePage(db,'a','home-about',2,{revertTo:1});
+ assert.equal(reverted.body,builtIn.body);assert.equal(reverted.version,3);
+ await assert.rejects(changeSitePage(db,'a','home-about',1,{title:'Lost',body:'Text'}),{status:409});
 });

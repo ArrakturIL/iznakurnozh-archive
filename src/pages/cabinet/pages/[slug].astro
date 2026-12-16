@@ -10,7 +10,7 @@ import {getActiveAccount} from '../../../server/account-service';
 import {sessionCookieValue} from '../../../server/http';
 import {can} from '../../../server/roles';
 import {isPageSlug,PAGE_TITLE_MAX,PAGE_BODY_MAX} from '../../../lib/site-pages';
-import {readSitePage,pageHistory,type SitePage,type PageRevision} from '../../../server/site-page-service';
+import {editableSitePage,pageHistory,type SitePage,type PageRevision} from '../../../server/site-page-service';
 import {renderPageMarkdown} from '../../../lib/page-markdown';
 import '../../../styles/site-pages.css';
 export const prerender=false;
@@ -21,7 +21,7 @@ try{
  if(authEnabled())account=await getActiveAccount(database(),sessionCookieValue(Astro.request));
  if(!account||!can(account.role,'pages:edit'))Astro.response.status=403;
  else if(!isPageSlug(Astro.params.slug))Astro.response.status=404;
- else{page=await readSitePage(database(),Astro.params.slug);if(page)history=await pageHistory(database(),account.id,page.slug);else Astro.response.status=404;}
+ else{page=await editableSitePage(database(),Astro.params.slug);history=await pageHistory(database(),account.id,page.slug);}
 }catch{Astro.response.status=503;page=null;}
 ---
 <CabinetLayout account={account} clientNavigation={!page} title="Правка страницы — Изнакурнож">
@@ -41,7 +41,7 @@ try{
 <section class="account-panel page-preview"><h2 class="account-panel__title">Предпросмотр</h2><h3 data-preview-title>{page.title}</h3><div data-page-preview set:html={renderPageMarkdown(page.body)}/></section>
 </div>
 <section class="account-panel"><h2 class="account-panel__title">История</h2>
-<div data-page-history>{history.map(item=><details data-revision={item.version}><summary>Версия {item.version} · {item.author??'Исходный текст'} · <time datetime={item.createdAt}>{item.createdAt.slice(0,16).replace('T',' ')} UTC</time> · Показать</summary><h3>{item.title}</h3><div set:html={renderPageMarkdown(item.body)}/><Button variant="secondary" type="button" data-revert={item.version}>Вернуть эту версию</Button></details>)}</div>
+<div data-page-history>{history.map(item=><details data-revision={item.version}><summary>Версия {item.version} · {item.author??'Исходный текст'}{item.createdAt&&<> · <time datetime={item.createdAt}>{item.createdAt.slice(0,16).replace('T',' ')} UTC</time></>} · Показать</summary><h3>{item.title}</h3><div set:html={renderPageMarkdown(item.body)}/><Button variant="secondary" type="button" data-revert={item.version}>Вернуть эту версию</Button></details>)}</div>
 </section>
 </div>:<AccessState type={Astro.response.status===403?'restricted':'unavailable'} title={Astro.response.status===403?'Доступ ограничен':'Страница недоступна'} description={Astro.response.status===403?'Для правки страницы нужны права редакции.':'Не удалось открыть эту страницу.'}/>}
 </div>
@@ -62,7 +62,7 @@ function bind(){
    history.replaceChildren();
    for(const item of items){
     const details=document.createElement('details');details.dataset.revision=String(item.version);
-    const summary=document.createElement('summary');summary.textContent='Версия '+item.version+' · '+(item.author??'Исходный текст')+' · '+item.createdAt.slice(0,16).replace('T',' ')+' UTC · Показать';
+    const summary=document.createElement('summary');summary.textContent='Версия '+item.version+' · '+(item.author??'Исходный текст')+(item.createdAt?' · '+item.createdAt.slice(0,16).replace('T',' ')+' UTC':'')+' · Показать';
     const h=document.createElement('h3');h.textContent=item.title;
     const content=document.createElement('div');content.innerHTML=renderPageMarkdown(item.body);
     const button=document.createElement('button');button.type='button';button.className='ui-button ui-button--secondary ui-button--md';button.dataset.revert=String(item.version);button.textContent='Вернуть эту версию';

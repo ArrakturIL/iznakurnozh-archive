@@ -34,3 +34,6 @@ a:hover{color:inherit}
   .section__head{gap:8px;margin-bottom:14px}
   .section__title{font-size:23px}
 }
+.about__body{overflow-wrap:anywhere}
+.about__body a{color:var(--accent)}
+.about__body ul{margin:0 0 12px;padding-left:1.2em;font-size:17px;line-height:1.6}
