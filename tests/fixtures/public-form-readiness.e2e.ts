@@ -83,3 +83,33 @@ test('status is keyboard searchable and only a rejected request offers appeal', 
   await expect(form.getByRole('button', { name: 'Отправить обжалование' })).toBeHidden();
   await expect(page).toHaveURL(/\/removal\/appeal$/);
 });
+
+test('appeal status takes focus even when the browser reports a stale focused control', async ({ page }) => {
+  // WebKit can keep a just-hidden button as document.activeElement until the next
+  // rendering update. Emulate that lag in every engine: activeElement keeps the last
+  // element that received focus instead of falling back to <body>.
+  await page.addInitScript(() => {
+    const native = Object.getOwnPropertyDescriptor(Document.prototype, 'activeElement')!;
+    let last: Element | null = null;
+    document.addEventListener('focusin', event => { last = event.target as Element; }, true);
+    Object.defineProperty(Document.prototype, 'activeElement', {
+      configurable: true,
+      get() { return last && last.isConnected ? last : native.get!.call(this); },
+    });
+  });
+  await page.route('**/api/removal/lookup', route => route.fulfill({
+    status: 200,
+    json: { case: { status: 'rejected', response: 'Тестовая причина.', appealStatus: null, appealResponse: null, articleStatus: null } },
+  }));
+  await page.route('**/api/removal/appeal', route => route.fulfill({ status: 202, json: { accepted: true } }));
+  await page.goto('/removal/appeal');
+  const form = page.locator('[data-claim-form]');
+  await form.getByLabel(/Номер заявления/).fill('qa-test-reference');
+  await form.getByLabel(/Секретный код/).fill('qa-test-placeholder');
+  await form.getByRole('button', { name: 'Проверить статус' }).press('Enter');
+  await expect(form.getByRole('status')).toContainText('Заявление отклонено');
+  await form.getByLabel(/Почему вы не согласны/).fill('Это комментарий для локального UX-теста.');
+  await form.getByRole('button', { name: 'Отправить обжалование' }).press('Enter');
+  await expect(form.getByRole('status')).toContainText('Обжалование принято');
+  await expect(form.getByRole('status')).toBeFocused();
+});

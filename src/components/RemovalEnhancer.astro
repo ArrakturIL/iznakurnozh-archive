@@ -1,4 +1,5 @@
 <script>
+  import {focusIsUnclaimed} from '../lib/focus-restore';
   function bindRemovals(){
     document.querySelectorAll<HTMLFormElement>('[data-removal-form]').forEach(form=>{
       if(form.dataset.bound==='true'||form.dataset.formEnabled!=='true')return;
@@ -59,7 +60,7 @@
         }catch{note.textContent='Не удалось подтвердить отправку заявления. Введённые данные остались в форме.';}
         finally{
           button.disabled=false;
-          if(!received&&focusedSubmitter&&form.isConnected&&document.activeElement===document.body)button.focus();
+          if(!received&&focusedSubmitter&&form.isConnected&&focusIsUnclaimed(button))button.focus();
         }
       });
       form.dataset.bound='true';
