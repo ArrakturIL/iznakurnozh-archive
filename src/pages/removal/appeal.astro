@@ -31,6 +31,7 @@ const enabled=removalIntakeEnabled();
     </fieldset>
   </form>
   <script>
+    import {focusIsUnclaimed} from '../../lib/focus-restore';
     function bindClaimPage(){
       const form=document.querySelector<HTMLFormElement>('[data-claim-form]');
       if(!form||form.dataset.bound||form.dataset.formEnabled!=='true')return;
@@ -87,7 +88,7 @@ const enabled=removalIntakeEnabled();
           pending=false;
           check.disabled=false;
           send.disabled=false;
-          if(focusedSubmitter&&form.isConnected&&document.activeElement===document.body){
+          if(focusedSubmitter&&form.isConnected&&focusIsUnclaimed(event.submitter)){
             if(submittingAppeal&&appeal.hidden)status.focus();
             else (submittingAppeal?send:check).focus();
           }
