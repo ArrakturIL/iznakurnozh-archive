@@ -1,0 +1,134 @@
+---
+import AccessState from '../../components/AccessState/AccessState.astro';
+import FormStatus from '../../components/FormStatus/FormStatus.astro';
+import Field from '../../components/Field/Field.astro';
+import Button from '../../components/Button/Button.astro';
+import SegmentedControl from '../../components/SegmentedControl/SegmentedControl.astro';
+import EditorToolbar from '../../components/EditorToolbar/EditorToolbar.astro';
+import CabinetLayout from '../../layouts/CabinetLayout.astro';
+import {database,authEnabled} from '../../server/db';
+import {getActiveAccount} from '../../server/account-service';
+import {sessionCookieValue} from '../../server/http';
+import {can} from '../../server/roles';
+import {IMPORT_MAX_ITEMS} from '../../server/article-import';
+import '../../styles/import.css';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','private, no-store');
+Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
+let account=null,unavailable=false;
+try{if(authEnabled())account=await getActiveAccount(database(),sessionCookieValue(Astro.request));}catch{unavailable=true;}
+const allowed=!!account&&can(account.role,'article:import');
+if(unavailable)Astro.response.status=503;else if(!allowed)Astro.response.status=403;
+const example='{"n": 1, "title": "Заголовок", "title_generated": false, "author": "Имя Фамилия", "body": "Первый абзац.\\n\\nВторой абзац.", "source_url": "https://www.facebook.com/groups/…/posts/…", "source_published_at": "2017-03-14", "rubric_slug": null, "media": "нет", "complete": true, "note": null}';
+---
+<CabinetLayout account={account} clientNavigation={!allowed} title="Импорт — Изнакурнож">
+<div class="account-shell account-shell--stack">
+<h1 class="account-title">Импорт материалов</h1>
+{allowed?<div data-import>
+<section class="account-panel">
+ <p>Вставь выгрузку в формате JSON Lines: одна запись <code>{'{ … }'}</code> на пост. Можно вставлять несколько порций подряд вместе с текстом между ними: лишние строки сайт покажет и пропустит. За раз до {IMPORT_MAX_ITEMS} записей.</p>
+ <p>Каждая запись станет твоим <strong>черновиком</strong>. На сайте ничего не появится, пока ты не сверишь текст с оригиналом, не выберешь рубрику и не отправишь материал на проверку. Посты, которые уже есть в архиве или были изъяты по заявлению, пропускаются.</p>
+ <details class="import-format"><summary>Формат записи</summary><pre><code>{example}</code></pre>
+  <p>Обязательны <code>author</code> и <code>body</code>. Без <code>title</code> заголовок возьмётся из первой фразы. Дата — <code>ГГГГ-ММ-ДД</code>. Рубрики: biomed, astronomy, mathematics, history, physics, chemistry, linguistics, psychology.</p></details>
+</section>
+<section class="account-panel">
+ <form class="account-fields" data-import-form novalidate>
+  <label class="import-file">Файл (.jsonl, .json, .txt) <input type="file" accept=".jsonl,.json,.txt,application/json,text/plain" data-import-file/></label>
+  <Field id="import-text" label="Выгрузка" name="text" multiline rows={14} required spellcheck="false" placeholder='{"title": "…", "author": "…", "body": "…"}'/>
+  <SegmentedControl id="import-rights" label="Основание для публикации" name="rights_status" required stacked value="" options={[{value:'permission',label:'Есть разрешение автора / правообладателя'},{value:'review',label:'Нужно уточнить права'},{value:'own',label:'Я автор этих текстов'}]}/>
+  <EditorToolbar><Button type="submit" variant="secondary" data-import-check>Проверить</Button><Button type="button" data-import-commit disabled>Создать черновики</Button><FormStatus data-import-status/></EditorToolbar>
+ </form>
+</section>
+<section class="account-panel" data-import-result hidden>
+ <h2 class="account-panel__title" data-import-summary></h2>
+ <ol class="import-rows" data-import-rows></ol>
+ <div data-import-ignored hidden><h3>Пропущенный текст между записями</h3><ul class="import-ignored" data-import-ignored-list></ul></div>
+</section>
+<section class="account-panel" data-import-done hidden>
+ <h2 class="account-panel__title" data-import-done-title></h2>
+ <p>Черновики лежат в «Моих материалах». Открой каждый, сверь с оригиналом по ссылке, поправь заголовок, выбери рубрику и отправь на проверку.</p>
+ <ul class="import-created" data-import-created></ul>
+</section>
+</div>:<AccessState type={unavailable?'unavailable':'restricted'} title={unavailable?'Раздел недоступен':'Доступ ограничен'} description={unavailable?'Сервис временно недоступен.':'Импорт доступен только суперпользователю.'}/>}
+</div>
+<script>
+import {editorNavigationWarning,requestEditorJson} from '../../lib/editor-client';
+import type {ImportPreview,ImportRow} from '../../server/article-import';
+import {countLabel} from '../../lib/plural.ru';
+const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+function bind(){
+ const root=document.querySelector<HTMLElement>('[data-import]');
+ if(!root||root.dataset.bound)return;root.dataset.bound='true';
+ const form=root.querySelector<HTMLFormElement>('[data-import-form]')!,text=root.querySelector<HTMLTextAreaElement>('[name=text]')!,file=root.querySelector<HTMLInputElement>('[data-import-file]')!;
+ const check=root.querySelector<HTMLButtonElement>('[data-import-check]')!,commit=root.querySelector<HTMLButtonElement>('[data-import-commit]')!,status=root.querySelector<HTMLElement>('[data-import-status]')!;
+ const result=root.querySelector<HTMLElement>('[data-import-result]')!,summary=root.querySelector<HTMLElement>('[data-import-summary]')!,rows=root.querySelector<HTMLElement>('[data-import-rows]')!;
+ const ignoredBox=root.querySelector<HTMLElement>('[data-import-ignored]')!,ignoredList=root.querySelector<HTMLElement>('[data-import-ignored-list]')!;
+ const done=root.querySelector<HTMLElement>('[data-import-done]')!,doneTitle=root.querySelector<HTMLElement>('[data-import-done-title]')!,created=root.querySelector<HTMLElement>('[data-import-created]')!;
+ const warn=editorNavigationWarning();
+ let checked:{text:string;create:number}|null=null,busy=false;
+ const rights=()=>form.querySelector<HTMLInputElement>('[name=rights_status]:checked')?.value??'';
+ const sync=()=>{commit.disabled=busy||!checked||checked.text!==text.value||checked.create<1;check.disabled=busy;warn(busy||!!text.value.trim()&&done.hidden);};
+ const drafts=(n:number)=>countLabel(n,['черновик','черновика','черновиков']);
+ const drawRow=(r:ImportRow)=>{
+  const li=el('li',undefined,'import-row import-row--'+r.action);li.dataset.action=r.action;
+  const head=el('p',undefined,'import-row__head');
+  head.append(el('span',r.action==='create'?'Будет создан':r.action==='skip'?'Пропуск':'Ошибка','import-row__verdict'),el('span',' · строка '+r.line+(r.n!==null?' · № '+r.n:'')));
+  li.append(head);
+  if(r.title)li.append(el('strong',r.title,'import-row__title'));
+  const meta=[r.author,r.publishedAt??'без даты',r.rubricLabel??'без рубрики'].filter(Boolean).join(' · ');
+  if(r.body)li.append(el('p',meta,'import-row__meta'));
+  if(r.sourceUrl){const a=el('a',r.sourceUrl,'import-row__link');a.href=r.sourceUrl;a.target='_blank';a.rel='noopener noreferrer';li.append(a);}
+  const notes=el('ul',undefined,'import-row__notes');
+  if(r.duplicate){const item=el('li',r.duplicate.reason,'import-note import-note--skip');if(r.duplicate.id){item.append(' ');const a=el('a','Открыть: '+r.duplicate.title);a.href='/cabinet/articles/'+encodeURIComponent(r.duplicate.id);item.append(a);}notes.append(item);}
+  for(const e of r.errors)notes.append(el('li',e,'import-note import-note--error'));
+  for(const w of r.warnings)notes.append(el('li',w,'import-note'));
+  if(notes.children.length)li.append(notes);
+  if(r.body){const d=el('details',undefined,'import-row__body');d.append(el('summary','Текст · '+r.body.length.toLocaleString('ru-RU')+' знаков'),el('div',r.body,'import-row__text'));li.append(d);}
+  return li;
+ };
+ const draw=(p:ImportPreview)=>{
+  summary.textContent='Будет создано: '+p.counts.create+' · пропуск: '+p.counts.skip+' · ошибки: '+p.counts.error;
+  rows.replaceChildren(...p.rows.map(drawRow));
+  ignoredList.replaceChildren(...p.ignored.map(x=>el('li','строка '+x.line+': '+x.text)));ignoredBox.hidden=!p.ignored.length;
+  result.hidden=false;
+ };
+ const call=async<T extends object>(payload:Record<string,unknown>)=>{
+  const {response,result:body}=await requestEditorJson<T&{error?:string}>('/api/admin/import',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)},'Повтори.');
+  if(!response.ok)throw Error(body.error||'Не получилось. Повтори.');
+  return body;
+ };
+ file.addEventListener('change',async()=>{
+  const f=file.files?.[0];if(!f)return;
+  if(f.size>2_000_000){status.textContent='Файл больше 2 МБ — раздели его на части.';file.value='';return;}
+  text.value=await f.text();checked=null;status.textContent='Файл загружен: '+f.name+'. Нажми «Проверить».';sync();
+ });
+ text.addEventListener('input',()=>{if(checked&&checked.text!==text.value)status.textContent='Текст изменился — проверь ещё раз.';sync();});
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();if(busy)return;
+  if(!text.value.trim()){status.textContent='Вставь выгрузку или выбери файл.';text.focus();return;}
+  busy=true;checked=null;done.hidden=true;sync();status.textContent='Проверяем…';
+  try{
+   const snapshot=text.value,{preview}=await call<{preview:ImportPreview}>({mode:'preview',text:snapshot});
+   draw(preview);checked={text:snapshot,create:preview.counts.create};
+   status.textContent=preview.counts.create?'Проверено. Посмотри записи ниже и создай черновики.':'Создавать нечего: исправь ошибки или убери повторы.';
+  }catch(e){status.textContent=e instanceof Error?e.message:'Проверка не удалась.';}
+  finally{busy=false;sync();}
+ });
+ commit.addEventListener('click',async()=>{
+  if(busy||!checked||checked.text!==text.value)return;
+  if(!rights()){status.textContent='Выбери основание для публикации.';form.querySelector<HTMLInputElement>('[name=rights_status]')?.focus();return;}
+  busy=true;sync();status.textContent='Создаём черновики…';
+  try{
+   const r=await call<{created:{id:string;title:string}[];preview:ImportPreview}>({mode:'commit',text:checked.text,rightsStatus:rights(),expectedCreate:checked.create});
+   created.replaceChildren(...r.created.map(c=>{const li=el('li');const a=el('a',c.title);a.href='/cabinet/articles/'+encodeURIComponent(c.id);li.append(a);return li;}));
+   doneTitle.textContent='Создано: '+drafts(r.created.length);done.hidden=false;result.hidden=true;
+   text.value='';file.value='';checked=null;status.textContent='Готово: '+drafts(r.created.length)+'.';
+   done.scrollIntoView({block:'start'});
+  }catch(e){status.textContent=e instanceof Error?e.message:'Импорт не выполнен.';if(e instanceof Error&&/изменился/.test(e.message))checked=null;}
+  finally{busy=false;sync();}
+ });
+ sync();
+}
+document.addEventListener('astro:page-load',bind);bind();
+</script>
+</CabinetLayout>

@@ -11,7 +11,8 @@ export type Permission =
   | 'role:assign-admin'
   | 'system:configure'
   | 'owner:manage'
-  | 'pages:edit';
+  | 'pages:edit'
+  | 'article:import';
 
 const grants: Record<Role, readonly Permission[]> = {
   user: ['article:submit-own'],
@@ -23,7 +24,7 @@ const grants: Record<Role, readonly Permission[]> = {
   superuser: [
     'article:submit-own', 'article:review', 'article:publish', 'article:hide',
     'user:manage', 'role:assign-moderator', 'role:assign-admin',
-    'system:configure', 'owner:manage', 'pages:edit',
+    'system:configure', 'owner:manage', 'pages:edit', 'article:import',
   ],
 };
 

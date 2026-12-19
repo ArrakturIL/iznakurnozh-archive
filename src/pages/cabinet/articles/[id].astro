@@ -70,6 +70,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
    {!article||unavailable?<AccessState heading="h1" title="Материал недоступен" type={unavailable?'unavailable':'restricted'} description={unavailable?'Сервис временно недоступен.':'Проверь вход и права доступа.'}/>:<>
      <header class="account-head"><h1 class="account-title">{article.title}</h1><p><StatusChip status={article.status}/> · Обновлено {date(article.updatedAt)}</p></header>
      {article.status==='hidden'&&<p class="account-note account-note--important" role="status">Материал скрыт от посетителей, но сохранён в архиве. Автор и редакция могут ознакомиться с ним.</p>}
+     {isAuthor&&['draft','changes_requested'].includes(article.status)&&events.some(e=>e.eventType==='article.imported')&&<p class="account-note account-note--important" role="status" data-imported-note>Черновик создан импортом. Перед отправкой сверь текст с оригиналом по ссылке, проверь заголовок и выбери рубрику. Пометки импорта — в истории ниже.</p>}
      {article.status==='rejected'&&<p class="account-note" role="status">Редакция отклонила публикацию. Ты можешь оспорить решение.</p>}
      <section class="account-panel">
        <p>Автор: {article.attributedAuthor}</p>
