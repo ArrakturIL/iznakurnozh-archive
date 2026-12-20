@@ -22,7 +22,7 @@
 
 - [PR #64](https://github.com/ArrakturIL/iznakurnozh-archive/pull/64) в `main`: «Управление → Страницы» — карточки с «где на сайте» и кнопкой, на телефоне без поломки.
 - [PR #65](https://github.com/ArrakturIL/iznakurnozh-archive/pull/65): обложка карточки — первое показанное фото, «N фото», отрывки без `[[рис. N]]`.
-- «Связь с нами» (PR после #65): форма `/contact` (ссылка в подвале), сообщения в базе, читают admin и superuser в «Управление → Сообщения», удаление насовсем. Нужна миграция `0015_contact_messages`; без неё форма пишет «не подключена». На Preview/Production не применена — ждёт «да» владельца. [docs/contact.md](docs/contact.md).
+- «Связь с нами» ([PR #66](https://github.com/ArrakturIL/iznakurnozh-archive/pull/66)): форма `/contact` (ссылка в подвале), сообщения в базе, читают admin и superuser в «Управление → Сообщения», удаление насовсем. Нужна миграция `0015_contact_messages`; без неё форма пишет «не подключена». На Preview/Production не применена — ждёт «да» владельца. [docs/contact.md](docs/contact.md).
 
 ## 20.12: импорт материалов (production)
 
