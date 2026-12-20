@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {matchPhotos} from '../../src/lib/import-photos.ts';
+const G='https://www.facebook.com/groups/g/posts/';
+const rec=(line,action,post,extra={})=>({line,action,sourceUrl:post?G+post+'/':null,images:[],duplicate:null,...extra});
+
+test('photos go to the record with the same post number; captions come from images', ()=>{
+ const m=matchPhotos([
+  rec(1,'create','1001',{images:[{file:'1001_1.jpg',caption:'Подпись'},{file:'1001_3.jpg',caption:null}]}),
+  rec(2,'create','2002'),
+ ],['1001_2.JPG','dir/1001_1.jpg','2002_1.png']);
+ assert.deepEqual(m.rows.get(1).photos.map(p=>[p.name,p.order,p.caption]),[['dir/1001_1.jpg',1,'Подпись'],['1001_2.JPG',2,'']]);
+ assert.deepEqual(m.rows.get(1).missing,['1001_3.jpg']);
+ assert.equal(m.rows.get(1).target,'create');
+ assert.equal(m.rows.get(2).photos.length,1);
+ assert.equal(m.uploads,3);
+ assert.deepEqual(m.unmatched,[]);
+});
+
+test('bad names, repeats and unknown posts are reported, not guessed', ()=>{
+ const m=matchPhotos([rec(1,'create','1001')],['photo.jpg','1001_1.jpg','1001_1.png','9999_1.jpg']);
+ assert.deepEqual(m.unmatched.map(u=>u.name),['photo.jpg','1001_1.png','9999_1.jpg']);
+ assert.match(m.unmatched[0].reason,/образцу/);assert.match(m.unmatched[1].reason,/тем же номером/);assert.match(m.unmatched[2].reason,/нет поста/);
+ assert.equal(m.uploads,1);
+});
+
+test('a skipped post sends photos to its earlier draft only while that draft is editable', ()=>{
+ const m=matchPhotos([
+  rec(1,'skip','1001',{duplicate:{id:'a1',title:'Старый черновик',status:'draft'}}),
+  rec(2,'skip','2002',{duplicate:{id:'a2',title:'Уже опубликован',status:'published'}}),
+  rec(3,'skip','3003',{duplicate:{id:null,title:'',status:'batch'}}),
+  rec(4,'create','3003'),
+  rec(5,'error','4004'),
+ ],['1001_1.jpg','2002_1.jpg','3003_1.jpg','4004_1.jpg']);
+ assert.equal(m.rows.get(1).target,'existing');assert.equal(m.rows.get(1).existingId,'a1');
+ assert.equal(m.rows.get(2).target,null);assert.match(m.rows.get(2).problem,/опубликован/);
+ assert.equal(m.rows.get(3),undefined,'an in-batch repeat has no draft of its own');
+ assert.equal(m.rows.get(4).photos[0].name,'3003_1.jpg');
+ assert.deepEqual(m.unmatched.map(u=>u.name),['4004_1.jpg'],'records with errors get no photos');
+ assert.equal(m.uploads,2);
+});
+
+test('a record without a post link still takes the files it lists', ()=>{
+ const m=matchPhotos([rec(1,'create',null,{images:[{file:'777_1.jpg',caption:null}]})],['777_1.jpg']);
+ assert.equal(m.rows.get(1).photos.length,1);assert.equal(m.uploads,1);
+});

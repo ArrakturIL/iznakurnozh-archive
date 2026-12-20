@@ -75,6 +75,8 @@ jobs:
         run: node --experimental-strip-types --test tests/backend/site-pages.test.mjs
       - name: Test bulk import of drafts on fresh SQLite
         run: node --experimental-strip-types --test tests/backend/import.test.mjs
+      - name: Test matching of import photos to records
+        run: node --experimental-strip-types --test tests/backend/import-photos.test.mjs
       - name: Test Facebook author cards and «Моё / Не моё» on fresh SQLite
         run: node --experimental-strip-types --test tests/backend/facebook-authors.test.mjs
       - name: Test purge of imported drafts on fresh SQLite

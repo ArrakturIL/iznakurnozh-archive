@@ -22,6 +22,8 @@ test('import: rights gate, preview with duplicates and errors, drafts created on
   await expect(page).toHaveURL(/\/cabinet\/import$/);
   const commit=page.locator('[data-import-commit]');
   await expect(commit).toBeDisabled();
+  await expect(page.getByRole('button',{name:'Проверить'})).toBeDisabled();
+  await page.getByText('Вставить текст выгрузки вручную').click();
   const text=['Порция 1: посты 1–3','```json',line(1),line(2,{title:'',complete:false,media:'2 фото'}),line(3,{author:''}),line(1,{source_url:'https://m.facebook.com/groups/e2e-import/posts/501?ref=x'}),'```'].join('\n');
   await page.locator('[name=text]').fill(text);
   await page.getByRole('button',{name:'Проверить'}).click();
@@ -39,10 +41,14 @@ test('import: rights gate, preview with duplicates and errors, drafts created on
   await expect(page.locator('[data-import-commit-status]')).toHaveText('Выбери основание для публикации.');
   await page.getByText('Есть разрешение автора / правообладателя').click();
   await commit.click();
-  await expect(page.locator('[data-import-done-title]')).toHaveText('Создано: 2 черновика');
+  await expect(page.locator('[data-run-title]')).toHaveText('Импорт: 2 поста');
+  await expect(page.locator('[data-run-posts] li')).toHaveCount(2);
+  await expect(page.locator('[data-run-note]')).toHaveText('На проверке: 2.');
+  await expect(page.locator('.import-term__post').first()).toContainText('на проверке ✓');
+  await expect(page.locator('[data-import-submit-all]')).toHaveCount(0);
   for(const width of [375,1280]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
-  await page.locator('[data-import-created] a').nth(1).click();
-  await expect(page.locator('[data-imported-note]')).toBeVisible();
+  await page.locator('[data-run-posts] a').nth(1).click();
+  await expect(page.locator('[data-imported-note]')).toHaveCount(0);
   await expect(page.locator('h1.account-title')).toHaveText('Абзац 2');
   await expect(page.getByText('импортировал материал из выгрузки')).toBeVisible();
   const again=await context.request.post('/api/admin/import',{headers:{origin},data:{mode:'preview',text}});
@@ -52,8 +58,9 @@ test('import: rights gate, preview with duplicates and errors, drafts created on
   await page.goto('/cabinet');
   await expect(page.getByText('Абзац 2',{exact:true})).toHaveCount(0);
   await page.goto('/cabinet/import');
-  await expect(page.locator('[data-import-drafts]')).toContainText('Абзац 2');
-  await expect(page.locator('[data-import-drafts] .import-draft')).toHaveCount(2);
+  await expect(page.locator('[data-import-submit-all]')).toHaveCount(0);
+  await page.goto('/cabinet/moderation');
+  await expect(page.getByText('Абзац 2').first()).toBeVisible();
   const guest=await browser.newContext({baseURL:origin,ignoreHTTPSErrors:true});
   const g=await guest.newPage();await g.goto('/archive?q='+encodeURIComponent('Импортный пост'));
   await expect(g.getByText('Импортный пост 1')).toHaveCount(0);
@@ -73,30 +80,57 @@ function zip(entries:{name:string;data:Buffer}[]){
  const cd=Buffer.concat(central),e=Buffer.alloc(22);e.writeUInt32LE(0x06054b50,0);e.writeUInt16LE(entries.length,8);e.writeUInt16LE(entries.length,10);e.writeUInt32LE(cd.length,12);e.writeUInt32LE(offset,16);
  return Buffer.concat([...locals,cd,e]);
 }
-test('import photos from a ZIP: matched by post id, compressed, captioned, placed at the end; repeat adds nothing',async({page,context,browserName})=>{
+test('import: one pick of export + ZIP; photos matched in the check; new posts and earlier drafts go to review with photos',async({page,context,browserName})=>{
  test.skip(browserName!=='chromium');test.setTimeout(120000);
  await context.addCookies([auth(process.env.PRESENCE_TEST_OWNER_SESSION!)]);
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
  const png2=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANBAEB3i1mGwAAAABJRU5ErkJggg==','base64');
- const archive=zip([{name:'фото/701_1.png',data:png},{name:'701_2.png',data:png2},{name:'__MACOSX/._701_1.png',data:Buffer.from('x')},{name:'readme.txt',data:Buffer.from('x')},{name:'999_1.png',data:png}]);
+ const archive=zip([{name:'фото/701_1.png',data:png},{name:'701_2.png',data:png2},{name:'__MACOSX/._701_1.png',data:Buffer.from('x')},{name:'readme.txt',data:Buffer.from('x')},{name:'999_1.png',data:png},{name:'902_1.png',data:png2}]);
+ const old=line(7,{rubric_slug:null,source_url:G+'701',images:[{file:'701_1.png',caption:'Подпись к фото'},{file:'701_2.jpg',caption:null},{file:'701_3.png',caption:null}]});
+ const fresh=line(9,{source_url:G+'902'});
+ // An earlier import left a draft without photos (as before imports went straight to review).
+ const made=await context.request.post('/api/admin/import',{headers:{origin},data:{mode:'commit',text:old,rightsStatus:'permission',expectedCreate:1}});
+ expect(made.status()).toBe(200);
+ const href='/cabinet/articles/'+encodeURIComponent((await made.json()).created[0].id);
  await page.goto('/cabinet/import');
- await page.locator('[name=text]').fill(line(7,{source_url:G+'701',images:[{file:'701_1.png',caption:'Подпись к фото'},{file:'701_2.jpg',caption:null},{file:'701_3.png',caption:null}]}));
- await page.locator('[data-import-photos]').setInputFiles({name:'photos.zip',mimeType:'application/zip',buffer:archive});
- await expect(page.locator('[data-import-photos-info]')).toContainText('Выбрано фото: 3');
- await expect(page.locator('[data-import-photos-info]')).toContainText('readme.txt: не картинка');
- await page.getByRole('button',{name:'Проверить'}).click();
- await expect(page.locator('[data-action=create]')).toContainText('Нет среди выбранных фото: 701_3.png');
- await expect(page.locator('[data-action=create]')).not.toContainText('701_2.jpg.');
+ await expect(page.locator('.import-pending')).toContainText('не отправленные на проверку: 1');
+ const exportFile={name:'muse.jsonl',mimeType:'application/json',buffer:Buffer.from(old+'\n'+fresh)};
+ const zipFile={name:'photos.zip',mimeType:'application/zip',buffer:archive};
+ await page.locator('[data-import-files]').setInputFiles([exportFile,zipFile]);
+ await expect(page.locator('.import-file')).toHaveCount(2);
+ await expect(page.locator('.import-file').nth(0)).toContainText('muse.jsonl');
+ await expect(page.locator('.import-file').nth(1)).toContainText('4 фото');
+ const check=page.getByRole('button',{name:'Проверить'});
+ await expect(check).toBeEnabled();
+ await check.click();
+ const earlier=page.locator('[data-action=skip]'),created=page.locator('[data-action=create]');
+ await expect(earlier.locator('.import-thumb img')).toHaveCount(2);
+ await expect(earlier).toContainText('Фото уйдут в уже созданный черновик.');
+ await expect(earlier).toContainText('Нет в ZIP: 701_3.png');
+ await expect(earlier).not.toContainText('Приложи ZIP');
+ await expect(created.locator('.import-thumb img')).toHaveCount(1);
+ await expect(page.locator('[data-import-unmatched]')).toContainText('Фото без поста: 1');
+ await expect(page.locator('[data-import-summary]')).toContainText('фото к загрузке: 3 из 4');
+ const commit=page.locator('[data-import-commit]');
+ await expect(commit).toHaveText('Отправить на проверку: 1 пост, 3 фото');
  await page.getByText('Есть разрешение автора / правообладателя').click();
- await page.getByRole('button',{name:/^Создать( \d+)? черновик/}).click();
- await expect(page.locator('[data-import-photos-status]')).toHaveText('Фото загружено: 2, без пары: 1.',{timeout:30000});
- await expect(page.locator('[data-photo="999_1.png"]')).toContainText('Нет твоего материала');
- await page.locator('[data-import-created] a').first().click();
+ await commit.click();
+ await expect(page.locator('[data-run-note]')).toHaveText('Фото: 3 из 3. На проверке: 2.',{timeout:30000});
+ await expect(page.locator('[data-run-count]')).toHaveText('3/3');
+ await expect(page.locator('.import-term__post')).toHaveCount(2);
+ await expect(page.locator('.import-term__post').nth(0)).toContainText('Импортный пост 7фото 2/2 · на проверке ✓');
+ await expect(page.locator('.import-term__post').nth(1)).toContainText('Импортный пост 9фото 1/1 · на проверке ✓');
+ await expect(page.locator('.import-pending')).toHaveCount(0);
+ await expect(page.locator('.import-file')).toHaveCount(0);
+ for(const width of [375,1280]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
+ await page.goto(href);
  await expect(page.locator('.cabinet-prose figure, .cabinet-prose img').first()).toBeVisible();
  await expect(page.getByText('Подпись к фото').first()).toBeVisible();
+ // Drafts left behind by an earlier import go to review with one button.
+ const left=await context.request.post('/api/admin/import',{headers:{origin},data:{mode:'commit',text:line(8,{source_url:G+'801'}),rightsStatus:'permission',expectedCreate:1}});
+ expect(left.status()).toBe(200);
  await page.goto('/cabinet/import');
- await page.locator('[data-import-photos]').setInputFiles({name:'photos.zip',mimeType:'application/zip',buffer:archive});
- await page.getByRole('button',{name:'Привязать фото к черновикам'}).click();
- await expect(page.locator('[data-import-photos-status]')).toHaveText('Фото загружено: 2, без пары: 1.',{timeout:30000});
- await expect(page.locator('[data-photo="701_1.png"]')).toContainText('уже было, рис. 1');
+ await page.locator('[data-import-submit-all]').click();
+ await expect(page.locator('[data-import-status]')).toHaveText('На проверку отправлено: 1.');
+ await expect(page.locator('.import-pending')).toHaveCount(0);
 });
