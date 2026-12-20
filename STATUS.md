@@ -1,22 +1,18 @@
 # Изнакурнож архив — актуальный статус
 
-**Сверено 20.12.2026 после выпуска PR #76.** Задачи — в [BACKLOG.md](BACKLOG.md), правила агентов — в [AGENTS.md](AGENTS.md).
+**Сверено 20.12.2026 после выпуска правок визуального QA.** Задачи — в [BACKLOG.md](BACKLOG.md), правила агентов — в [AGENTS.md](AGENTS.md).
 
 ## Production
 
-- [Рабочий сайт](https://iznakurnozh-archive.vercel.app): деплой от `main` на `c9c84c0` READY; [PR #76](https://github.com/ArrakturIL/iznakurnozh-archive/pull/76) с заменой фотографий уже опубликован.
+- [Рабочий сайт](https://iznakurnozh-archive.vercel.app): деплой с коммитом `dbb1712` READY. [#78](https://github.com/ArrakturIL/iznakurnozh-archive/pull/78) пропускает одинаковые фото; [#79](https://github.com/ArrakturIL/iznakurnozh-archive/pull/79) и [#80](https://github.com/ArrakturIL/iznakurnozh-archive/pull/80) исправляют вёрстку кабинета, импорта и публичных страниц.
 - Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих базах запрос к `schema_migrations` подтвердил `0016_visit_counter`.
 - В рабочем архиве есть опубликованные материалы. Автоматического доступа к Facebook нет.
 - Работают каталог с девятью рубриками, авторские досье, статьи, регистрация и кабинет. Иллюстрации, правка «О проекте», правки и отзыв статей выпущены ранее. Детали миграций и приёмки: [рубрики, иллюстрации и страницы](docs/qa/2026-12-rubrics-media-pages.md), [редактор и показ иллюстраций](docs/qa/2026-12-article-view-polish.md), [редактирование материалов](docs/qa/2026-12-edits-and-fixes.md).
-- [QA #42](https://github.com/ArrakturIL/iznakurnozh-archive/pull/42): даты, пустая выдача, доступность, гостевой вход и иллюстрации. [Экономия CI и Vercel #23](docs/qa/2026-12-ci-economy.md) и [финальный этап прежнего дизайн-аудита #44](https://github.com/ArrakturIL/iznakurnozh-archive/pull/44) в production. Аудит 30.11: [доказательства](docs/qa/2026-12-design-qa.md).
+- Ранние проверки: [оптимизация CI и Vercel](docs/qa/2026-12-ci-economy.md), [дизайн-аудит](docs/qa/2026-12-design-qa.md).
 
 ## Кабинет и техническая панель
 
 - [Активность #43](docs/user-presence.md) (миграция 0011 в обеих БД) и закрытая [техпанель #45–#49](docs/technical-dashboard.md) для суперадмина; трафик Vercel на Hobby по API недоступен, в панели — ссылка на Usage.
-
-## Главная и CI
-
-- 20.12, PR не в `main`: главная — 6 карточек + «Весь архив»; каталог по 24 (`?page=N`), а не до 100.
 
 ## 20.12: «Страницы», превью, «Связь с нами»
 
@@ -33,6 +29,8 @@
 - Страница «Импорт» в «Управлении» ([PR #56](https://github.com/ArrakturIL/iznakurnozh-archive/pull/56), переделка — PR «импорт одним потоком»): выгрузка и ZIP одной зоной → проверка с миниатюрами фото → записи сразу публикуются (с 20.12, PR #67; при «нужно уточнить права» — в очередь редакции). Рубрика — слагом или по-русски. Повторы и изъятые тексты пропускаются, хэштеги группы снимаются. Описание: [docs/import.md](docs/import.md).
 - Повторный импорт по той же ссылке может обновлять ранее импортированный текст. [PR #76](https://github.com/ArrakturIL/iznakurnozh-archive/pull/76) также заменяет галерею ранее импортированной публикации: новый набор без дубля; при неполном или битом наборе прежние фото остаются. [CI с браузерным сценарием](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50628430937) зелёный. Импорт реального ZIP после выпуска не запускался.
 - Рубрика «Социология» (`0013`) применена на Preview и Production через Actions: запуски [проверка](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50561617359) и [применение](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50561721781) на Production. Миграции дальше — тем же workflow ([AGENTS.md](AGENTS.md)).
+
+- [Визуальный QA 20.12](docs/qa/2026-12-20-visual-audit.md): 29 шаблонов. Совместный Chromium-прогон трёх исправлений: 10/10 на изолированной БД.
 
 ## Production: посты из группы → авторы ([PR #61](https://github.com/ArrakturIL/iznakurnozh-archive/pull/61), 20.12)
 
