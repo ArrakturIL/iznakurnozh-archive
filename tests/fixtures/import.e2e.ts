@@ -182,3 +182,57 @@ test('import: one ZIP with the export and photos inside is enough',async({page,c
  await expect(page.locator('.import-file')).toHaveCount(0);
  await expect(check).toBeDisabled();
 });
+
+test('published import replaces matched photos in place without editing the publication',async({page,context,browserName})=>{
+ test.skip(browserName!=='chromium');test.setTimeout(90000);
+ await context.addCookies([auth(process.env.PRESENCE_TEST_OWNER_SESSION!)]);
+ await page.setViewportSize({width:375,height:820});
+ const old=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
+ const fixed=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANBAEB3i1mGwAAAABJRU5ErkJggg==','base64');
+ const link=G+'9075';
+ const uploaded=(image:Buffer,caption:string)=>({name:'corrected.zip',mimeType:'application/zip',buffer:zip([
+  {name:'export.jsonl',data:Buffer.from(line(3,{title:'Публикация для замены фото',source_url:link,images:[{file:'9075_1.png',caption}]}))},
+  {name:'9075_1.png',data:image},
+ ])});
+ const form=page.locator('[data-import-files]'),check=page.getByRole('button',{name:'Проверить'}),commit=page.locator('[data-import-commit]');
+ await page.goto('/cabinet/import');
+ await form.setInputFiles([uploaded(old,'Старое фото')]);
+ await check.click();
+ await page.getByText('Есть разрешение автора / правообладателя').click();
+ await commit.click();
+ await expect(page.locator('[data-run-now]')).toHaveText('› завершено');
+ const path=await page.locator('[data-run-posts] a').first().getAttribute('href');
+ const id=path?.split('/').at(-1);expect(id).toBeTruthy();
+ const publicPage=await context.newPage();
+ const publicUrl='/archive/p/'+id;
+ await publicPage.goto(publicUrl);
+ await expect(publicPage.getByText('Старое фото',{exact:true})).toBeVisible();
+ const oldUrl=await publicPage.locator('article figure img').first().getAttribute('src');
+ expect(oldUrl).toBeTruthy();
+
+ await page.goto('/cabinet/import');
+ await form.setInputFiles([uploaded(Buffer.from('не фото'),'Битое фото')]);
+ await check.click();
+ await expect(page.locator('[data-action=update]')).toContainText('Фото заменятся');
+ await expect(page.locator('[data-import-summary]')).toContainText('фото к загрузке: 1 из 1');
+ await commit.click();
+ await expect(page.locator('[data-run-errors]')).toContainText('Публикация для замены фото');
+ await publicPage.reload();
+ await expect(publicPage.getByText('Старое фото',{exact:true})).toBeVisible();
+
+ await page.goto('/cabinet/import');
+ await form.setInputFiles([uploaded(fixed,'Правильное фото')]);
+ await check.click();
+ await expect(page.locator('[data-import-rights]')).toBeHidden();
+ await expect(commit).toHaveText('Заменить 1 фото');
+ await commit.click();
+ await expect(page.locator('[data-run-note]')).toContainText('Галереи проверены и обновлены: 1.');
+ await publicPage.reload();
+ await expect(publicPage.locator('h1.post__title')).toHaveText('Публикация для замены фото');
+ await expect(publicPage.getByText('Абзац 3.',{exact:true})).toBeVisible();
+ await expect(publicPage.locator('article figure img')).toHaveCount(1);
+ await expect(publicPage.locator('article figure img').first()).not.toHaveAttribute('src',oldUrl!);
+ await expect(publicPage.getByText('Правильное фото',{exact:true})).toBeVisible();
+ await expect(publicPage.getByText('Старое фото',{exact:true})).toHaveCount(0);
+ await publicPage.close();
+});
