@@ -8,9 +8,12 @@
 - Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих базах подтверждены `0016_visit_counter` и `0017_archive_author_aliases` ([Preview](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50637726721) · [Production](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50638550827)).
 - В рабочем архиве есть опубликованные материалы. Автоматического доступа к Facebook нет.
 - Работают каталог с девятью рубриками, авторские досье, статьи, регистрация и кабинет. Иллюстрации, правка «О проекте», правки и отзыв статей выпущены ранее. Детали миграций и приёмки: [рубрики, иллюстрации и страницы](docs/qa/2026-12-rubrics-media-pages.md), [редактор и показ иллюстраций](docs/qa/2026-12-article-view-polish.md), [редактирование материалов](docs/qa/2026-12-edits-and-fixes.md).
-- Ранние проверки: [оптимизация CI и Vercel](docs/qa/2026-12-ci-economy.md), [дизайн-аудит](docs/qa/2026-12-design-qa.md).
 
 - [#85](https://github.com/ArrakturIL/iznakurnozh-archive/pull/85) и [#86](https://github.com/ArrakturIL/iznakurnozh-archive/pull/86): исправлены отступы и переносы в кабинете и публичной части. [#88](https://github.com/ArrakturIL/iznakurnozh-archive/pull/88): восстановлена чистая установка зависимостей в CI.
+
+## 20.12: кот Василий ([PR #90](https://github.com/ArrakturIL/iznakurnozh-archive/pull/90))
+
+- Приветствие поверх сайта: кот выходит слева (на ПК из-за колонки), садится, говорит реплику в пузыре, уходит. Клики и прокрутку не блокирует, кликом и Esc не убирается. Production — если посетитель не был сутки, Preview — каждый заход (`data-cat-intro-mode="daily"` на рабочем сайте проверен). Код `src/lib/cat-intro.ts`, кадры `public/cat-vasily/`. Вживую владельцем не принят.
 
 ## Кабинет и техническая панель
 
