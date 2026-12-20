@@ -5,8 +5,8 @@
 ## Production
 
 - [Рабочий сайт](https://iznakurnozh-archive.vercel.app): `main` = `efc34c7` ([PR #58](https://github.com/ArrakturIL/iznakurnozh-archive/pull/58)), импорт из [PR #56](https://github.com/ArrakturIL/iznakurnozh-archive/pull/56) в production (деплой READY 20.12, `/cabinet/import` гостю отдаёт 403).
-- Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих последняя — `0013_rubric_sociology` (20.12, через workflow «Turso migration»): 9 рубрик, число статей не изменилось (Production 3, Preview 8). `/archive/r/sociology` отдаёт 200.
-- Рабочий архив содержит три демонстрационных текста, сохранённых по поручению владельца и приписанных аккаунту «немо». Это не архив реальных публикаций участников Facebook. Автоматического доступа к Facebook нет; импорт выгрузки работает (см. ниже).
+- Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих последняя — `0013_rubric_sociology` (20.12, через workflow «Turso migration»): 9 рубрик. `/archive/r/sociology` отдаёт 200.
+- Production-база пуста: 20.12 перед чисткой в ней было 9 статей, все из импорта (демо-текстов уже не было); по просьбе владельца они удалены вместе с 24 фото ([запуск](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50564174936)). Автоматического доступа к Facebook нет.
 - Работают каталог с девятью рубриками, авторские досье, статьи, регистрация и кабинет. Иллюстрации, правка «О проекте», правки и отзыв статей выпущены ранее. Детали миграций и приёмки: [рубрики, иллюстрации и страницы](docs/qa/2026-12-rubrics-media-pages.md), [редактор и показ иллюстраций](docs/qa/2026-12-article-view-polish.md), [редактирование материалов](docs/qa/2026-12-edits-and-fixes.md).
 - [QA #42](https://github.com/ArrakturIL/iznakurnozh-archive/pull/42): даты, пустая выдача, доступность, гостевой вход и иллюстрации. [Экономия CI и Vercel #23](docs/qa/2026-12-ci-economy.md) и [финальный этап прежнего дизайн-аудита #44](https://github.com/ArrakturIL/iznakurnozh-archive/pull/44) в production. Аудит 30.11: [доказательства](docs/qa/2026-12-design-qa.md).
 
@@ -24,7 +24,7 @@
 ## 20.12: импорт материалов (production)
 
 - Страница «Импорт» в кабинете суперпользователя ([PR #56](https://github.com/ArrakturIL/iznakurnozh-archive/pull/56)): выгрузка JSON Lines → проверка → черновики импортёра, без публикации. Повторы и изъятые по заявлению тексты пропускаются, хэштеги группы снимаются, фото из ZIP привязываются по номеру поста. Описание: [docs/import.md](docs/import.md).
-- Выгрузка из 9 постов Ольги Палий и ZIP с 24 фото проверены локально: 9 к созданию, все фото сопоставились с 5 постами. Живой импорт на production ещё не делался.
+- Выгрузка из 9 постов Ольги Палий и ZIP с 24 фото проверены локально: 9 к созданию, все фото сопоставились с 5 постами. 20.12 владелец импортировал их на production, потом попросил удалить (см. выше).
 - Рубрика «Социология» (`0013`) применена на Preview и Production через Actions: запуски [проверка](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50561617359) и [применение](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50561721781) на Production. Миграции дальше — тем же workflow ([AGENTS.md](AGENTS.md)).
 
 ## Открыто: посты из группы → авторы ([PR #61](https://github.com/ArrakturIL/iznakurnozh-archive/pull/61), не смёржено)
