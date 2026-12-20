@@ -1,16 +1,16 @@
 # Изнакурнож архив — актуальный статус
 
-**Сверено 20.12.2026 после выпуска #92.** Задачи: [BACKLOG.md](BACKLOG.md). Правила: [AGENTS.md](AGENTS.md).
+**Сверено 20.12.2026 после выпуска #94.** Задачи: [BACKLOG.md](BACKLOG.md). Правила: [AGENTS.md](AGENTS.md).
 
 ## Production
 
-- [Рабочий сайт](https://iznakurnozh-archive.vercel.app): коммит `001382d` READY. [#81](https://github.com/ArrakturIL/iznakurnozh-archive/pull/81) — кликабельные подписи ссылок, [#82](https://github.com/ArrakturIL/iznakurnozh-archive/pull/82) — фильтр списков хэштегов и точная подсказка про ZIP, [#83](https://github.com/ArrakturIL/iznakurnozh-archive/pull/83) — карточка связи на «О проекте».
+- [Рабочий сайт](https://iznakurnozh-archive.vercel.app): коммит `f2e3292` READY. [#81](https://github.com/ArrakturIL/iznakurnozh-archive/pull/81) — кликабельные подписи ссылок, [#82](https://github.com/ArrakturIL/iznakurnozh-archive/pull/82) — фильтр списков хэштегов и точная подсказка про ZIP, [#83](https://github.com/ArrakturIL/iznakurnozh-archive/pull/83) — карточка связи на «О проекте».
 - [#92](https://github.com/ArrakturIL/iznakurnozh-archive/pull/92): «Наверх» появляется после прокрутки. Проверено на рабочем `/archive`: клик возвращает в начало без смены адреса. [CI](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50643870153).
+- [#94](https://github.com/ArrakturIL/iznakurnozh-archive/pull/94): исходные закладки рубрик, ровный нахлёст и матовая фактура. CI зелёный, Vercel Production READY.
 - [#91](https://github.com/ArrakturIL/iznakurnozh-archive/pull/91): отступы карточки владельца, список авторов и ссылка на автора в статье.
 - Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих базах подтверждены `0016_visit_counter` и `0017_archive_author_aliases` ([Preview](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50637726721) · [Production](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50638550827)).
 - В рабочем архиве есть опубликованные материалы. Автоматического доступа к Facebook нет.
 - Каталог (девять рубрик), авторы, статьи, регистрация и кабинет работают. Приёмка: [рубрики и страницы](docs/qa/2026-12-rubrics-media-pages.md), [иллюстрации](docs/qa/2026-12-article-view-polish.md), [правки](docs/qa/2026-12-edits-and-fixes.md).
-- Ранние проверки: [оптимизация CI и Vercel](docs/qa/2026-12-ci-economy.md), [дизайн-аудит](docs/qa/2026-12-design-qa.md).
 
 - [#85](https://github.com/ArrakturIL/iznakurnozh-archive/pull/85) и [#86](https://github.com/ArrakturIL/iznakurnozh-archive/pull/86): исправлены отступы и переносы в кабинете и публичной части. [#88](https://github.com/ArrakturIL/iznakurnozh-archive/pull/88): восстановлена чистая установка зависимостей в CI.
 
