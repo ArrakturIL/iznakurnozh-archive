@@ -119,7 +119,7 @@ test('narrow archive keeps its folder tabs aligned and tucked into the search pa
     await expect(current).toHaveCSS('border-bottom-left-radius','0px');
     if(width<1180){
       await expect(links.nth(1)).toHaveCSS('box-shadow',/inset/);
-      await expect(links.nth(1)).toHaveCSS('background-image',/linear-gradient/);
+      await expect(links.nth(1)).toHaveCSS('background-image',/archive-tab-grain|data:image\/svg/);
     }else{
       await expect(links.nth(1)).toHaveCSS('box-shadow','none');
     }
