@@ -52,7 +52,7 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
       <h1 class="account-title">Мой профиль</h1>
       <p class="account-intro">Расскажи о себе столько, сколько считаешь нужным. Адрес страницы обязателен и уже заполнен. Остальные поля необязательны; подпись по умолчанию — твой логин.</p>
     </header>
-    {!unavailable&&profile&&!dossier&&<p class="account-note">Пока твой аккаунт не связан с записью архивного автора. Заполнять профиль уже можно, но публичная страница появится после подтверждённой привязки авторства.</p>}
+    {!unavailable&&profile&&!dossier&&<p class="account-note">Пока твой аккаунт не связан с записью архивного автора. Заполнять профиль уже можно, но публичная страница появится после подтверждённой привязки авторства. Если твои посты уже перенесены из группы, отметь их в разделе <a href="/cabinet/group-posts">«Посты из группы»</a>.</p>}
     {unavailable||!profile||!preview ? <p role="status" class="account-note">Профиль временно недоступен.</p> :
 <div class="profile-edit-wrap"><form class="profile-edit" data-profile-form data-profile-login={account?.username??''} data-profile-version={profile.version} data-mode="view" onsubmit="return false">
 <div class="profile-viewbar">

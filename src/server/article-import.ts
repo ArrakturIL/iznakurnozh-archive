@@ -5,6 +5,7 @@ import {can,isRole} from './roles.ts';
 import {ArticleValidationError,validateDraft} from './article-service.ts';
 import {uploadMedia} from './media-service.ts';
 import {MediaError} from './webp.ts';
+import {archiveCardForProfile,canonicalFacebookProfile,facebookAuthorsReady} from './facebook-authors.ts';
 import {mediaToken,referencedMedia,tokenId,MEDIA_MAX_ACTIVE} from '../lib/media.ts';
 
 type Reader=Pick<Client,'execute'>;
@@ -14,7 +15,7 @@ export const IMPORT_MAX_BYTES=2_000_000;
 export const IMPORT_MAX_ITEMS=200;
 export const IMPORT_TITLE_FROM_BODY_MAX=120;
 export const IMPORT_NOTE_MAX=500;
-const KNOWN_FIELDS=new Set(['n','title','title_generated','author','body','source_url','source_published_at','rubric_slug','media','complete','note','images']);
+const KNOWN_FIELDS=new Set(['n','title','title_generated','author','author_url','body','source_url','source_published_at','rubric_slug','media','complete','note','images']);
 const RIGHTS=new Set(['own','permission','review']);
 const MEDIA_LINE=/^\[\[рис[.:]/u;
 /** «<post id from the link>_<order>.<ext>» — the name an assistant gives each photo of a post. */
@@ -106,7 +107,7 @@ function sameUrlKey(value:unknown):string|null{
 
 export interface ImportRow{
   line:number;n:number|null;
-  title:string;titleGenerated:boolean;author:string;body:string;
+  title:string;titleGenerated:boolean;author:string;authorUrl:string|null;body:string;
   sourceUrl:string|null;publishedAt:string|null;rubricSlug:string|null;rubricLabel:string|null;
   media:string|null;complete:boolean|null;note:string|null;
   images:{file:string|null;caption:string|null}[];
@@ -152,7 +153,7 @@ function parseDate(v:unknown,warnings:string[]):string|null{
 /** Validates one record. Problems that make a draft impossible are errors; the rest are warnings to check by hand. */
 function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):ImportRow{
   const errors:string[]=[],warnings:string[]=[];
-  const row:ImportRow={line,n:null,title:'',titleGenerated:false,author:'',body:'',sourceUrl:null,publishedAt:null,rubricSlug:null,rubricLabel:null,media:null,complete:null,note:null,images:[],errors,warnings,duplicate:null,action:'error'};
+  const row:ImportRow={line,n:null,title:'',titleGenerated:false,author:'',authorUrl:null,body:'',sourceUrl:null,publishedAt:null,rubricSlug:null,rubricLabel:null,media:null,complete:null,note:null,images:[],errors,warnings,duplicate:null,action:'error'};
   if(!value||typeof value!=='object'||Array.isArray(value)){errors.push('Запись должна быть объектом { … }.');return row;}
   const r=value as Record<string,unknown>;
   let tags:string[]=[];
@@ -169,6 +170,11 @@ function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):Impor
   }
   const author=str(r.author)?.trim()??'';
   if(!author)errors.push('Не указан автор (поле author).');else row.author=author;
+  if(r.author_url===undefined||r.author_url===null||r.author_url==='')warnings.push('Нет ссылки на профиль автора (author_url): пост не привяжется к участнику сайта.');
+  else{
+    row.authorUrl=typeof r.author_url==='string'?canonicalFacebookProfile(r.author_url):null;
+    if(!row.authorUrl)warnings.push('Ссылка на профиль автора не распознана (нужен личный профиль Facebook) — не сохранена.');
+  }
   const title=str(r.title)?.replace(/\s+/g,' ').trim()??'';
   row.titleGenerated=r.title_generated===true;
   if(title)row.title=title;
@@ -279,6 +285,8 @@ export async function previewImport(db:Reader,actorId:string,text:unknown):Promi
     return checkRecord(item.value,item.line,rubrics);
   });
   await markDuplicates(db,rows);
+  if(rows.some(r=>r.authorUrl)&&!await facebookAuthorsReady(db))
+    for(const r of rows)if(r.authorUrl){r.authorUrl=null;r.warnings.push('Привязка к профилю автора включится после миграции 0014 — пока ссылка на профиль не сохранится.');}
   const counts={create:0,skip:0,error:0};for(const r of rows)counts[r.action]++;
   return {rows,ignored:parsed.ignored,counts};
 }
@@ -310,8 +318,9 @@ export async function commitImport(db:Writer,actorId:string,input:{text:unknown;
     for(const row of preview.rows){
       if(row.action!=='create')continue;
       const id=randomUUID();
-      await tx.execute({sql:`INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,source_url,source_published_at,rights_status,rubric_slug)
-        VALUES(?,?,?,?,?,?,?,?,?)`,args:[id,actorId,row.title,row.author,row.body,row.sourceUrl,row.publishedAt,input.rightsStatus,row.rubricSlug]});
+      const authorId=row.authorUrl?await archiveCardForProfile(tx,row.authorUrl,row.author):null;
+      await tx.execute({sql:`INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,source_url,source_published_at,rights_status,rubric_slug)
+        VALUES(?,?,?,?,?,?,?,?,?,?)`,args:[id,actorId,authorId,row.title,row.author,row.body,row.sourceUrl,row.publishedAt,input.rightsStatus,row.rubricSlug]});
       await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'article.imported','article',?,?)",
         args:[randomUUID(),actorId,id,importDescription(row)]});
       created.push({id,title:row.title,postId:postIdFromUrl(row.sourceUrl)});

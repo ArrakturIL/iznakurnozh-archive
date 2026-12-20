@@ -20,7 +20,7 @@ test('import: rights gate, preview with duplicates and errors, drafts created on
   await expect(nav.filter({has:page.getByRole('heading',{name:'Моё дело'})}).getByRole('link',{name:'Импорт',exact:true})).toHaveCount(0);
   await nav.filter({has:page.getByRole('heading',{name:'Управление'})}).getByRole('link',{name:'Импорт',exact:true}).click();
   await expect(page).toHaveURL(/\/cabinet\/import$/);
-  const commit=page.getByRole('button',{name:'Создать черновики'});
+  const commit=page.locator('[data-import-commit]');
   await expect(commit).toBeDisabled();
   const text=['Порция 1: посты 1–3','```json',line(1),line(2,{title:'',complete:false,media:'2 фото'}),line(3,{author:''}),line(1,{source_url:'https://m.facebook.com/groups/e2e-import/posts/501?ref=x'}),'```'].join('\n');
   await page.locator('[name=text]').fill(text);
@@ -36,7 +36,7 @@ test('import: rights gate, preview with duplicates and errors, drafts created on
   await page.getByRole('button',{name:'Проверить'}).click();
   await expect(commit).toBeEnabled();
   await commit.click();
-  await expect(page.locator('[data-import-status]')).toHaveText('Выбери основание для публикации.');
+  await expect(page.locator('[data-import-commit-status]')).toHaveText('Выбери основание для публикации.');
   await page.getByText('Есть разрешение автора / правообладателя').click();
   await commit.click();
   await expect(page.locator('[data-import-done-title]')).toHaveText('Создано: 2 черновика');
@@ -49,6 +49,11 @@ test('import: rights gate, preview with duplicates and errors, drafts created on
   expect((await again.json()).preview.counts).toEqual({create:0,skip:3,error:1});
   const stale=await context.request.post('/api/admin/import',{headers:{origin},data:{mode:'commit',text,rightsStatus:'permission',expectedCreate:2}});
   expect(stale.status()).toBe(409);
+  await page.goto('/cabinet');
+  await expect(page.getByText('Абзац 2',{exact:true})).toHaveCount(0);
+  await page.goto('/cabinet/import');
+  await expect(page.locator('[data-import-drafts]')).toContainText('Абзац 2');
+  await expect(page.locator('[data-import-drafts] .import-draft')).toHaveCount(2);
   const guest=await browser.newContext({baseURL:origin,ignoreHTTPSErrors:true});
   const g=await guest.newPage();await g.goto('/archive?q='+encodeURIComponent('Импортный пост'));
   await expect(g.getByText('Импортный пост 1')).toHaveCount(0);
@@ -83,7 +88,7 @@ test('import photos from a ZIP: matched by post id, compressed, captioned, place
  await expect(page.locator('[data-action=create]')).toContainText('Нет среди выбранных фото: 701_3.png');
  await expect(page.locator('[data-action=create]')).not.toContainText('701_2.jpg.');
  await page.getByText('Есть разрешение автора / правообладателя').click();
- await page.getByRole('button',{name:'Создать черновики'}).click();
+ await page.getByRole('button',{name:/^Создать( \d+)? черновик/}).click();
  await expect(page.locator('[data-import-photos-status]')).toHaveText('Фото загружено: 2, без пары: 1.',{timeout:30000});
  await expect(page.locator('[data-photo="999_1.png"]')).toContainText('Нет твоего материала');
  await page.locator('[data-import-created] a').first().click();

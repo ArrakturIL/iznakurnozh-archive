@@ -1,0 +1,21 @@
+/* «Посты из группы»: profile link form and per-post «Моё / Не моё» answers. */
+.group-posts__heading{font:600 18px/1.3 var(--f-body);margin:0 0 12px;display:flex;align-items:baseline;gap:10px}
+.group-posts__count{font:13px/1 var(--f-mono);color:var(--muted)}
+.group-posts__link{display:grid;gap:14px;max-width:640px}
+.group-posts__actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.group-posts__list{list-style:none;margin:14px 0 0;padding:0;display:grid}
+.group-posts__item{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--line);min-width:0}
+.group-posts__text{min-width:0}
+.group-posts__title{overflow-wrap:anywhere}
+.group-posts__meta{margin:4px 0 0;font:13px/1.5 var(--f-mono);color:var(--muted);overflow-wrap:anywhere}
+.group-posts__buttons{display:flex;gap:8px;flex:none}
+@media (max-width:640px){
+  .group-posts__item{flex-direction:column;align-items:stretch}
+  .group-posts__buttons .ui-button{flex:1}
+  .group-posts__actions .ui-button{width:100%}
+}
+.group-posts__bulk{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 18px;border:1px solid var(--line);border-left:4px solid var(--signal);border-radius:6px;background:var(--surface)}
+.group-posts__bulk p{margin:0}
+.group-posts__bulk[hidden],.group-posts__group[hidden]{display:none}
+.group-posts__buttons .ui-button[hidden]{display:none}
+@media (max-width:640px){.group-posts__bulk .ui-button{width:100%}}
