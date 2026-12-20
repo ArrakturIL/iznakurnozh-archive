@@ -1,13 +1,19 @@
 /* Service wing: same tokens as the public archive, denser composition. */
-.cabinet-frame{display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;align-items:start;padding:26px 0 48px}
+.cabinet-frame{--cabinet-section-gap:20px;--cabinet-crumb-gap:12px;--cabinet-title-gap:10px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;align-items:start;padding:26px 0 48px}
 .cabinet-main{min-width:0}
 .cabinet-frame--guest{display:block}
 .cabinet-frame--guest .cabinet-main{width:100%;max-width:800px;margin-inline:auto}
 .cabinet-frame .account-shell{padding:0}
 .cabinet-frame .account-panel{border-top-width:2px;padding:22px}
 .cabinet-frame .account-kicker{display:none}
-.cabinet-frame .account-title{font-size:clamp(27px,3vw,38px)}
-.cabinet-frame .account-head{max-width:none}
+/* The cabinet shares one content rhythm, whether a route stacks cards or uses normal flow. */
+.cabinet-frame .account-title{font-size:clamp(27px,3vw,38px);margin-block:0 var(--cabinet-title-gap)}
+.cabinet-main .account-head{max-width:none;margin-block-end:var(--cabinet-section-gap)}
+.cabinet-main .account-head>p{margin-block:0}
+.cabinet-main .account-crumbs{margin-block:0 var(--cabinet-crumb-gap)}
+.cabinet-main .account-shell--stack{row-gap:var(--cabinet-section-gap)}
+.cabinet-main .account-shell--stack>:is(.account-crumbs,.account-head){margin-block-end:0}
+.cabinet-main .account-shell>.account-title{margin-block-end:var(--cabinet-section-gap)}
 .cabinet-nav{position:sticky;top:16px;display:grid;gap:20px;border:1px solid var(--line);background:var(--surface);padding:20px 12px}
 .cabinet-nav__heading{font:12px/1.4 var(--f-mono);text-transform:uppercase;color:var(--muted);padding:0 10px;margin:0 0 8px}
 .cabinet-nav__links{display:grid;gap:2px}
@@ -35,21 +41,19 @@
 .cabinet-nav__body{display:grid;gap:20px}
 .cabinet-nav__mobile{display:none}
 @media(max-width:1023px){
-  .cabinet-frame{display:block;padding-top:12px}
+  .cabinet-frame{grid-template-columns:minmax(0,1fr);row-gap:var(--space-5,24px);padding-top:12px}
   .cabinet-nav{
-    position:static;
     display:grid;
     position:relative;
+    top:auto;
     grid-template-columns:minmax(0,1fr);
     gap:0;
-    padding:12px 12px 0;
-    border-bottom:0;
-    margin-bottom:20px;
+    padding:10px 12px 0;
     border:1px solid var(--line);
     background:var(--surface);
   }
   .cabinet-nav__mobile{display:grid;min-width:0;margin:0 -12px}
-  .cabinet-nav__mobile-meta{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px;margin:0 72px 12px 4px}
+  .cabinet-nav__mobile-meta{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px;margin:0 72px 8px 4px}
   .cabinet-nav__mobile-meta strong{font:600 15px/1.4 var(--f-body)}
   .cabinet-nav__mobile-meta span{color:var(--muted);font:12px/1.4 var(--f-mono);overflow-wrap:anywhere}
   .cabinet-nav__body{display:none}
@@ -74,7 +78,6 @@
 }
 @media(max-width:767px){
   .cabinet-frame .account-title{font-size:clamp(25px,8vw,36px);line-height:1.14}
-  .cabinet-frame .account-head{margin-bottom:20px}
   .cabinet-table thead{display:none}
   .cabinet-table,.cabinet-table tbody{display:block;width:100%}
   .cabinet-table tr{display:grid;border:1px solid var(--line);background:var(--surface);border-radius:3px;padding:12px;margin:0 0 12px}
@@ -110,7 +113,7 @@
 .cabinet-prose{white-space:pre-wrap;line-height:1.7;max-width:68ch;overflow-wrap:anywhere;margin:22px 0;border-top:1px solid var(--line);padding-top:20px}
 .cabinet-decision{position:static;background:var(--surface);padding:18px 0;border-top:2px solid var(--line)}
 .cabinet-decision__actions{display:flex;flex-wrap:wrap;gap:8px}
-@media(max-width:1023px){.cabinet-master-detail{display:block}.cabinet-master-detail__detail{display:none}.cabinet-master-detail--selected .cabinet-master-detail__list{display:none}.cabinet-master-detail--selected .cabinet-master-detail__detail{display:block}.cabinet-master-detail__back{display:inline-block}}
+@media(max-width:1023px){.cabinet-master-detail{display:block}.cabinet-master-detail__detail{display:none}.cabinet-master-detail--selected .cabinet-master-detail__list{display:none}.cabinet-master-detail--selected .cabinet-master-detail__detail{display:block}.cabinet-master-detail__back{display:inline-flex;align-items:center;min-height:44px;margin-bottom:8px}}
 @media(min-width:1024px){.cabinet-master-detail__detail{display:block}}
 
 .cabinet-dialog{max-width:min(95vw,460px);background:var(--surface);color:var(--ink);border:2px solid var(--ink);padding:24px}
@@ -153,6 +156,7 @@
     overflow-wrap:anywhere;
   }
   .cabinet-table td::before{flex:auto;text-align:left;white-space:normal}
+  .cabinet-table td>.account-field__hint{grid-column:2;margin-block:0}
   .cabinet-table td:first-child{display:block;padding-bottom:12px;font-size:16px}
   .cabinet-editor__actions,.cabinet-decision{position:static}
   .cabinet-editor__actions .ui-button,
@@ -175,7 +179,7 @@
 .cabinet-folders__sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:6px;padding:10px 12px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
 .cabinet-folders__sheet[hidden]{display:none}
 .cabinet-folders__link{
-  display:flex;align-items:center;justify-content:center;min-height:42px;padding:6px 10px;text-align:center;
+  display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:6px 10px;text-align:center;overflow-wrap:anywhere;
   border:1px solid var(--line);border-radius:3px;background:var(--surface);color:var(--ink);
   font:14px/1.2 var(--f-mono);text-decoration:none;
 }
@@ -184,6 +188,14 @@
 .cabinet-folders__tab:focus-visible,.cabinet-folders__link:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 /* Single folder: no spine row, the sheet sits flush under the account line. */
 .cabinet-nav__mobile-meta+.cabinet-folders__sheet{border-top:1px solid var(--line)}
+@media(max-width:640px){
+  /* Keep two columns on 320px phones instead of pushing the whole section below the fold. */
+  .cabinet-folders__sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:6px 8px 8px}
+  .cabinet-folders__link{padding:5px 6px;font-size:13px}
+}
+@media(max-width:1023px){
+  .cabinet-main summary{box-sizing:border-box;min-height:44px;align-content:center}
+}
 @media(prefers-reduced-motion:reduce){.cabinet-folders__tab{transition:none}.cabinet-folders__tab[aria-expanded=true]{transform:none}}
 
 /* Article card: everything about the text, above the text itself. */

@@ -2,8 +2,14 @@ import {test,expect} from '@playwright/test';
 const origin='https://localhost:4322';
 const auth=(value:string)=>({name:'__Host-izna_session',value,url:origin,secure:true,httpOnly:true});
 const first='00000000-0000-4000-8000-0000000000c1',second='00000000-0000-4000-8000-0000000000c2';
-test('group posts: profile link finds imported posts, «Моё» moves the signature, «Не моё» keeps it',async({page,context,browser,browserName})=>{
+test('group posts: alternate profile link finds imported posts, «Моё» moves the signature, «Не моё» keeps it',async({page,context,browser,browserName})=>{
  test.skip(browserName!=='chromium');test.setTimeout(90000);
+ const previous=await page.request.get('/authors/archive-group-posts-legacy',{maxRedirects:0});
+ expect(previous.status()).toBe(302);
+ expect(previous.headers().location).toMatch(/^\/authors\/archive-.*-imcard$/);
+ await page.goto(previous.headers().location);
+ await expect(page.getByRole('link',{name:/Пост из группы 1/})).toBeVisible();
+ await expect(page.getByRole('link',{name:/Пост из группы 2/})).toBeVisible();
  await page.goto('/archive/p/'+first);
  await expect(page.getByText('Архивный Автор').first()).toBeVisible();
  await context.addCookies([auth(process.env.CLAIM_TEST_SESSION!)]);
@@ -16,10 +22,10 @@ test('group posts: profile link finds imported posts, «Моё» moves the signa
  await page.getByRole('button',{name:'Найти мои посты'}).click();
  await expect(page.locator('#group-facebook-url-error')).toContainText('не ссылка на личный профиль');
  await expect(field).toHaveAttribute('aria-invalid','true');
- await field.fill('m.facebook.com/Archive.Author?ref=bookmarks');
+ await field.fill('m.facebook.com/profile.php?id=999000111222333&ref=bookmarks');
  await page.getByRole('button',{name:'Найти мои посты'}).click();
  await expect(page.locator('[data-group=pending] [data-claim-item]')).toHaveCount(2);
- await expect(field).toHaveValue('https://www.facebook.com/archiveauthor');
+ await expect(field).toHaveValue('https://www.facebook.com/profile.php?id=999000111222333');
  await page.goto('/cabinet');
  await expect(page.locator('[data-claim-note]')).toContainText('2 поста ждут');
  await page.goto('/cabinet/group-posts');

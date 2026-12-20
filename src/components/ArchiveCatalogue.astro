@@ -51,7 +51,7 @@ function pageUrl(n: number) {
       </details>
       <form method="get" action="/archive#archive-results" class="filter-bar archive-search" aria-label="Поиск опубликованных статей">
         {selected && <input type="hidden" name="rubric" value={selected}/>}
-        <div class="archive-search__query"><Field id="live-query" label="Поиск" name="q" type="search" maxlength={100} value={Astro.url.searchParams.get('q')??''} placeholder="Заголовок, текст или автор"/></div>
+        <div class="archive-search__query"><Field id="live-query" label="Поиск" name="q" type="search" maxlength={100} value={Astro.url.searchParams.get('q')??''} placeholder="Название, текст, автор"/></div>
         <details class="archive-search__extra" data-archive-extra data-active={!!Astro.url.searchParams.get('year')||Astro.url.searchParams.get('sort')==='old'?'true':'false'} open>
           <summary>Ещё: год оригинала и порядок</summary>
           <div class="archive-search__filters">

@@ -1,4 +1,5 @@
 ---
+import BackToTop from '../components/BackToTop/BackToTop.astro';
 import { ClientRouter } from 'astro:transitions';
 import SiteHeader from '../components/SiteHeader/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter/SiteFooter.astro';
@@ -35,6 +36,7 @@ const { title, clientNavigation = true, description = 'Архив текстов
     <SiteHeader />
     <main id="content" tabindex="-1" class="container"><slot /></main>
     <SiteFooter />
+    <BackToTop />
     <CatIntro />
     <script>
       function readTheme(): 'light' | 'dark' {

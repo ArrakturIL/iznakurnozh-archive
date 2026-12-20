@@ -1,0 +1,43 @@
+---
+import Button from '../Button/Button.astro';
+import './BackToTop.css';
+---
+
+<Button class="back-to-top" data-back-to-top aria-label="Наверх" title="Наверх" hidden>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 19V5m-6 6 6-6 6 6" />
+  </svg>
+</Button>
+
+<script>
+  function syncBackToTop() {
+    const button = document.querySelector<HTMLButtonElement>('[data-back-to-top]');
+    if (!button) return;
+    button.hidden = window.scrollY < Math.min(280, window.innerHeight * 0.45);
+    if (button.hidden) return;
+
+    // Leave room for the archive's footer links and the import's sticky action bar.
+    const viewportBottom = window.innerHeight;
+    let clearance = 0;
+    for (const selector of ['.site-footer__actions', '.import-commit:not([hidden])']) {
+      const rect = document.querySelector(selector)?.getBoundingClientRect();
+      if (rect && rect.height > 0 && rect.top > viewportBottom / 2 && rect.top < viewportBottom) {
+        clearance = Math.max(clearance, viewportBottom - rect.top);
+      }
+    }
+    button.style.setProperty('--back-to-top-clearance', clearance + 'px');
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element) || !event.target.closest('[data-back-to-top]')) return;
+    document.getElementById('content')?.focus({ preventScroll: true });
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    window.scrollTo({ top: 0, behavior: reduceMotion ? 'instant' : 'smooth' });
+  });
+  window.addEventListener('scroll', syncBackToTop, { passive: true });
+  window.addEventListener('resize', syncBackToTop);
+  window.addEventListener('pageshow', syncBackToTop);
+  document.addEventListener('astro:page-load', syncBackToTop);
+  syncBackToTop();
+</script>

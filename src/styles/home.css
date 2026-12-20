@@ -24,9 +24,6 @@ a:hover{color:inherit}
 @media (max-width:640px){
   .hero__title{font-size:30px;margin:8px 0 12px}
   .hero__lead{font-size:16px;margin-bottom:14px}
-  .hero .terminal__prompt{display:none}
-  .hero .terminal__field{flex:1 1 105px}
-  .hero .terminal__field:has(.terminal__clear[hidden]) .terminal__input--enhanced{padding-inline-end:4px}
   .funds{gap:4px 14px}
   .funds__label{font-size:12px}
   .funds__item{font-size:13px}

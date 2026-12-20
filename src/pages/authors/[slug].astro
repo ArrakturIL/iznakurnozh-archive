@@ -6,7 +6,7 @@ import BaseLayout from '../../layouts/BaseLayout.astro';
 import AuthorDossier from '../../components/AuthorDossier.astro';
 import StampAvatar from '../../components/StampAvatar.astro';
 import { database, authEnabled } from '../../server/db';
-import { getPublicDossier, getArchiveOnlyDossier } from '../../server/profile-service';
+import { getPublicDossier, getArchiveOnlyDossier, getArchiveAuthorRedirect } from '../../server/profile-service';
 import { getActiveAccount } from '../../server/account-service';
 import { sessionCookieValue } from '../../server/http';
 import { can } from '../../server/roles';
@@ -23,7 +23,13 @@ if (publicArchiveEnabled()) {
   try {
     dossier=await getPublicDossier(database(),slug);
     if(dossier?.redirect) return Astro.redirect('/authors/'+encodeURIComponent(dossier.redirect),301);
-    if(!dossier) archived=await getArchiveOnlyDossier(database(),slug);
+    if(!dossier) {
+      archived=await getArchiveOnlyDossier(database(),slug);
+      if(!archived){
+        const canonical=await getArchiveAuthorRedirect(database(),slug);
+        if(canonical)return Astro.redirect('/authors/'+encodeURIComponent(canonical),302);
+      }
+    }
   } catch { unavailable=true;Astro.response.status=503; }
 }
 if(!unavailable&&!dossier&&!archived){

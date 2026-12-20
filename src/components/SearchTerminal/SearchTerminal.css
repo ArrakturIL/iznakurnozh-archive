@@ -8,3 +8,8 @@
 .terminal__field{flex:1 1 220px;display:flex;align-items:center;min-width:0}
 .terminal__input{flex:1;min-width:0;caret-color:var(--term-ink);background:transparent;border:0;border-bottom:1px solid var(--term-dim);color:var(--term-ink);font-family:var(--f-mono);font-size:var(--text-md);padding:10px 0;outline:none}
 .terminal__input::placeholder{color:var(--term-dim)}
+@media(max-width:640px){
+  .terminal__prompt{display:none}
+  .terminal__field{flex:1 1 105px}
+  .terminal__field:has(.terminal__clear[hidden]) .terminal__input--enhanced{padding-inline-end:4px}
+}

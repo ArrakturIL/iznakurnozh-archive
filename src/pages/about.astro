@@ -22,13 +22,21 @@ const editable=!!account&&can(account.role,'pages:edit');
   <div class="kicker" style="margin-top:18px">Справка № 1 · для посетителей фондов</div>
   <h1 class="page-title">{page.title}</h1>
   {editable&&<a class="stamp about-edit" href="/cabinet/pages/about">Править</a>}
-  <div class="memo">
+  <div class="memo memo--about">
     <div data-about-body set:html={renderPageMarkdown(page.body)}/>
-    <section class="request" aria-labelledby="req-h">
-      <div class="request__head"><span>Форма № 7-И</span><span>Отдел хранения</span></div>
-      <h2 class="request__title" id="req-h">Заявление об изъятии текста</h2>
-      <p>Автор или правообладатель может обратиться с просьбой скрыть материал. Регистрация не требуется.</p>
-      <Button class="request__btn" href="/removal">Открыть заявление</Button>
-    </section>
+    <div class="about-actions">
+      <section class="request" aria-labelledby="about-contact-h">
+        <div class="request__head"><span>Обратная связь</span><span>Редакция архива</span></div>
+        <h2 class="request__title" id="about-contact-h">Связь с нами</h2>
+        <p>Если заметили ошибку, хотите предложить материал или задать вопрос об архиве, напишите редакции. Регистрация не нужна.</p>
+        <Button class="request__btn" href="/contact">Написать в редакцию</Button>
+      </section>
+      <section class="request" aria-labelledby="req-h">
+        <div class="request__head"><span>Форма № 7-И</span><span>Отдел хранения</span></div>
+        <h2 class="request__title" id="req-h">Заявление об изъятии текста</h2>
+        <p>Автор или правообладатель может обратиться с просьбой скрыть материал. Регистрация не требуется.</p>
+        <Button class="request__btn" href="/removal">Открыть заявление</Button>
+      </section>
+    </div>
   </div>
 </BaseLayout>

@@ -318,3 +318,65 @@ test('re-import of a corrected export updates already imported posts in place, k
 function attachImportImageForTest(s,articleId){
  s.exec(`UPDATE articles SET body=body||'\n\n[[рис. 1]]' WHERE id='${articleId}'`);
 }
+
+test('published import can atomically replace only its gallery, including a photo-only skip',async t=>{
+ const {s,db}=fresh(t);
+ const {replaceImportedGallery}=await import('../../src/server/import-photo-gallery.ts');
+ const text=rec(1);
+ const {created:[one]}=await commitImport(db,'owner',{text,rightsStatus:'permission',expectedCreate:1});
+ await attachImportImage(db,'owner',one.id,webp(1),'Старая');
+ await attachImportImage(db,'owner',one.id,webp(2),'Лишняя');
+ await publishImported(db,'owner',[one.id]);
+ const before=s.prepare('SELECT * FROM articles WHERE id=?').get(one.id);
+ const {rows:[row]}=await previewImport(db,'owner',text);
+ assert.equal(row.action,'skip');
+ assert.equal(row.photoReplaceVersion,before.version);
+ const {rows:[withGallery]}=await previewImport(db,'owner',text,true);
+ const oldMedia=s.prepare('SELECT sha256 AS sha,caption FROM media_files WHERE article_id=? ORDER BY seq').all(one.id).map(x=>({...x}));
+ assert.deepEqual(withGallery.publishedGallery,oldMedia);
+ s.prepare('UPDATE articles SET body=? WHERE id=?').run(before.body.replace('[[рис. 1]]\n[[рис. 2]]','[[рис. 2]]\n[[рис. 1]]'),one.id);
+ assert.deepEqual((await previewImport(db,'owner',text,true)).rows[0].publishedGallery,[...oldMedia].reverse());
+ s.prepare('UPDATE articles SET body=? WHERE id=?').run(before.body,one.id);
+ const payload={sourceUrl:rootSource(),version:before.version,photos:[{bytes:webp(3),caption:'Новая'}]};
+ function rootSource(){return G+'1001';}
+ await assert.rejects(replaceImportedGallery(db,'adm',one.id,payload),{status:403});
+ await assert.rejects(replaceImportedGallery(db,'owner',one.id,{...payload,sourceUrl:G+'1002'}),{status:409});
+ await assert.rejects(replaceImportedGallery(db,'owner',one.id,{...payload,photos:[...payload.photos,{bytes:Buffer.from('not webp'),caption:''}]}),{status:400});
+ assert.equal(s.prepare('SELECT count(*) n FROM media_files WHERE deleted_at IS NULL').get().n,2);
+ assert.equal(s.prepare('SELECT version FROM articles WHERE id=?').get(one.id).version,before.version);
+ const result=await replaceImportedGallery(db,'owner',one.id,payload);
+ assert.deepEqual(result,{count:1,changed:true});
+ const next=s.prepare('SELECT * FROM articles WHERE id=?').get(one.id);
+ assert.equal(next.status,'published');assert.equal(next.published_at,before.published_at);assert.equal(next.title,before.title);
+ assert.match(next.body,/Второй абзац\.\n\n\[\[рис\. 3\]\]$/);
+ assert.deepEqual({...s.prepare('SELECT seq,caption FROM media_files WHERE deleted_at IS NULL').get()},{seq:3,caption:'Новая'});
+ assert.equal(s.prepare('SELECT count(*) n FROM media_files WHERE deleted_at IS NOT NULL').get().n,2);
+ await assert.rejects(replaceImportedGallery(db,'owner',one.id,payload),{status:409});
+ assert.deepEqual(await replaceImportedGallery(db,'owner',one.id,{...payload,version:next.version}),{count:1,changed:false});
+ s.prepare("INSERT INTO removal_requests(id,source_url,reason,status) VALUES('rr-last',?, 'просьба','pending')").run(rootSource());
+ await assert.rejects(replaceImportedGallery(db,'owner',one.id,{...payload,version:next.version}),{status:409});
+});
+
+test('import strips metadata-only tag lists, not real headings, links or tags within prose',async t=>{
+ const {db,s}=fresh(t);
+ const article='# Заголовок\n\nАвтор сравнивает #гипотеза с опытом.\nТеги: здесь это часть текста.\nhttps://example.org/paper#results';
+ const payload=rec(94,{body:article+'\n\nХэштеги: #изнакурнож_история, #палеография.\nТеги:\n- #архив · #заметка\n\u200b#Изнакурнож\u2060'});
+ const preview=await previewImport(db,'owner',payload);
+ assert.equal(preview.rows[0].body,article);
+ assert.match(preview.rows[0].warnings.join(' '),/#изнакурнож_история/);
+ const {created}=await commitImport(db,'owner',{text:payload,rightsStatus:'permission',expectedCreate:1});
+ assert.equal(s.prepare('SELECT body FROM articles WHERE id=?').get(created[0].id).body,article);
+});
+
+test('links listed as attachment notes do not ask for a ZIP',async t=>{
+ const {db}=fresh(t);
+ const links=rec(95,{body:'Материал для чтения: https://example.org/paper',media:'ссылка на приложенный материал'});
+ const zip=rec(96,{media:'3 фото'});
+ const video=rec(97,{media:'видео'});
+ const {rows}=await previewImport(db,'owner',[links,zip,video].join('\n'));
+ assert.match(rows[0].body,/https:\/\/example.org\/paper/);
+ assert.match(rows[0].warnings.join(' '),/указана ссылка/);
+ assert.doesNotMatch(rows[0].warnings.join(' '),/приложи.*ZIP/i);
+ assert.match(rows[1].warnings.join(' '),/приложи.*ZIP/i);
+ assert.doesNotMatch(rows[2].warnings.join(' '),/приложи.*ZIP/i);
+});

@@ -13,6 +13,7 @@ type Reader=Pick<Client,'execute'>;
 type Writer=Pick<Client,'execute'|'transaction'>;
 
 export const FACEBOOK_AUTHORS_MIGRATION='0014_facebook_authors';
+export const ARCHIVE_AUTHOR_ALIASES_MIGRATION='0017_archive_author_aliases';
 const clock="strftime('%Y-%m-%dT%H:%M:%fZ','now')";
 
 export class ClaimError extends Error{
@@ -55,10 +56,20 @@ export async function facebookAuthorsReady(db:Reader):Promise<boolean>{
   catch{return false;}
 }
 
-/** Archive card for an imported author: one per Facebook profile, created on first use. */
-export async function archiveCardForProfile(db:Reader,facebookUrl:string,name:string):Promise<string>{
-  const found=await db.execute({sql:'SELECT id FROM authors WHERE facebook_url=? LIMIT 1',args:[facebookUrl]});
-  if(found.rows[0])return String(found.rows[0].id);
+/** The prior exact-URL behavior remains available until migration 0017 is applied. */
+export async function archiveAuthorAliasesReady(db:Reader):Promise<boolean>{
+  return (await db.execute({sql:'SELECT 1 AS ok FROM schema_migrations WHERE version=? LIMIT 1',args:[ARCHIVE_AUTHOR_ALIASES_MIGRATION]})).rows.length>0;
+}
+
+const aliasCard=(url:string)=>'(SELECT alias.author_id FROM archive_author_aliases alias WHERE alias.facebook_url='+url+')';
+const profileCard=(url:string)=>'coalesce('+aliasCard(url)+
+  ',(SELECT origin.id FROM authors origin WHERE origin.facebook_url='+url+'))';
+
+/** External profiles resolve by a canonical URL or an explicitly verified alias, never by name. */
+export async function archiveCardForProfile(db:Reader,facebookUrl:string,name:string,aliases:boolean):Promise<string>{
+  const found=await db.execute(aliases?{sql:'SELECT '+profileCard('?')+' AS id',args:[facebookUrl,facebookUrl]}:
+    {sql:'SELECT id FROM authors WHERE facebook_url=? LIMIT 1',args:[facebookUrl]});
+  if(found.rows[0]?.id!=null)return String(found.rows[0].id);
   const id=randomUUID();
   await db.execute({sql:'INSERT INTO authors(id,display_name,source_reference,facebook_url) VALUES(?,?,?,?)',args:[id,name.slice(0,150),facebookUrl,facebookUrl]});
   return id;
@@ -70,7 +81,8 @@ export interface ClaimsOverview{ready:boolean;facebookUrl:string|null;pending:Cl
 const fields="a.id,a.title,a.attributed_author_name,a.published_at,a.source_published_at,a.source_url,(SELECT label FROM rubrics WHERE slug=a.rubric_slug) AS rubric_label";
 const order=' ORDER BY coalesce(a.source_published_at,a.published_at) DESC,a.id DESC LIMIT 200';
 /** Published posts on the archive card whose Facebook profile matches the member's saved link. */
-const matching='FROM facebook_links f JOIN authors au ON au.facebook_url=f.facebook_url AND au.linked_user_id IS NULL '+
+const matchingFor=(aliases:boolean)=>'FROM facebook_links f JOIN authors au ON '+
+  (aliases?'au.id='+profileCard('f.facebook_url'):'au.facebook_url=f.facebook_url')+' AND au.linked_user_id IS NULL '+
   'JOIN articles a ON a.author_id=au.id WHERE f.user_id=? AND '+publicPredicate;
 function project(r:Record<string,unknown>):ClaimArticle{
   return {id:String(r.id),title:String(r.title),signature:String(r.attributed_author_name),rubricLabel:String(r.rubric_label??'Без рубрики'),
@@ -79,6 +91,7 @@ function project(r:Record<string,unknown>):ClaimArticle{
 
 export async function getClaimsOverview(db:Reader,userId:string):Promise<ClaimsOverview>{
   if(!await facebookAuthorsReady(db))return {ready:false,facebookUrl:null,pending:[],mine:[],notMine:[]};
+  const matching=matchingFor(await archiveAuthorAliasesReady(db));
   const link=await db.execute({sql:'SELECT facebook_url FROM facebook_links WHERE user_id=? LIMIT 1',args:[userId]});
   const answered=(decision:string)=>' AND EXISTS(SELECT 1 FROM author_claims c WHERE c.article_id=a.id AND c.user_id=f.user_id AND c.decision='+decision+')';
   const pending=await db.execute({sql:'SELECT '+fields+' '+matching+' AND NOT EXISTS(SELECT 1 FROM author_claims c WHERE c.article_id=a.id AND c.user_id=f.user_id)'+order,args:[userId]});
@@ -92,6 +105,7 @@ export async function getClaimsOverview(db:Reader,userId:string):Promise<ClaimsO
 /** Member counts for the cabinet: how many posts still wait for «Моё» / «Не моё». */
 export async function countPendingClaims(db:Reader,userId:string):Promise<number>{
   if(!await facebookAuthorsReady(db))return 0;
+  const matching=matchingFor(await archiveAuthorAliasesReady(db));
   const r=await db.execute({sql:'SELECT count(*) AS n '+matching+' AND NOT EXISTS(SELECT 1 FROM author_claims c WHERE c.article_id=a.id AND c.user_id=f.user_id)',args:[userId]});
   return Number(r.rows[0]?.n??0);
 }
@@ -119,7 +133,11 @@ export async function setFacebookLink(db:Writer,userId:string,value:unknown):Pro
     }else{
       const url=canonicalFacebookProfile(value);
       if(!url)throw new ClaimError(400,'Это не ссылка на личный профиль. Нужна ссылка вида facebook.com/имя или facebook.com/profile.php?id=…','facebook_url');
-      const taken=await tx.execute({sql:'SELECT 1 AS t FROM facebook_links WHERE facebook_url=? AND user_id<>? LIMIT 1',args:[url,userId]});
+      const aliases=await archiveAuthorAliasesReady(tx);
+      const taken=await tx.execute(aliases?{
+        sql:'SELECT 1 AS t FROM facebook_links f WHERE f.user_id<>? AND (f.facebook_url=? OR '+
+          profileCard('f.facebook_url')+'='+profileCard('?')+') LIMIT 1',args:[userId,url,url,url],
+      }:{sql:'SELECT 1 AS t FROM facebook_links WHERE facebook_url=? AND user_id<>? LIMIT 1',args:[url,userId]});
       if(taken.rows.length)throw new ClaimError(409,'Эту ссылку уже указал другой участник. Если это твой профиль, напиши редакции.','facebook_url');
       const old=await tx.execute({sql:'SELECT facebook_url FROM facebook_links WHERE user_id=? LIMIT 1',args:[userId]});
       if(old.rows[0]?.facebook_url!==url){
@@ -152,6 +170,7 @@ export async function decideClaim(db:Writer,userId:string,articleId:unknown,deci
   try{
     if(!await facebookAuthorsReady(tx))throw new ClaimError(503,'Привязка постов из группы пока не включена.');
     const login=await activeLogin(tx,userId);
+    const matching=matchingFor(await archiveAuthorAliasesReady(tx));
     const matched=(await tx.execute({sql:'SELECT au.id AS card_id '+matching+' AND a.id=? LIMIT 1',args:[userId,articleId]})).rows[0];
     const upsert=(card:string,value:string)=>tx.execute({sql:'INSERT INTO author_claims(article_id,user_id,card_id,decision) VALUES(?,?,?,?) '+
       'ON CONFLICT(article_id,user_id) DO UPDATE SET card_id=excluded.card_id,decision=excluded.decision,decided_at='+clock,args:[articleId,userId,card,value]});

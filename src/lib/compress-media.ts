@@ -1,6 +1,6 @@
 import {MEDIA_MAX_BYTES} from './media';
 const decodeMessage='Этот формат браузер не открыл. Сохраните фото как JPEG и попробуйте снова.';
-export async function compressMedia(file:File):Promise<Blob>{
+export async function compressMedia(file:File,maxBytes=MEDIA_MAX_BYTES):Promise<Blob>{
   let image:ImageBitmap|HTMLImageElement;
   let release=()=>{};
   async function fromElement(){
@@ -25,10 +25,10 @@ export async function compressMedia(file:File):Promise<Blob>{
       for(const quality of [.82,.74,.66,.58,.50,.42]){
         const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',quality));
         if(!blob||blob.type!=='image/webp')throw new Error('Браузер не умеет сохранять WebP. Попробуй другой браузер.');
-        if(blob.size<=MEDIA_MAX_BYTES)return blob;
+        if(blob.size<=maxBytes)return blob;
       }
       scale*=.8;
     }
-    throw new Error('Не удалось сжать изображение до 1,5 МБ.');
+    throw new Error('Не удалось сжать изображение до '+Math.floor(maxBytes/1000)+' КБ.');
   }finally{release();}
 }

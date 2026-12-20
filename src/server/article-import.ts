@@ -3,11 +3,11 @@ import {randomUUID} from 'node:crypto';
 import type {Client} from '@libsql/client';
 import {can,isRole} from './roles.ts';
 import {ArticleValidationError,IMPORTED_ARTICLE,validateDraft,validateRubric} from './article-service.ts';
-import {uploadMedia,validateMediaReferences} from './media-service.ts';
+import {listPublishedMedia,uploadMedia,validateMediaReferences} from './media-service.ts';
 import {MediaError} from './webp.ts';
-import {archiveCardForProfile,canonicalFacebookProfile,facebookAuthorsReady} from './facebook-authors.ts';
-import {mediaToken,referencedMedia,tokenId,MEDIA_MAX_ACTIVE} from '../lib/media.ts';
-import {imageKey,postIdFromUrl} from '../lib/import-photos.ts';
+import {archiveAuthorAliasesReady,archiveCardForProfile,canonicalFacebookProfile,facebookAuthorsReady} from './facebook-authors.ts';
+import {mediaToken,referencedMedia,resolveMediaRef,tokenId,MEDIA_MAX_ACTIVE} from '../lib/media.ts';
+import {imageKey,postIdFromUrl,type GalleryFingerprint} from '../lib/import-photos.ts';
 export {IMAGE_NAME,imageKey,postIdFromUrl} from '../lib/import-photos.ts';
 
 type Reader=Pick<Client,'execute'>;
@@ -102,6 +102,8 @@ export interface ImportRow{
   media:string|null;complete:boolean|null;note:string|null;
   images:{file:string|null;caption:string|null}[];
   errors:string[];warnings:string[];
+  photoReplaceVersion?:number;
+  publishedGallery?:GalleryFingerprint[];
   duplicate:{id:string|null;title:string;status:string;reason:string}|null;
   /** For action 'update': what the corrected record changes in the post already on the site, in plain words. */
   changes:string[];
@@ -113,11 +115,22 @@ const GIVEN=new WeakMap<ImportRow,{title:boolean;rubric:boolean}>();
 
 function str(v:unknown):string|null{return typeof v==='string'?v.normalize('NFC'):null;}
 function cleanBody(v:string):string{return v.replace(/\r\n?/g,'\n').replace(/[ \t]+$/gm,'').trim();}
-/** A line made only of hashtags («#изнакурнож_история», «#белый_тезис.»): group labels, not part of the text. */
-const HASHTAG_LINE=/^(?:#[\p{L}\p{N}_]+[.,;:!]*\s*)+$/u;
+/** Strip export labels, never hashtags mentioned in a sentence or Markdown headings. */
+const HASHTAG_LINE=/^(?:#[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*[.,;:!·•|\s]*)+$/u;
+const HASHTAG_LABEL=/^(?:теги|хештеги|хэштеги|hashtags|tags)\s*[:：]\s*/iu;
+function tagsOnLine(line:string):string[]{
+  const candidate=line.replace(/[\u200B\u200C\u200D\u2060\uFEFF]/gu,'').trim()
+    .replace(/^[-*•]\s+/u,'').replace(HASHTAG_LABEL,'');
+  return HASHTAG_LINE.test(candidate)?(candidate.match(/#[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*/gu)??[]):[];
+}
 export function stripHashtagLines(body:string):{body:string;tags:string[]}{
-  const tags:string[]=[];
-  const kept=body.split('\n').filter(line=>{const t=line.trim();if(t&&HASHTAG_LINE.test(t)){tags.push(...(t.match(/#[\p{L}\p{N}_]+/gu)??[]));return false;}return true;});
+  const tags:string[]=[],lines=body.split('\n');
+  const kept=lines.filter((line,i)=>{
+    const found=tagsOnLine(line);
+    if(found.length){tags.push(...found);return false;}
+    const trimmed=line.trim().replace(/^[-*•]\s+/u,'');
+    return !(HASHTAG_LABEL.test(trimmed)&&!trimmed.replace(HASHTAG_LABEL,'')&&i+1<lines.length&&tagsOnLine(lines[i+1]).length);
+  });
   return {body:kept.join('\n').replace(/\n{3,}/g,'\n\n').trim(),tags};
 }
 /** «#изнакурнож_история» → rubric labelled «История», when the record names no rubric of its own. */
@@ -214,7 +227,13 @@ function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):Impor
   }
   const expected=row.images.filter(x=>x.file).length;
   if(expected)warnings.push(`Фото: ${expected}. Приложи ZIP с ними — они встанут в конец текста${row.images.some(x=>x.caption)?' с подписями':''}.`);
-  else if(row.media)warnings.push('В оригинале есть вложения ('+row.media+'). Приложи их ZIP-архивом или добавь вручную.');
+  else if(row.media){
+    if(/^(?:ссылк[аи](?=[\s:：.,;]|$)|links?\b|https?:\/\/)/iu.test(row.media))
+      warnings.push('В выгрузке указана ссылка. Если она уже есть в тексте, ничего прикладывать не нужно.');
+    else if(/^(?:\d+\s+)?(?:фото|фотографи[яий]|изображени[еяй]|картинк[аи]|photos?|images?)(?=[\s:：.,;]|$)/iu.test(row.media))
+      warnings.push('В оригинале есть вложения ('+row.media+'). Приложи фото ZIP-архивом или добавь вручную.');
+    else warnings.push('Примечание к материалам в выгрузке: '+row.media+'.');
+  }
   if(expected&&!postIdFromUrl(row.sourceUrl))warnings.push('По ссылке не определить номер поста — фото к этому черновику не привяжутся автоматически.');
   if(r.complete===false){row.complete=false;warnings.push('Текст неполный или обрезан — допиши по оригиналу.');}
   else if(r.complete===true)row.complete=true;
@@ -235,23 +254,35 @@ function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):Impor
   return row;
 }
 
-async function requireImporter(db:Reader,actorId:string){
+export async function requireImporter(db:Reader,actorId:string){
   const r=await db.execute({sql:"SELECT role FROM users WHERE id=? AND status='active'",args:[actorId]});
   const role=r.rows[0]?.role;
   if(!isRole(role)||!can(role,'article:import'))throw new ImportError(403,'Недостаточно прав.');
 }
 
-interface ExistingPost{id:string;title:string;status:string;body:string;author:string;publishedAt:string|null;rubricSlug:string|null;version:number;imported:boolean;editedOnSite:boolean}
+interface ExistingPost{submitterId:string;id:string;title:string;status:string;body:string;author:string;publishedAt:string|null;rubricSlug:string|null;version:number;imported:boolean;editedOnSite:boolean}
 const OPEN_EDIT="('draft','submitted','under_review','changes_requested')";
 async function existingPost(db:Reader,id:string):Promise<ExistingPost|null>{
-  const a=(await db.execute({sql:`SELECT id,title,status,body,attributed_author_name,source_published_at,rubric_slug,version,
+  const a=(await db.execute({sql:`SELECT id,submitter_id,title,status,body,attributed_author_name,source_published_at,rubric_slug,version,
     ${IMPORTED_ARTICLE} AS imported,
     (EXISTS(SELECT 1 FROM article_revisions r WHERE r.article_id=articles.id AND r.editor_id<>articles.submitter_id)
      OR EXISTS(SELECT 1 FROM article_edits e WHERE e.article_id=articles.id AND e.status IN ${OPEN_EDIT})) AS edited
     FROM articles WHERE id=?`,args:[id]})).rows[0];
-  return a?{id:String(a.id),title:String(a.title),status:String(a.status),body:String(a.body),author:String(a.attributed_author_name),
+  return a?{submitterId:String(a.submitter_id),id:String(a.id),title:String(a.title),status:String(a.status),body:String(a.body),author:String(a.attributed_author_name),
     publishedAt:a.source_published_at==null?null:String(a.source_published_at),rubricSlug:a.rubric_slug==null?null:String(a.rubric_slug),
     version:Number(a.version),imported:Number(a.imported)===1,editedOnSite:Number(a.edited)===1}:null;
+}
+export async function requireGalleryReplacement(db:Reader,actorId:string,id:string,sourceUrl:string,version:number){
+  await requireImporter(db,actorId);
+  const post=await existingPost(db,id);
+  const key=sameUrlKey(sourceUrl);
+  const link=(await db.execute({sql:'SELECT source_url FROM articles WHERE id=?',args:[id]})).rows[0]?.source_url;
+  if(!post?.imported||post.submitterId!==actorId||post.status!=='published'||!key||sameUrlKey(link)!==key)
+    throw new ImportError(409,'Фото можно заменить только у своего опубликованного импорта по той же ссылке.');
+  const removals=await db.execute("SELECT source_url FROM removal_requests WHERE source_url IS NOT NULL AND status IN ('pending','reviewing','fulfilled')");
+  if(removals.rows.some(r=>sameUrlKey(r.source_url)===key))throw new ImportError(409,'По этой ссылке есть заявление об изъятии. Фото не изменены.');
+  if(post.editedOnSite||post.version!==version)throw new ImportError(409,'Материал изменился или правился на сайте. Проверь импорт ещё раз.');
+  return post;
 }
 const clip=(v:string)=>v.length>80?v.slice(0,79)+'…':v;
 /** Photo marks added on the site stay: the corrected record carries only the text. */
@@ -285,10 +316,13 @@ function plannedChanges(row:ImportRow,a:ExistingPost){
  * A post that an earlier import put on the site is updated from a corrected record instead of skipped, unless it was
  * hidden, removed or edited on the site by someone else (those edits are never overwritten).
  */
-async function markDuplicates(db:Reader,rows:ImportRow[]){
+async function markDuplicates(db:Reader,actorId:string,rows:ImportRow[],withGalleries:boolean){
   const existing=await db.execute("SELECT id,title,status,source_url FROM articles WHERE source_url IS NOT NULL");
-  const byUrl=new Map<string,{id:string;title:string;status:string}>();
-  for(const a of existing.rows){const k=sameUrlKey(a.source_url);if(k&&!byUrl.has(k))byUrl.set(k,{id:String(a.id),title:String(a.title),status:String(a.status)});}
+  const byUrl=new Map<string,{id:string;title:string;status:string}>(), ambiguous=new Set<string>();
+  for(const a of existing.rows){
+    const k=sameUrlKey(a.source_url);if(!k)continue;
+    if(byUrl.has(k))ambiguous.add(k);else byUrl.set(k,{id:String(a.id),title:String(a.title),status:String(a.status)});
+  }
   const removals=await db.execute("SELECT source_url FROM removal_requests WHERE source_url IS NOT NULL AND status IN ('pending','reviewing','fulfilled')");
   const removed=new Set(removals.rows.map(x=>sameUrlKey(x.source_url)).filter((x):x is string=>!!x));
   const seenUrl=new Map<string,number>(),seenBody=new Map<string,number>();
@@ -306,6 +340,17 @@ async function markDuplicates(db:Reader,rows:ImportRow[]){
         else if(post.status==='hidden')row.duplicate={...a,reason:'Этот пост скрыт — импорт его не меняет.'};
         else if(post.editedOnSite)row.duplicate={...a,reason:'Этот пост правили на сайте — импорт не перезапишет правки, исправь вручную.'};
         else{
+          if(post.status==='published'&&post.submitterId===actorId&&!ambiguous.has(row.sourceUrl)){
+            row.photoReplaceVersion=post.version;
+            if(withGalleries){
+              const media=await listPublishedMedia(db,a.id);
+              const refs=post.body.split('\n').map(l=>tokenId(l.trim())).filter((l):l is string=>l!==null);
+              const ordered=refs.map(ref=>resolveMediaRef(ref,media));
+              const distinct=new Set(ordered.map(m=>m?.id));
+              if(ordered.length===media.length&&distinct.size===media.length&&!distinct.has(undefined))
+                row.publishedGallery=ordered.map(m=>({sha:m!.sha256,caption:m!.caption}));
+            }
+          }
           const plan=plannedChanges(row,post);
           if(plan.changes.length){row.changes=plan.changes;row.action='update';row.duplicate={...a,reason:'Этот пост уже есть — он обновится.'};}
           else row.duplicate={...a,reason:'Этот пост уже есть в архиве, без изменений.'};
@@ -323,7 +368,7 @@ async function markDuplicates(db:Reader,rows:ImportRow[]){
   }
 }
 
-export async function previewImport(db:Reader,actorId:string,text:unknown):Promise<ImportPreview>{
+export async function previewImport(db:Reader,actorId:string,text:unknown,withGalleries=false):Promise<ImportPreview>{
   await requireImporter(db,actorId);
   if(typeof text!=='string'||!text.trim())throw new ImportError(400,'Вставь текст с записями.');
   if(new TextEncoder().encode(text).byteLength>IMPORT_MAX_BYTES)throw new ImportError(413,'Слишком большой объём. Раздели на части до 2 МБ.');
@@ -335,7 +380,7 @@ export async function previewImport(db:Reader,actorId:string,text:unknown):Promi
     if(item.error){const row=checkRecord(null,item.line,rubrics);row.errors.splice(0,row.errors.length,item.error);return row;}
     return checkRecord(item.value,item.line,rubrics);
   });
-  await markDuplicates(db,rows);
+  await markDuplicates(db,actorId,rows,withGalleries);
   if(rows.some(r=>r.authorUrl)&&!await facebookAuthorsReady(db))
     for(const r of rows)if(r.authorUrl){r.authorUrl=null;r.warnings.push('Привязка к профилю автора включится после миграции 0014 — пока ссылка на профиль не сохранится.');}
   const counts={create:0,update:0,skip:0,error:0};for(const r of rows)counts[r.action]++;
@@ -346,14 +391,14 @@ function importDescription(row:ImportRow):string{
   const parts=['Импорт из выгрузки, сверить с оригиналом.'];
   if(row.titleGenerated)parts.push('Заголовок взят из первой фразы.');
   if(row.complete===false)parts.push('Текст неполный.');
-  if(row.media)parts.push('Вложения в оригинале: '+row.media+'.');
+  if(row.media)parts.push('Пометка о материалах в выгрузке: '+row.media+'.');
   if(row.images.length)parts.push(`Фото по выгрузке: ${row.images.length}, не скачано: ${row.images.filter(x=>!x.file).length}.`);
   if(!row.sourceUrl)parts.push('Нет ссылки на оригинал.');
   if(row.note)parts.push('Пометка: '+row.note);
   return parts.join(' ').slice(0,1000);
 }
 
-export interface ImportResult{created:{id:string;title:string;postId:string|null}[];updated:{id:string;title:string}[];preview:ImportPreview}
+export interface ImportResult{created:{id:string;title:string;postId:string|null}[];updated:{id:string;title:string;version:number}[];preview:ImportPreview}
 /**
  * Creates private drafts owned by the importer and updates posts an earlier import created, all or nothing.
  * The client sends the numbers it showed; if the server now counts differently (another import ran, data changed),
@@ -380,13 +425,14 @@ export async function commitImport(db:Writer,actorId:string,input:{text:unknown;
       await tx.execute({sql:'INSERT INTO article_revisions(id,article_id,version,editor_id,title,body,rubric_slug) VALUES(?,?,?,?,?,?,?)',args:[randomUUID(),post.id,post.version+1,actorId,set.title,set.body,set.rubricSlug]});
       await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'article.import_updated','article',?,?)",
         args:[randomUUID(),actorId,post.id,('По исправленной выгрузке: '+row.changes.join('; ')+'.').slice(0,1000)]});
-      updated.push({id:post.id,title:set.title});
+      updated.push({id:post.id,title:set.title,version:post.version+1});
     }
+    const hasAliases=preview.rows.some(row=>row.action==='create'&&row.authorUrl)&&await archiveAuthorAliasesReady(tx);
     for(const row of preview.rows){
       if(row.action!=='create')continue;
       if(!rights)throw new ImportError(400,'Выбери основание для публикации.');
       const id=randomUUID();
-      const authorId=row.authorUrl?await archiveCardForProfile(tx,row.authorUrl,row.author):null;
+      const authorId=row.authorUrl?await archiveCardForProfile(tx,row.authorUrl,row.author,hasAliases):null;
       await tx.execute({sql:`INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,source_url,source_published_at,rights_status,rubric_slug)
         VALUES(?,?,?,?,?,?,?,?,?,?)`,args:[id,actorId,authorId,row.title,row.author,row.body,row.sourceUrl,row.publishedAt,rights,row.rubricSlug]});
       await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'article.imported','article',?,?)",

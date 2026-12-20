@@ -17,12 +17,12 @@ const enabled=removalIntakeEnabled();
   <form class="request" method="post" action="/api/removal/lookup" data-claim-form data-form-enabled={String(enabled)} style="max-width:650px;margin-block:24px" aria-label="Проверка заявления">
     <h2 class="request__title">Проверить заявление</h2>
     {enabled ? <p data-claim-readiness>Если форма не загрузилась, обновите страницу и убедитесь, что JavaScript включён. Данные не отправляются, пока форма недоступна.</p> : <p>Проверка заявлений сейчас недоступна. Попробуйте позже.</p>}
-    <fieldset data-claim-controls class="form-controls" disabled>
+    <fieldset data-claim-controls class="request__controls" disabled>
       <Field label="Номер заявления" id="claim-id" name="requestId" required autocomplete="off" spellcheck="false"/>
       <Field label="Секретный код" id="claim-code" name="claimCode" required autocomplete="off" spellcheck="false"/>
       <Button class="request__btn" type="submit" data-claim-check formnovalidate>Проверить статус</Button>
       <p data-claim-status role="status" tabindex="-1"></p>
-      <fieldset data-claim-appeal class="form-controls" hidden disabled>
+      <fieldset data-claim-appeal class="request__controls" hidden disabled>
         <legend>Обжаловать отказ</legend>
         <Field label="Почему вы не согласны с отказом?" multiline rows={4} name="explanation" id="claim-explanation" minlength="10" maxlength="2000" required placeholder="Что редакция не учла и почему заявление стоит рассмотреть снова?"/>
         <Field label="Ссылка на доказательство" optional type="url" id="claim-proof" name="evidenceUrl"/>
@@ -103,6 +103,5 @@ const enabled=removalIntakeEnabled();
 </BaseLayout>
 
 <style>
-  .form-controls{border:0;margin:0;padding:0;min-inline-size:0}
   [data-claim-appeal]{border-top:1px solid var(--line);padding-block-start:12px}
 </style>

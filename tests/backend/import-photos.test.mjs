@@ -44,3 +44,35 @@ test('a record without a post link still takes the files it lists', ()=>{
  const m=matchPhotos([rec(1,'create',null,{images:[{file:'777_1.jpg',caption:null}]})],['777_1.jpg']);
  assert.equal(m.rows.get(1).photos.length,1);assert.equal(m.uploads,1);
 });
+
+test('a checked, previously imported publication accepts a complete replacement even with unchanged text',()=>{
+ const rec1=rec(10,'skip','2002',{photoReplaceVersion:7,duplicate:{id:'old',title:'Опубликован',status:'published'},
+  images:[{file:'2002_1.jpg',caption:'Первое'},{file:'2002_2.jpg',caption:null}]});
+ const m=matchPhotos([rec1],['2002_1.jpg','2002_2.webp']);
+ assert.equal(m.rows.get(10).target,'replace');
+ assert.equal(m.rows.get(10).existingId,'old');
+ assert.equal(m.uploads,2);
+ const partial=matchPhotos([rec1],['2002_1.jpg']);
+ assert.equal(partial.rows.get(10).target,null);
+ assert.equal(partial.uploads,0);
+});
+
+test('a published gallery with the same photos, order and captions is not queued again', async ()=>{
+ const {markUnchangedGallery}=await import('../../src/lib/import-photos.ts');
+ const row=rec(1,'skip','7001',{photoReplaceVersion:7,duplicate:{id:'saved',title:'Опубликован',status:'published'}});
+ const names=['7001_1.png','7001_2.png'];
+ const current=[{sha:'a',caption:'Первое'},{sha:'b',caption:''}];
+ for(const [incoming,same] of [
+  [[{sha:'a',caption:' Первое  '},{sha:'b',caption:''},{sha:'b',caption:''}],true],
+  [[...current].reverse(),false],
+  [[{sha:'a',caption:'Исправление'},current[1]],false],
+  [[{sha:'z',caption:'Первое'},current[1]],false],
+  [[current[0]],false],
+ ]){
+  const match=matchPhotos([row],names);
+  assert.equal(markUnchangedGallery(match,1,current,incoming),same);
+  assert.equal(match.uploads,same?0:2);
+  assert.equal(match.rows.get(1).target,same?null:'replace');
+  assert.equal(!!match.rows.get(1).unchanged,same);
+ }
+});

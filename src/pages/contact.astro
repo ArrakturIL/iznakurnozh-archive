@@ -15,7 +15,8 @@ if(authEnabled()){try{enabled=await contactReady(database());}catch{enabled=fals
   <div class="crumbs"><a href="/">Главная</a> / <a href="/about">О проекте</a> / Связь с нами</div>
   <div class="kicker" style="margin-top:18px">Форма № 3-С · канцелярия</div>
   <h1 class="page-title">Связь с нами</h1>
-  <div class="memo">
+  <div class="request-jump"><Button href="#contact-h" variant="secondary">К форме сообщения</Button></div>
+  <div class="memo memo--request">
     <div>
       <section class="clause">
         <div class="clause__num">§ 1</div>
@@ -36,7 +37,7 @@ if(authEnabled()){try{enabled=await contactReady(database());}catch{enabled=fals
     <form class="request" method="post" action="/api/contact" data-contact-form data-form-enabled={String(enabled)} aria-labelledby="contact-h" novalidate>
       <div class="request__head"><span>Форма № 3-С</span><span>Канцелярия</span></div>
       <h2 class="request__title" id="contact-h" tabindex="-1">Написать администраторам</h2>
-      <fieldset data-contact-controls class="form-controls" disabled>
+      <fieldset data-contact-controls class="request__controls" disabled>
         <Field label="Сообщение" id="c-body" name="body" multiline rows={6} required minlength={CONTACT_BODY_MIN} maxlength={CONTACT_BODY_MAX}/>
         <Field label="Как вам ответить" optional id="c-contact" name="contact" type="text" maxlength={CONTACT_CONTACT_MAX} placeholder="Почта или имя в Facebook" hint="Видят только администраторы."/>
         <Field label="Как к вам обращаться" optional id="c-name" name="name" type="text" maxlength={CONTACT_NAME_MAX} autocomplete="name"/>
@@ -58,7 +59,7 @@ if(authEnabled()){try{enabled=await contactReady(database());}catch{enabled=fals
   </div>
 </BaseLayout>
 <style>
-  .form-controls{border:0;margin:0;padding:0;min-inline-size:0;display:grid;gap:14px}
+  [data-contact-controls] > .request__btn{width:100%}
   [data-contact-done]{border-top:1px solid var(--line);margin-block-start:20px}
   [data-contact-done][hidden]{display:none}
 </style>

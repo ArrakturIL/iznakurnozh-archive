@@ -43,7 +43,7 @@ const assignable: Role[] = ['user','moderator','admin'];
     <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Пользователи</div>
     <header class="account-head"><h1 class="account-title">Пользователи</h1><p class="account-intro">Здесь можно изменить роли и доступ. Все действия записываются в журнал.</p></header>
     {!allowed||unavailable?<AccessState title="Доступ ограничен" type={unavailable?'unavailable':'restricted'} description={unavailable?'Сервис временно недоступен.':'Управление доступно администратору и владельцу.'}/>:<>
-      {showPresence && <p class="account-field__hint">Активны за последние 5 минут: <strong>{activeCount}</strong></p>}
+      {showPresence && <p class="account-field__hint cabinet-user-presence">Активны за последние 5 минут: <strong>{activeCount}</strong></p>}
       {users.length?<div class="cabinet-user-list" data-user-list>
         <Field id="users-search" label="Найти по логину" type="search" placeholder="Имя пользователя" autocomplete="off"/>
         <p class="account-field__hint" role="status" data-user-search-status></p>
@@ -124,9 +124,14 @@ const assignable: Role[] = ['user','moderator','admin'];
   </script>
 </CabinetLayout>
 <style>
+  .cabinet-user-presence {margin-block-end:var(--space-3)}
+  .cabinet-user-list {display:grid;gap:var(--space-3)}
+  .cabinet-user-list [data-user-search-status]:empty,
   .cabinet-user-list [data-user-results][hidden] {display:none}
   @media (max-width:767px) {
     .cabinet-user-list td[data-label="Действия"] {grid-template-columns:minmax(0,1fr)}
+    .cabinet-user-list td[data-label="Действия"]::before,
+    .cabinet-user-list td[data-label="Действия"] > :is(.account-field__hint,.cabinet-user-actions) {grid-column:1}
     .cabinet-user-list .cabinet-user-actions {min-width:0}
   }
 
