@@ -1,10 +1,18 @@
 ---
 import './SiteFooter.css';
 import { strings } from '../../lib/strings.ru';
+// Prerendered pages and environments without a database have no counter; the line is then left out.
+const visits = await Astro.locals.visits?.().catch(() => null) ?? null;
+const fmt = new Intl.NumberFormat('ru-RU');
 ---
 <footer class="site-footer container">
   <span>{strings.footerDepartment}</span>
   <span>{strings.footerBook}</span>
+  {visits && (
+    <span class="visit-counter" data-visit-counter>
+      {strings.footerVisits}: сегодня <b>{fmt.format(visits.today.visitors)}</b> · всего <b>{fmt.format(visits.total.visitors)}</b>
+    </span>
+  )}
   <a href="/contact">Связь с нами</a>
   <a href="/removal">Изъятие текста</a>
 </footer>

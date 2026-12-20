@@ -2,6 +2,7 @@
 import type { Client, Row } from '@libsql/client';
 import { MEDIA_TOTAL_CAP } from '../lib/media.ts';
 import { readServerErrors } from './error-log.ts';
+import { readVisitReport } from './visit-counter.ts';
 
 const TABLES = [
   'article_appeals','article_edit_media','article_edits','article_revisions','articles','audit_events',
@@ -157,7 +158,7 @@ export async function loadTechDashboard(db: Reader, actorId: string, env: Env, n
   });
   if (!actor.rows[0]) throw new TechDashboardDenied();
   // Independent read-only statements let a temporarily unavailable section remain unknown.
-  const [storage, migration, mediaRows, countRows, turso, vercel, errors] = await Promise.all([
+  const [storage, migration, mediaRows, countRows, turso, vercel, errors, visits] = await Promise.all([
     readRows(db, `SELECT (SELECT page_size FROM pragma_page_size()) *
       (SELECT page_count FROM pragma_page_count()) AS logical_bytes,
       (SELECT page_size FROM pragma_page_size()) *
@@ -171,6 +172,7 @@ export async function loadTechDashboard(db: Reader, actorId: string, env: Env, n
     readTursoUsage(env, now, fetchUsage),
     readVercelDeployments(env, now, fetchUsage),
     readServerErrors(db, now),
+    readVisitReport(db, now),
   ]);
   const rawMigration = migration?.[0], rawMedia = mediaRows?.[0];
   const environment = env.VERCEL_ENV;
@@ -180,6 +182,7 @@ export async function loadTechDashboard(db: Reader, actorId: string, env: Env, n
     turso,
     vercel,
     errors,
+    visits,
     release:{
       environment:selectedEnvironment,
       sha:/^[a-f0-9]{40}$/i.test(env.VERCEL_GIT_COMMIT_SHA ?? '') ? env.VERCEL_GIT_COMMIT_SHA!.toLowerCase() : null,

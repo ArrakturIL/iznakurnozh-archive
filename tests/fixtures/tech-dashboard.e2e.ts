@@ -40,7 +40,7 @@ test('only the owner can open the technical dashboard; figures are legible on mo
         const turso=snapshot.getByRole('region',{name:'Turso: расход базы архива'});
         await expect(turso.getByText('Нет данных',{exact:true})).toHaveCount(3);
         await expect(turso.getByText('Доступ на чтение не настроен.',{exact:true})).toBeVisible();
-        await snapshot.locator('summary').click();
+        await snapshot.getByText('Строки в таблицах базы',{exact:true}).click();
         await expect(snapshot.getByText('users',{exact:true})).toBeVisible();
         await expect(view.locator('.cabinet-nav__mobile [aria-current=page]')).toHaveText('Техника');
         expect(await view.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

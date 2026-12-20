@@ -10,6 +10,7 @@ export const strings = {
   preparing: 'Архив готовится: материалы появятся после согласования с администрацией группы.',
   footerDepartment: 'НИИЧАВО · Отдел хранения текстов группы «Изнакурнож»',
   footerBook: 'Понедельник начинается в субботу',
+  footerVisits: 'Учёт посетителей',
 } as const;
 
 export const STATUS_LABELS: Record<string,string> = {
