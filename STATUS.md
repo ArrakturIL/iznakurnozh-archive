@@ -1,10 +1,10 @@
 # Изнакурнож архив — актуальный статус
 
-**Сверено 20.12.2026 после выпуска правок визуального QA.** Задачи — в [BACKLOG.md](BACKLOG.md), правила агентов — в [AGENTS.md](AGENTS.md).
+**Сверено 20.12.2026 после выпуска #81–83.** Задачи — в [BACKLOG.md](BACKLOG.md), правила агентов — в [AGENTS.md](AGENTS.md).
 
 ## Production
 
-- [Рабочий сайт](https://iznakurnozh-archive.vercel.app): деплой с коммитом `dbb1712` READY. [#78](https://github.com/ArrakturIL/iznakurnozh-archive/pull/78) пропускает одинаковые фото; [#79](https://github.com/ArrakturIL/iznakurnozh-archive/pull/79) и [#80](https://github.com/ArrakturIL/iznakurnozh-archive/pull/80) исправляют вёрстку кабинета, импорта и публичных страниц.
+- [Рабочий сайт](https://iznakurnozh-archive.vercel.app): коммит `a23bf33` READY. [#81](https://github.com/ArrakturIL/iznakurnozh-archive/pull/81) — кликабельные подписи ссылок, [#82](https://github.com/ArrakturIL/iznakurnozh-archive/pull/82) — фильтр списков хэштегов и точная подсказка про ZIP, [#83](https://github.com/ArrakturIL/iznakurnozh-archive/pull/83) — карточка связи на «О проекте».
 - Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих базах запрос к `schema_migrations` подтвердил `0016_visit_counter`.
 - В рабочем архиве есть опубликованные материалы. Автоматического доступа к Facebook нет.
 - Работают каталог с девятью рубриками, авторские досье, статьи, регистрация и кабинет. Иллюстрации, правка «О проекте», правки и отзыв статей выпущены ранее. Детали миграций и приёмки: [рубрики, иллюстрации и страницы](docs/qa/2026-12-rubrics-media-pages.md), [редактор и показ иллюстраций](docs/qa/2026-12-article-view-polish.md), [редактирование материалов](docs/qa/2026-12-edits-and-fixes.md).
@@ -18,7 +18,7 @@
 
 - [PR #64](https://github.com/ArrakturIL/iznakurnozh-archive/pull/64) в `main`: «Управление → Страницы» — карточки с «где на сайте» и кнопкой, на телефоне без поломки.
 - [PR #65](https://github.com/ArrakturIL/iznakurnozh-archive/pull/65): обложка карточки — первое показанное фото, «N фото», отрывки без `[[рис. N]]`.
-- «Связь с нами» ([PR #66](https://github.com/ArrakturIL/iznakurnozh-archive/pull/66)): форма `/contact` (ссылка в подвале), сообщения в базе, читают admin и superuser в «Управление → Сообщения», удаление насовсем. Миграция `0015_contact_messages` применена на Preview и Production 20.12 (с «да» владельца); форма на рабочем сайте включена. [docs/contact.md](docs/contact.md).
+- «Связь с нами» ([PR #66](https://github.com/ArrakturIL/iznakurnozh-archive/pull/66)): форма `/contact` (ссылка в подвале и карточка на «О проекте»), сообщения в базе, читают admin и superuser в «Управление → Сообщения», удаление насовсем. Миграция `0015_contact_messages` применена на Preview и Production 20.12 (с «да» владельца); форма на рабочем сайте включена. [docs/contact.md](docs/contact.md).
 
 ## 20.12: счётчик посетителей ([PR #70](https://github.com/ArrakturIL/iznakurnozh-archive/pull/70))
 
@@ -30,7 +30,7 @@
 - Повторный импорт по той же ссылке может обновлять ранее импортированный текст. [PR #76](https://github.com/ArrakturIL/iznakurnozh-archive/pull/76) также заменяет галерею ранее импортированной публикации: новый набор без дубля; при неполном или битом наборе прежние фото остаются. [CI с браузерным сценарием](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50628430937) зелёный. Импорт реального ZIP после выпуска не запускался.
 - Рубрика «Социология» (`0013`) применена на Preview и Production через Actions: запуски [проверка](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50561617359) и [применение](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50561721781) на Production. Миграции дальше — тем же workflow ([AGENTS.md](AGENTS.md)).
 
-- [Визуальный QA 20.12](docs/qa/2026-12-20-visual-audit.md): 29 шаблонов. Совместный Chromium-прогон трёх исправлений: 10/10 на изолированной БД.
+- [Визуальный QA 20.12](docs/qa/2026-12-20-visual-audit.md): 29 шаблонов; [#79](https://github.com/ArrakturIL/iznakurnozh-archive/pull/79) и [#80](https://github.com/ArrakturIL/iznakurnozh-archive/pull/80) опубликованы. Связку #81–83 проверили 11 браузерными сценариями на изолированной БД.
 
 ## Production: посты из группы → авторы ([PR #61](https://github.com/ArrakturIL/iznakurnozh-archive/pull/61), 20.12)
 
