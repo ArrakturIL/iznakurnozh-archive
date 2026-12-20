@@ -21,7 +21,7 @@ const suggestedUrl = /^https:\/\//.test(url) && url.length <= 2048 ? url : '';
     <Button href="/removal/appeal" variant="secondary">Проверить статус</Button>
   </nav>
   <p class="request-paths__hint">Если вы уже подали заявление, приготовьте его номер и секретный код. Обжалование доступно после отказа.</p>
-  <div class="memo">
+  <div class="memo memo--request">
     <div>
       <section class="clause">
         <div class="clause__num">§ 1</div>
@@ -43,7 +43,7 @@ const suggestedUrl = /^https:\/\//.test(url) && url.length <= 2048 ? url : '';
       <div class="request__head"><span>Форма № 7-И</span><span>Отдел хранения</span></div>
       <h2 class="request__title" id="req-h" tabindex="-1">Подать заявление</h2>
       {enabled && <p class="request__note" data-removal-readiness>Если форма не загрузилась, обновите страницу и убедитесь, что JavaScript включён. Данные не отправляются, пока форма недоступна.</p>}
-      <fieldset data-removal-controls class="form-controls" disabled>
+      <fieldset data-removal-controls class="request__controls" disabled>
       <Field label="Ссылка на текст в архиве или в группе" id="r-link" name="sourceUrl" type="url" placeholder="https://" maxlength="2048" value={suggestedUrl} required/>
       <Field label="Как с вами связаться" id="r-contact" name="contact" type="text" maxlength="254" placeholder="Почта или имя в Facebook" required/>
       <Field label="Комментарий" optional multiline rows={4} id="r-note" name="comment" maxlength="2000"/>
@@ -72,8 +72,8 @@ const suggestedUrl = /^https:\/\//.test(url) && url.length <= 2048 ? url : '';
 
 <style>
   .request-paths{display:flex;flex-wrap:wrap;gap:12px}
+  @media(max-width:640px){.request-paths{display:grid;grid-template-columns:minmax(0,1fr)}}
   .request-paths__hint{margin-block:12px 26px}
-  .form-controls{border:0;margin:0;padding:0;min-inline-size:0}
   [data-removal-receipt]{border-top:1px solid var(--line);margin-block-start:20px}
   .receipt-values{display:grid;gap:12px}
   .receipt-values dd{margin:4px 0 8px;overflow-wrap:anywhere}

@@ -1,4 +1,5 @@
 ---
+import TextLink from '../../../components/TextLink/TextLink.astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import ArticleBody from '../../../components/ArticleBody.astro';
 import {listPublishedMedia} from '../../../server/media-service';
@@ -62,7 +63,7 @@ if (article || unavailable) Astro.response.headers.delete('X-Robots-Tag');
           <div class="form__cell"><dt class="form__label">В архиве с</dt><dd class="form__value"><time datetime={article.publishedAt}>{formatRuDate(article.publishedAt)}</time></dd></div>
           {editedAt&&<div class="form__cell"><dt class="form__label">Изменено</dt><dd class="form__value"><time datetime={editedAt}>{formatRuDate(editedAt)}</time></dd></div>}
           {article.sourcePublishedAt && <div class="form__cell"><dt class="form__label">Дата источника</dt><dd class="form__value"><time datetime={article.sourcePublishedAt}>{formatRuDate(article.sourcePublishedAt)}</time></dd></div>}
-          {article.sourceUrl && <div class="form__cell"><dt class="form__label">Источник</dt><dd class="form__value"><a href={article.sourceUrl} rel="noopener noreferrer">{article.sourceUrl}</a></dd></div>}
+          {article.sourceUrl && <div class="form__cell"><dt class="form__label">Источник</dt><dd class="form__value"><TextLink href={article.sourceUrl} rel="noopener noreferrer">Открыть оригинал <span aria-hidden="true">↗</span></TextLink></dd></div>}
         </dl>
         <h1 class="post__title">{article.title}</h1>
         <ArticleBody body={article.body} items={media} title={article.title} staff={staff}/>

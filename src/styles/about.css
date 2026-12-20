@@ -19,3 +19,15 @@ textarea.field__control{min-height:88px;resize:vertical}
 .about-edit{min-height:44px;box-sizing:border-box;display:inline-flex;align-items:center;margin:0 0 20px;text-decoration:none;animation:none}
 [data-about-body]{overflow-wrap:anywhere}
 [data-about-body] a{color:var(--accent)}
+.request__controls{border:0;margin:0;padding:0;min-inline-size:0;display:grid;gap:14px}
+.request__controls[hidden],[data-claim-status]:empty{display:none}
+.request__controls > .request__btn{justify-self:start}
+.request__controls > fieldset > legend{padding:0;margin:0 0 14px;font:var(--type-meta)}
+.request__title[tabindex]{scroll-margin-block-start:var(--space-4)}
+.request-jump{display:none}
+@media(max-width:640px){
+  .memo--request{gap:var(--space-5)}
+  .memo--request .clause:last-child,.memo--request .clause:last-child p{margin-bottom:0}
+  .request-jump{display:block;margin-block:0 var(--space-5)}
+  .request-jump .ui-button,.request__controls > .request__btn{width:100%}
+}

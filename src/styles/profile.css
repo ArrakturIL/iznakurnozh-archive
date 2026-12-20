@@ -43,7 +43,8 @@
 .profile-publications{margin:32px 0 44px}
 .profile-publications h2{font:500 24px var(--f-sign);margin:0 0 16px}
 .profile-publications__list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
-.profile-publications__item{border:1px solid var(--line);background:var(--surface);padding:20px;color:var(--ink);text-decoration:none}
+.profile-publications__item{display:grid;align-content:start;gap:6px;border:1px solid var(--line);background:var(--surface);padding:20px;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.profile-publications__item small,.profile-publications__item p{margin:0;font:var(--type-meta);color:var(--muted)}
 .profile-publications__item:hover{border-color:var(--accent)}
 .author-teaser{border:1px solid var(--line);background:var(--surface);padding:24px;margin-top:32px}
 .author-teaser__row{display:flex;align-items:flex-start;gap:18px;margin-top:12px}

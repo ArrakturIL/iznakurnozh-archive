@@ -13,6 +13,8 @@ const fmt = new Intl.NumberFormat('ru-RU');
       {strings.footerVisits}: сегодня <b>{fmt.format(visits.today.visitors)}</b> · всего <b>{fmt.format(visits.total.visitors)}</b>
     </span>
   )}
-  <a href="/contact">Связь с нами</a>
-  <a href="/removal">Изъятие текста</a>
+  <nav class="site-footer__actions" aria-label="Связь с архивом">
+    <a href="/contact">Связь с нами</a>
+    <a href="/removal">Изъятие текста</a>
+  </nav>
 </footer>
