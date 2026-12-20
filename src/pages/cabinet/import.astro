@@ -41,7 +41,7 @@ const example='{"n": 1, "title": "Заголовок", "title_generated": false,
  <label class="import-drop" data-drop>
   <input class="import-drop__input" type="file" multiple accept=".jsonl,.json,.txt,.zip,application/json,text/plain,application/zip,image/jpeg,image/png,image/webp,image/gif,image/avif,.heic,.heif" data-import-files aria-describedby="import-drop-hint"/>
   <span class="import-drop__icon" aria-hidden="true">⇣</span>
-  <span class="import-drop__text"><span class="import-drop__title">Выгрузка и фото</span><span class="import-drop__hint" id="import-drop-hint">Перетащи сюда или нажми, чтобы выбрать: файл .jsonl и ZIP с фото, можно сразу оба.</span></span>
+  <span class="import-drop__text"><span class="import-drop__title">Выгрузка и фото</span><span class="import-drop__hint" id="import-drop-hint">Перетащи сюда или нажми, чтобы выбрать: файл .jsonl и ZIP с фото, можно сразу оба. Или один ZIP, где лежат и выгрузка, и фото.</span></span>
  </label>
  <ul class="import-files" data-import-files-list hidden></ul>
  <details class="import-paste" data-import-paste>
@@ -52,7 +52,7 @@ const example='{"n": 1, "title": "Заголовок", "title_generated": false,
   <Button type="submit" data-import-check disabled>Проверить</Button>
   <FormStatus data-import-status/>
   <details class="import-format"><summary>Формат записи</summary><pre><code>{example}</code></pre>
-   <p>Обязательны <code>author</code> и <code>body</code>. <code>author_url</code> — профиль автора в Facebook: по нему участник сайта найдёт свои посты. Фото — в ZIP, имя файла <code>&lt;номер поста из ссылки&gt;_&lt;порядок&gt;.jpg</code>; подписи — в <code>"images": [{'{'}"file": "1234567890_1.jpg", "caption": "…"{'}'}]</code>. Дата — <code>ГГГГ-ММ-ДД</code>. Рубрики: {rubrics.map(r=>r.slug).join(', ')}. Строки из одних хэштегов снимаются. До {IMPORT_MAX_ITEMS} записей за раз; повторы и изъятые тексты пропускаются. Рубрику можно указать слагом или по-русски («Социология»). Без рубрики можно — её можно поставить потом.</p></details>
+   <p>Обязательны <code>author</code> и <code>body</code>. <code>author_url</code> — профиль автора в Facebook: по нему участник сайта найдёт свои посты. Фото — в ZIP (туда же можно положить и саму выгрузку .jsonl, одну на архив), имя файла <code>&lt;номер поста из ссылки&gt;_&lt;порядок&gt;.jpg</code>; подписи — в <code>"images": [{'{'}"file": "1234567890_1.jpg", "caption": "…"{'}'}]</code>. Дата — <code>ГГГГ-ММ-ДД</code>. Рубрики: {rubrics.map(r=>r.slug).join(', ')}. Строки из одних хэштегов снимаются. До {IMPORT_MAX_ITEMS} записей за раз; повторы и изъятые тексты пропускаются. Рубрику можно указать слагом или по-русски («Социология»). Без рубрики можно — её можно поставить потом.</p></details>
  </div>
 </form>
 <section class="import-card" data-import-result hidden aria-labelledby="import-summary-heading">
@@ -99,12 +99,12 @@ import {readZip} from '../../lib/zip-read';
 import {compressMedia} from '../../lib/compress-media';
 import {matchPhotos,photoStem,type PhotoMatch,type RowPhotos} from '../../lib/import-photos';
 const IMAGE_TYPES:Record<string,string>={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',avif:'image/avif',heic:'image/heic',heif:'image/heif'};
-const EXPORT_FILE=/\.(jsonl|json|txt)$/i,ZIP_FILE=/\.zip$/i,THUMBS=6,METER=20;
+const EXPORT_FILE=/\.(jsonl|json|txt)$/i,ZIP_EXPORT=/\.(jsonl|json)$/i,ZIP_FILE=/\.zip$/i,THUMBS=6,METER=20;
 const ext=(name:string)=>name.split('.').pop()?.toLowerCase()??'';
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
 const postsWord=(n:number)=>countLabel(n,['пост','поста','постов']);
 const photoWord=(n:number)=>countLabel(n,['фото','фото','фото']);
-interface Source{key:string;kind:'export'|'zip'|'image';name:string;photos:File[];note:string}
+interface Source{key:string;kind:'export'|'zip'|'image';name:string;photos:File[];note:string;hasExport?:boolean}
 interface Checked{text:string;preview:ImportPreview;match:PhotoMatch}
 interface Job{title:string;articleId:string|null;href:string|null;photos:RowPhotos['photos'];done:number;failed:number;state:HTMLElement;row:HTMLElement|null;phase:'wait'|'photos'|'publish'|'published'|'updated'|'review'|'error';updatedId?:string}
 function bind(){
@@ -142,10 +142,16 @@ function bind(){
    const li=el('li',undefined,'import-file');
    li.append(el('span',s.kind==='export'?'JSONL':s.kind==='zip'?'ZIP':'ФОТО','import-file__kind'),el('span',s.name,'import-file__name'),el('span',s.note,'import-file__note'));
    const x=el('button','Убрать','ui-button ui-button--ghost ui-button--sm import-file__remove');x.type='button';x.setAttribute('aria-label','Убрать '+s.name);
-   x.addEventListener('click',()=>{if(busy)return;sources=sources.filter(o=>o!==s);for(const f of s.photos){const u=thumbs.get(f);if(u){URL.revokeObjectURL(u);thumbs.delete(f);}}if(s.kind==='export'){exportName=null;text.value='';}drawFiles();invalidate('Состав изменился — проверь ещё раз.');});
+   x.addEventListener('click',()=>{if(busy)return;sources=sources.filter(o=>o!==s);for(const f of s.photos){const u=thumbs.get(f);if(u){URL.revokeObjectURL(u);thumbs.delete(f);}}if(s.kind==='export'||s.hasExport){exportName=null;text.value='';}drawFiles();invalidate('Состав изменился — проверь ещё раз.');});
    li.append(x);return li;
   }));
   filesList.hidden=!sources.length;
+ };
+ const records=(t:string)=>{const n=(t.match(/"body"\s*:/g)??[]).length;return n?'записей: '+n:'';};
+ // One export at a time: a new one (a file or one inside a ZIP) replaces the previous wherever it came from.
+ const takeExport=(content:string,name:string)=>{
+  text.value=content;exportName=name;paste.open=false;
+  sources=sources.filter(s=>s.kind!=='export').map(s=>s.hasExport?{...s,hasExport:false,note:photoWord(s.photos.length)}:s);
  };
  const addFiles=async(list:File[])=>{
   if(!list.length)return;
@@ -155,16 +161,20 @@ function bind(){
    for(const f of list){
     if(EXPORT_FILE.test(f.name)){
      if(f.size>2_000_000){problems.push(f.name+': больше 2 МБ — раздели на части');continue;}
-     text.value=await f.text();exportName=f.name;paste.open=false;
-     sources=sources.filter(s=>s.kind!=='export');
-     const records=(text.value.match(/"body"\s*:/g)??[]).length;
-     sources.unshift({key:'export',kind:'export',name:f.name,photos:[],note:records?'записей: '+records:''});
+     takeExport(await f.text(),f.name);
+     sources.unshift({key:'export',kind:'export',name:f.name,photos:[],note:records(text.value)});
     }else if(ZIP_FILE.test(f.name)||f.type==='application/zip'){
      try{
       const z=await readZip(new Uint8Array(await f.arrayBuffer())),found:File[]=[];
       for(const e of z.files){const t=IMAGE_TYPES[ext(e.name)];if(t)found.push(new File([e.data as BlobPart],e.name.split(/[\\/]/).pop()!,{type:t}));}
+      const exports=z.files.filter(e=>ZIP_EXPORT.test(e.name));
+      if(exports.length>1){problems.push(f.name+': в архиве несколько выгрузок ('+exports.map(e=>e.name).join(', ')+') — оставь одну');continue;}
+      const inner=exports[0];
+      if(inner&&inner.data.length>2_000_000){problems.push(f.name+': '+inner.name+' больше 2 МБ — раздели на части');continue;}
       sources=sources.filter(s=>s.key!=='zip:'+f.name);
-      sources.push({key:'zip:'+f.name,kind:'zip',name:f.name,photos:found,note:photoWord(found.length)});
+      if(inner)takeExport(new TextDecoder('utf-8').decode(inner.data),f.name+' → '+inner.name);
+      const note=[inner?'выгрузка '+inner.name+(records(text.value)?' ('+records(text.value)+')':''):'',found.length||!inner?photoWord(found.length):''].filter(Boolean).join(' · ');
+      sources.push({key:'zip:'+f.name,kind:'zip',name:f.name,photos:found,note,hasExport:!!inner});
       if(z.skipped.length)problems.push(f.name+': пропущено '+z.skipped.length);
      }catch(e){problems.push(f.name+': '+(e instanceof Error?e.message:'архив не прочитан'));}
     }else if(IMAGE_TYPES[ext(f.name)]){
@@ -183,7 +193,7 @@ function bind(){
  const zone=$('[data-drop]');
  for(const t of ['dragenter','dragover'])zone.addEventListener(t,()=>zone.classList.add('import-drop--over'));
  for(const t of ['dragleave','drop'])zone.addEventListener(t,()=>zone.classList.remove('import-drop--over'));
- text.addEventListener('input',()=>{if(exportName){exportName=null;sources=sources.filter(s=>s.kind!=='export');drawFiles();}invalidate('Текст изменился — проверь ещё раз.');});
+ text.addEventListener('input',()=>{if(exportName){exportName=null;sources=sources.filter(s=>s.kind!=='export').map(s=>s.hasExport?{...s,hasExport:false,note:photoWord(s.photos.length)}:s);drawFiles();}invalidate('Текст изменился — проверь ещё раз.');});
  const applyFilter=()=>{for(const b of filters)b.setAttribute('aria-pressed',String(b.dataset.filter===filter));for(const li of rows.querySelectorAll<HTMLElement>('[data-action]'))li.hidden=filter!=='all'&&li.dataset.action!==filter;};
  for(const b of filters)b.addEventListener('click',()=>{filter=b.dataset.filter??'all';applyFilter();});
  const verdict={create:'Будет создан',update:'Обновится',skip:'Пропуск',error:'Ошибка'} as const;
