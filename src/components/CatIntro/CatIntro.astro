@@ -5,10 +5,9 @@
 // lets every click, tap and scroll through (pointer-events: none).
 ---
 <script>
-  import { CAT_FPS, CAT_FRAME_PX, CAT_FRAMES, CAT_LINE, CAT_SEEN_KEY, CHEEK_FILE, CHEEK_OFFSETS, catSchedule } from '../../lib/cat-intro';
+  import { CAT_FRAME_PX, CAT_FRAMES, CAT_LINE, CAT_SEEN_KEY, CHEEK_FILE, CHEEK_OFFSETS, catPoseAt, catTimeline } from '../../lib/cat-intro';
 
   const FRAME_DIR = '/cat-vasily/';
-  const TICK_MS = 1000 / CAT_FPS;
 
   function alreadySeen() {
     try {
@@ -64,7 +63,7 @@
     document.body.append(overlay);
     const spriteSize = stage.getBoundingClientRect().width;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const schedule = catSchedule({ viewportWidth: window.innerWidth, spriteSize, line: CAT_LINE, still });
+    const timeline = catTimeline({ viewportWidth: window.innerWidth, spriteSize, line: CAT_LINE, still });
     overlay.classList.toggle('cat-intro--still', still);
 
     const ctx = canvas.getContext('2d');
@@ -92,8 +91,7 @@
       // Count only visible time: a background tab resumes where it stopped.
       elapsed += Math.min(now - last, 100);
       last = now;
-      const tick = Math.floor(elapsed / TICK_MS);
-      const entry = schedule[tick];
+      const entry = catPoseAt(timeline, elapsed);
       if (!entry) { finish(); return; }
       const key = entry.frame + (entry.leaving ? '<' : '>');
       if (key !== shown) {
@@ -109,9 +107,10 @@
         if (offset && cheek) ctx.drawImage(cheek, offset[0], offset[1]);
         shown = key;
       }
-      stage.style.setProperty('--cat-x', `${(entry.x * scale).toFixed(2)}px`);
+      // Sub-pixel glide on the compositor, every display frame.
+      stage.style.transform = `translate3d(calc(-50% + ${(entry.x * scale).toFixed(2)}px), 0, 0)`;
       bubble.classList.toggle('cat-intro__bubble--on', entry.speech);
-      overlay.classList.toggle('cat-intro--fade', still && tick > schedule.length - 12);
+      overlay.classList.toggle('cat-intro--fade', still && elapsed > timeline.totalMs - 500);
       requestAnimationFrame(step);
     };
     requestAnimationFrame((now) => { last = now; step(now); });
@@ -134,14 +133,13 @@
   .cat-intro * { pointer-events: none; }
   .cat-intro__stage {
     --cat-size: clamp(240px, min(40vw, 46vh), 400px);
-    --cat-x: 0px;
     position: absolute;
     left: 50%;
     /* Feet (y 445 of 512) sit a little below the middle so cat + bubble read as centred. */
     top: calc(50% - var(--cat-size) * 0.62);
     width: var(--cat-size);
     height: var(--cat-size);
-    transform: translateX(calc(-50% + var(--cat-x)));
+    transform: translate3d(-50%, 0, 0);
     will-change: transform;
   }
   .cat-intro__sprite { display: block; width: 100%; height: 100%; }

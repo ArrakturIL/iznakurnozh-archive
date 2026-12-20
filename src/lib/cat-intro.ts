@@ -15,9 +15,9 @@ export const CAT_LINE = 'Мнэ-э… Знакомое лицо. Проходи�
 export const WALK_CYCLE_PX = 170;
 /** Half-width of the walking cat around the sprite centre, sprite px (opaque bbox 3–455, mirrored 57–509). */
 const WALK_HALF_WIDTH_PX = 256;
-/** Longest walk across half the screen, seconds; longer walks play up to 2.5× faster. */
+/** Longest walk across half the screen, seconds; longer walks play up to 2× faster. */
 const WALK_TARGET_S = 3;
-const MAX_WALK_SPEED = 2.5;
+const MAX_WALK_SPEED = 2;
 /** Reading time for the line: at least 3.5 s, or 14 characters a second for longer lines. */
 const MIN_READ_TICKS = 84;
 const READING_CHARS_PER_S = 14;
@@ -73,32 +73,41 @@ export function walkSpeed(cycles: number) {
   return Math.min(MAX_WALK_SPEED, Math.max(1, cycles / WALK_TARGET_S));
 }
 
+export interface CatTimeline {
+  /** Walk in: from 0 to walkMs, then the poses below, then walk out for walkMs. */
+  walkMs: number;
+  /** Walk drawings per second (24 × speed). */
+  drawingsPerS: number;
+  /** Walk drawings in one crossing (whole cycles, ends on A24). */
+  walkFrames: number;
+  /** Sitting part, one entry per 1/24 s tick. */
+  poses: CatFrame[];
+  totalMs: number;
+}
+
 /**
- * One entry per 1/24 s tick: walk in from the left edge, sit in the centre, turn to the viewer,
- * recognise the visitor (bubble), get up looking left and walk out through the same edge.
+ * Walk in from the left edge, sit in the centre, turn to the viewer, recognise the visitor
+ * (bubble), get up looking left and walk out through the same edge.
+ * The walks are continuous in time: the position glides at the display's refresh rate and
+ * every walk drawing is shown in turn (none skipped), so a faster walk stays smooth.
  * With `still` (reduced motion) the cat just sits facing the viewer for the greeting.
  */
-export function catSchedule(opts: { viewportWidth: number; spriteSize: number; line: string; still?: boolean }): CatFrame[] {
-  const out: CatFrame[] = [];
-  const push = (frame: string, ticks: number, speech = false, x = 0, leaving = false) => {
-    for (let k = 0; k < ticks; k++) out.push({ frame, leaving, speech, x });
+export function catTimeline(opts: { viewportWidth: number; spriteSize: number; line: string; still?: boolean }): CatTimeline {
+  const poses: CatFrame[] = [];
+  const push = (frame: string, ticks: number, speech = false) => {
+    for (let k = 0; k < ticks; k++) poses.push({ frame, leaving: false, speech, x: 0 });
   };
   const read = readTicks(opts.line);
+  const tickMs = 1000 / CAT_FPS;
   if (opts.still) {
     push(name('D', 8), read + 24, true);
-    return out;
+    return { walkMs: 0, drawingsPerS: CAT_FPS, walkFrames: 0, poses, totalMs: poses.length * tickMs };
   }
   const cycles = walkCycles(opts.viewportWidth, opts.spriteSize);
-  const speed = walkSpeed(cycles);
   const walkFrames = cycles * 24;
-  const perFrame = WALK_CYCLE_PX / 24;
-  const walkTicks = Math.ceil(walkFrames / speed);
+  const drawingsPerS = CAT_FPS * walkSpeed(cycles);
+  const walkMs = (walkFrames / drawingsPerS) * 1000;
 
-  // A: walk in; the last frame (A24) lands in the centre.
-  for (let t = 0; t < walkTicks; t++) {
-    const p = Math.min(walkFrames - 1, Math.floor(t * speed));
-    push(name('A', (p % 24) + 1), 1, false, -(walkFrames - 1 - p) * perFrame);
-  }
   SIT.forEach((ticks, i) => push(name('B', i + 1), ticks));
   TURN.forEach((ticks, i) => push(name('C', i + 1), ticks));
   // D: peer and blink, then the bubble; D06–D08 repeat until the line has been on screen long enough.
@@ -113,10 +122,22 @@ export function catSchedule(opts: { viewportWidth: number; spriteSize: number; l
   }
   // E: already drawn facing left; the bubble is gone.
   RISE.forEach((ticks, i) => push(name('E', i + 1), ticks));
-  // A mirrored: walk out through the left edge.
-  for (let t = 0; t < walkTicks; t++) {
-    const p = Math.floor(t * speed);
-    push(name('A', (p % 24) + 1), 1, false, -(p + 1) * perFrame, true);
+  return { walkMs, drawingsPerS, walkFrames, poses, totalMs: walkMs * 2 + poses.length * tickMs };
+}
+
+/** What to draw at `ms` since the start, or null once the cat has left. */
+export function catPoseAt(timeline: CatTimeline, ms: number): CatFrame | null {
+  const { walkMs, drawingsPerS, walkFrames, poses } = timeline;
+  if (ms < 0 || ms >= timeline.totalMs) return null;
+  const perDrawing = WALK_CYCLE_PX / 24;
+  if (ms < walkMs) {
+    // Glide continuously; the cat reaches the centre as A24 (the last drawing) ends.
+    const p = (ms / 1000) * drawingsPerS;
+    return { frame: name('A', (Math.floor(p) % 24) + 1), leaving: false, speech: false, x: -(walkFrames - p) * perDrawing };
   }
-  return out;
+  const sitMs = ms - walkMs;
+  const tick = Math.floor(sitMs / (1000 / CAT_FPS));
+  if (tick < poses.length) return poses[tick];
+  const p = ((sitMs - poses.length * (1000 / CAT_FPS)) / 1000) * drawingsPerS;
+  return { frame: name('A', (Math.floor(p) % 24) + 1), leaving: true, speech: false, x: -p * perDrawing };
 }
