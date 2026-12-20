@@ -97,7 +97,7 @@ import type {ImportPreview,ImportRow} from '../../server/article-import';
 import {countLabel} from '../../lib/plural.ru';
 import {readZip} from '../../lib/zip-read';
 import {compressMedia} from '../../lib/compress-media';
-import {matchPhotos,photoStem,type PhotoMatch,type RowPhotos} from '../../lib/import-photos';
+import {IMPORT_GALLERY_MAX_BYTES,matchPhotos,photoStem,type PhotoMatch,type RowPhotos} from '../../lib/import-photos';
 const IMAGE_TYPES:Record<string,string>={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',avif:'image/avif',heic:'image/heic',heif:'image/heif'};
 const EXPORT_FILE=/\.(jsonl|json|txt)$/i,ZIP_EXPORT=/\.(jsonl|json)$/i,ZIP_FILE=/\.zip$/i,THUMBS=6,METER=20;
 const ext=(name:string)=>name.split('.').pop()?.toLowerCase()??'';
@@ -106,7 +106,7 @@ const postsWord=(n:number)=>countLabel(n,['пост','поста','постов'
 const photoWord=(n:number)=>countLabel(n,['фото','фото','фото']);
 interface Source{key:string;kind:'export'|'zip'|'image';name:string;photos:File[];note:string;hasExport?:boolean}
 interface Checked{text:string;preview:ImportPreview;match:PhotoMatch}
-interface Job{title:string;articleId:string|null;href:string|null;photos:RowPhotos['photos'];done:number;failed:number;state:HTMLElement;row:HTMLElement|null;phase:'wait'|'photos'|'publish'|'published'|'updated'|'review'|'error';updatedId?:string}
+interface Job{title:string;articleId:string|null;href:string|null;photos:RowPhotos['photos'];done:number;failed:number;state:HTMLElement;row:HTMLElement|null;phase:'wait'|'photos'|'publish'|'published'|'updated'|'review'|'error';updatedId?:string;replace?:{id:string;sourceUrl:string;version:number}}
 function bind(){
  const root=document.querySelector<HTMLElement>('[data-import]');
  if(!root||root.dataset.bound)return;root.dataset.bound='true';
@@ -130,7 +130,9 @@ function bind(){
   check.disabled=busy||reading>0||!text.value.trim();
   commit.disabled=busy||reading>0||!live||(create<1&&update<1&&uploads<1);
   const verb=rights()==='review'?'Отправить на проверку':'Опубликовать';
-  const parts=[create?verb+': '+postsWord(create):'',update?(create?'обновить ':'Обновить ')+update:'',uploads?(create||update?'':'Загрузить ')+photoWord(uploads):''].filter(Boolean);
+  const replacing=live?[...live.match.rows.values()].filter(r=>r.target==='replace').reduce((n,r)=>n+r.photos.length,0):0;
+  const parts=[create?verb+': '+postsWord(create):'',update?(create?'обновить ':'Обновить ')+update:'',
+   uploads>replacing?(create||update?'':'Загрузить ')+photoWord(uploads-replacing):'',replacing?'Заменить '+photoWord(replacing):''].filter(Boolean);
   commit.textContent=!live?verb:parts.length?parts.join(', '):'Отправлять нечего';
   rightsBox.hidden=!!live&&create<1;
   warn(busy||!!text.value.trim()&&run.hidden);
@@ -211,9 +213,11 @@ function bind(){
   return box;
  };
  const drawRow=(r:ImportRow,rp:RowPhotos|undefined,pool:Map<string,File>)=>{
-  const li=el('li',undefined,'import-row import-row--'+r.action);li.dataset.action=r.action;li.dataset.line=String(r.line);
+  const replacing=rp?.target==='replace'&&rp.photos.length>0;
+  const action=replacing?'update':r.action;
+  const li=el('li',undefined,'import-row import-row--'+action);li.dataset.action=action;li.dataset.line=String(r.line);
   const top=el('div',undefined,'import-row__top');
-  top.append(el('span',verdict[r.action],'import-row__verdict'));
+  top.append(el('span',replacing?'Фото заменятся':verdict[r.action],'import-row__verdict'));
   const main=el('div',undefined,'import-row__main');
   main.append(el('strong',r.title||'Без заголовка','import-row__title'));
   const meta=[r.author||'автор не указан',r.publishedAt??'без даты',r.rubricLabel??'без рубрики'];
@@ -223,7 +227,7 @@ function bind(){
   li.append(top);
   if(rp?.photos.length)li.append(drawPhotos(rp,pool));
   const notes=el('ul',undefined,'import-row__notes');
-  if(r.duplicate){const item=el('li',r.duplicate.reason,'import-note import-note--skip');if(r.duplicate.id){item.append(' ');const a=el('a','Открыть: '+r.duplicate.title);a.href='/cabinet/articles/'+encodeURIComponent(r.duplicate.id);item.append(a);}notes.append(item);}
+  if(r.duplicate){const item=el('li',replacing?'Пост уже опубликован. Новый набор заменит старую галерею.':r.duplicate.reason,'import-note import-note--skip');if(r.duplicate.id){item.append(' ');const a=el('a','Открыть: '+r.duplicate.title);a.href='/cabinet/articles/'+encodeURIComponent(r.duplicate.id);item.append(a);}notes.append(item);}
   for(const c of r.changes??[])notes.append(el('li',c,'import-note import-note--ok'));
   for(const e of r.errors)notes.append(el('li',e,'import-note import-note--error'));
   if(rp?.photos.length){
@@ -249,10 +253,11 @@ function bind(){
  };
  const draw=(c:Checked)=>{
   const p=c.preview,pool=photos();
-  const parts=['Будет создано: '+p.counts.create,...(p.counts.update?['обновится: '+p.counts.update]:[]),'пропуск: '+p.counts.skip,'ошибки: '+p.counts.error];
+  const photosOnly=p.rows.filter(r=>r.action==='skip'&&c.match.rows.get(r.line)?.target==='replace').length;
+  const n={all:p.rows.length,...p.counts,update:p.counts.update+photosOnly,skip:p.counts.skip-photosOnly} as Record<string,number>;
+  const parts=['Будет создано: '+n.create,...(n.update?['обновится: '+n.update]:[]),'пропуск: '+n.skip,'ошибки: '+n.error];
   if(pool.size)parts.push('фото к загрузке: '+c.match.uploads+' из '+pool.size);
   summary.textContent=parts.join(' · ');
-  const n={all:p.rows.length,...p.counts} as Record<string,number>;
   for(const b of filters){const k=b.dataset.filter??'all';b.querySelector('[data-count]')!.textContent=String(n[k]);b.hidden=k!=='all'&&!n[k];}
   if(filter!=='all'&&!n[filter])filter='all';
   rows.replaceChildren(...p.rows.map(r=>drawRow(r,c.match.rows.get(r.line),pool)));applyFilter();
@@ -305,13 +310,18 @@ function bind(){
   const create=c.preview.counts.create,update=c.preview.counts.update;
   if(create&&!rights()){commitStatus.textContent='Выбери основание для публикации.';root.querySelector<HTMLInputElement>('[name=rights_status]')?.focus();return;}
   busy=true;sync();commitStatus.textContent=create||update?'Записываем…':'';
-  let created:{id:string;title:string}[]=[],updated:{id:string;title:string}[]=[];
-  try{if(create||update)({created,updated}=await call<{created:{id:string;title:string}[];updated:{id:string;title:string}[]}>({mode:'commit',text:c.text,rightsStatus:rights(),expectedCreate:create,expectedUpdate:update}));}
+  let created:{id:string;title:string}[]=[],updated:{id:string;title:string;version:number}[]=[];
+  try{if(create||update)({created,updated}=await call<{created:{id:string;title:string}[];updated:{id:string;title:string;version:number}[]}>({mode:'commit',text:c.text,rightsStatus:rights(),expectedCreate:create,expectedUpdate:update}));}
   catch(e){commitStatus.textContent=e instanceof Error?e.message:'Импорт не выполнен.';if(e instanceof Error&&/изменился/.test(e.message))invalidate();busy=false;sync();return;}
   const pool=photos(),jobs:Job[]=[];let k=0;
   for(const r of c.preview.rows){
    const rp=c.match.rows.get(r.line);
-   if(r.action==='create'){const made=created[k++];if(made)jobs.push({title:made.title,articleId:made.id,href:'/cabinet/articles/'+encodeURIComponent(made.id),photos:rp?.photos??[],done:0,failed:0,state:el('span'),row:null,phase:'wait'});}
+   if(rp?.target==='replace'&&rp.existingId&&r.sourceUrl&&r.photoReplaceVersion!==undefined&&rp.photos.length){
+    const u=updated.find(x=>x.id===rp.existingId);
+    jobs.push({title:u?.title??rp.existingTitle??r.title,articleId:null,updatedId:u?.id,href:'/archive/p/'+encodeURIComponent(rp.existingId),
+     replace:{id:rp.existingId,sourceUrl:r.sourceUrl,version:u?.version??r.photoReplaceVersion},photos:rp.photos,done:0,failed:0,state:el('span'),row:null,phase:'wait'});
+   }
+   else if(r.action==='create'){const made=created[k++];if(made)jobs.push({title:made.title,articleId:made.id,href:'/cabinet/articles/'+encodeURIComponent(made.id),photos:rp?.photos??[],done:0,failed:0,state:el('span'),row:null,phase:'wait'});}
    else if(r.action==='update'&&r.duplicate?.id){const u=updated.find(x=>x.id===r.duplicate!.id);if(u){const draft=rp?.target==='existing'&&rp.photos.length>0;jobs.push({title:u.title,articleId:draft?u.id:null,updatedId:u.id,href:(draft?'/cabinet/articles/':'/archive/p/')+encodeURIComponent(u.id),photos:draft?rp!.photos:[],done:0,failed:0,state:el('span'),row:null,phase:'wait'});}}
    else if(rp?.target==='existing'&&rp.photos.length&&rp.existingId)jobs.push({title:rp.existingTitle||'Черновик',articleId:rp.existingId,href:'/cabinet/articles/'+encodeURIComponent(rp.existingId),photos:rp.photos,done:0,failed:0,state:el('span'),row:null,phase:'wait'});
   }
@@ -331,8 +341,28 @@ function bind(){
   runPosts.replaceChildren(...jobs.map(j=>{const li=el('li',undefined,'import-term__post');const a=el('a',j.title,'import-term__name');a.href=j.href??'#';li.append(a,j.state);j.row=li;mark(j);return li;}));
   runPosts.scrollTop=0;progress();
   run.scrollIntoView({block:'start'});
-  let sent=0,queued=0,kept=0;
+  let sent=0,queued=0,kept=0,replaced=0;
   for(const j of jobs){
+   if(j.replace){
+    j.phase='photos';mark(j);focusRow(j);runNow.textContent='› заменяю фото к «'+j.title+'»';
+    try{
+     const picked=j.photos.map(p=>{const f=pool.get(photoStem(p.name));if(!f)throw Error('файл пропал из выбора');return f;});
+     let blobs=await Promise.all(picked.map(f=>compressMedia(f)));
+     if(blobs.reduce((total,b)=>total+b.size,0)>IMPORT_GALLERY_MAX_BYTES){
+      // Only downsize large files when necessary, without degrading the smaller ones.
+      const share=Math.floor(IMPORT_GALLERY_MAX_BYTES/picked.length);
+      blobs=await Promise.all(blobs.map((b,i)=>b.size<=share?b:compressMedia(picked[i],share)));
+     }
+     const body=new FormData();
+     body.set('sourceUrl',j.replace.sourceUrl);body.set('version',String(j.replace.version));
+     for(let i=0;i<blobs.length;i++){body.append('photos',blobs[i],j.photos[i].name);body.append('captions',j.photos[i].caption);}
+     const {response,result}=await requestEditorJson<{error?:string}>('/api/admin/import-gallery/'+encodeURIComponent(j.replace.id),
+      {method:'POST',credentials:'same-origin',body},'Не удалось заменить фото.');
+     if(!response.ok)throw Error(result.error||'Не удалось заменить фото.');
+     j.done=j.photos.length;j.phase='updated';replaced++;
+    }catch(e){j.failed=j.photos.length;j.phase='error';runErrors.append(el('li','«'+j.title+'» — '+(e instanceof Error?e.message:'Не удалось заменить фото.')));runErrors.hidden=false;}
+    photosDone+=j.photos.length;finished++;progress();mark(j);continue;
+   }
    if(j.photos.length){j.phase='photos';mark(j);focusRow(j);runNow.textContent='› фото к «'+j.title+'»';}
    for(const p of j.photos){
     try{
@@ -359,8 +389,9 @@ function bind(){
   const failed=jobs.reduce((n,j)=>n+j.failed,0);
   runNow.textContent='› завершено';
   const toPublish=jobs.some(j=>j.articleId);
-  runNote.textContent=[total?'Фото: '+(total-failed)+' из '+total+'.':'',updated.length?'Обновлено: '+updated.length+'.':'',toPublish?'Опубликовано: '+sent+(queued?', на проверке (права уточнить): '+queued:'')+(kept?', не опубликовано: '+kept+' — причина выше, опубликовать можно кнопкой ниже':'')+'.':''].filter(Boolean).join(' ');
-  text.value='';sources=[];exportName=null;for(const u of thumbs.values())URL.revokeObjectURL(u);thumbs.clear();drawFiles();checked=null;
+  runNote.textContent=[replaced?'Галереи проверены и обновлены: '+replaced+'.':'',total?'Фото: '+(total-failed)+' из '+total+'.':'',updated.length?'Обновлено: '+updated.length+'.':'',toPublish?'Опубликовано: '+sent+(queued?', на проверке (права уточнить): '+queued:'')+(kept?', не опубликовано: '+kept+' — причина выше, опубликовать можно кнопкой ниже':'')+'.':''].filter(Boolean).join(' ');
+  if(!jobs.some(j=>j.replace&&j.failed)){text.value='';sources=[];exportName=null;for(const u of thumbs.values())URL.revokeObjectURL(u);thumbs.clear();drawFiles();}
+  checked=null;
   status.textContent='Готово: '+([created.length?postsWord(created.length):'',updated.length?'обновлено '+updated.length:''].filter(Boolean).join(', ')||'фото загружены')+'.';
   busy=false;sync();await refreshDrafts();
  });

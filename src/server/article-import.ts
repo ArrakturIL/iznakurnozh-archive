@@ -102,6 +102,7 @@ export interface ImportRow{
   media:string|null;complete:boolean|null;note:string|null;
   images:{file:string|null;caption:string|null}[];
   errors:string[];warnings:string[];
+  photoReplaceVersion?:number;
   duplicate:{id:string|null;title:string;status:string;reason:string}|null;
   /** For action 'update': what the corrected record changes in the post already on the site, in plain words. */
   changes:string[];
@@ -235,23 +236,35 @@ function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):Impor
   return row;
 }
 
-async function requireImporter(db:Reader,actorId:string){
+export async function requireImporter(db:Reader,actorId:string){
   const r=await db.execute({sql:"SELECT role FROM users WHERE id=? AND status='active'",args:[actorId]});
   const role=r.rows[0]?.role;
   if(!isRole(role)||!can(role,'article:import'))throw new ImportError(403,'Недостаточно прав.');
 }
 
-interface ExistingPost{id:string;title:string;status:string;body:string;author:string;publishedAt:string|null;rubricSlug:string|null;version:number;imported:boolean;editedOnSite:boolean}
+interface ExistingPost{submitterId:string;id:string;title:string;status:string;body:string;author:string;publishedAt:string|null;rubricSlug:string|null;version:number;imported:boolean;editedOnSite:boolean}
 const OPEN_EDIT="('draft','submitted','under_review','changes_requested')";
 async function existingPost(db:Reader,id:string):Promise<ExistingPost|null>{
-  const a=(await db.execute({sql:`SELECT id,title,status,body,attributed_author_name,source_published_at,rubric_slug,version,
+  const a=(await db.execute({sql:`SELECT id,submitter_id,title,status,body,attributed_author_name,source_published_at,rubric_slug,version,
     ${IMPORTED_ARTICLE} AS imported,
     (EXISTS(SELECT 1 FROM article_revisions r WHERE r.article_id=articles.id AND r.editor_id<>articles.submitter_id)
      OR EXISTS(SELECT 1 FROM article_edits e WHERE e.article_id=articles.id AND e.status IN ${OPEN_EDIT})) AS edited
     FROM articles WHERE id=?`,args:[id]})).rows[0];
-  return a?{id:String(a.id),title:String(a.title),status:String(a.status),body:String(a.body),author:String(a.attributed_author_name),
+  return a?{submitterId:String(a.submitter_id),id:String(a.id),title:String(a.title),status:String(a.status),body:String(a.body),author:String(a.attributed_author_name),
     publishedAt:a.source_published_at==null?null:String(a.source_published_at),rubricSlug:a.rubric_slug==null?null:String(a.rubric_slug),
     version:Number(a.version),imported:Number(a.imported)===1,editedOnSite:Number(a.edited)===1}:null;
+}
+export async function requireGalleryReplacement(db:Reader,actorId:string,id:string,sourceUrl:string,version:number){
+  await requireImporter(db,actorId);
+  const post=await existingPost(db,id);
+  const key=sameUrlKey(sourceUrl);
+  const link=(await db.execute({sql:'SELECT source_url FROM articles WHERE id=?',args:[id]})).rows[0]?.source_url;
+  if(!post?.imported||post.submitterId!==actorId||post.status!=='published'||!key||sameUrlKey(link)!==key)
+    throw new ImportError(409,'Фото можно заменить только у своего опубликованного импорта по той же ссылке.');
+  const removals=await db.execute("SELECT source_url FROM removal_requests WHERE source_url IS NOT NULL AND status IN ('pending','reviewing','fulfilled')");
+  if(removals.rows.some(r=>sameUrlKey(r.source_url)===key))throw new ImportError(409,'По этой ссылке есть заявление об изъятии. Фото не изменены.');
+  if(post.editedOnSite||post.version!==version)throw new ImportError(409,'Материал изменился или правился на сайте. Проверь импорт ещё раз.');
+  return post;
 }
 const clip=(v:string)=>v.length>80?v.slice(0,79)+'…':v;
 /** Photo marks added on the site stay: the corrected record carries only the text. */
@@ -285,10 +298,13 @@ function plannedChanges(row:ImportRow,a:ExistingPost){
  * A post that an earlier import put on the site is updated from a corrected record instead of skipped, unless it was
  * hidden, removed or edited on the site by someone else (those edits are never overwritten).
  */
-async function markDuplicates(db:Reader,rows:ImportRow[]){
+async function markDuplicates(db:Reader,actorId:string,rows:ImportRow[]){
   const existing=await db.execute("SELECT id,title,status,source_url FROM articles WHERE source_url IS NOT NULL");
-  const byUrl=new Map<string,{id:string;title:string;status:string}>();
-  for(const a of existing.rows){const k=sameUrlKey(a.source_url);if(k&&!byUrl.has(k))byUrl.set(k,{id:String(a.id),title:String(a.title),status:String(a.status)});}
+  const byUrl=new Map<string,{id:string;title:string;status:string}>(), ambiguous=new Set<string>();
+  for(const a of existing.rows){
+    const k=sameUrlKey(a.source_url);if(!k)continue;
+    if(byUrl.has(k))ambiguous.add(k);else byUrl.set(k,{id:String(a.id),title:String(a.title),status:String(a.status)});
+  }
   const removals=await db.execute("SELECT source_url FROM removal_requests WHERE source_url IS NOT NULL AND status IN ('pending','reviewing','fulfilled')");
   const removed=new Set(removals.rows.map(x=>sameUrlKey(x.source_url)).filter((x):x is string=>!!x));
   const seenUrl=new Map<string,number>(),seenBody=new Map<string,number>();
@@ -306,6 +322,7 @@ async function markDuplicates(db:Reader,rows:ImportRow[]){
         else if(post.status==='hidden')row.duplicate={...a,reason:'Этот пост скрыт — импорт его не меняет.'};
         else if(post.editedOnSite)row.duplicate={...a,reason:'Этот пост правили на сайте — импорт не перезапишет правки, исправь вручную.'};
         else{
+          if(post.status==='published'&&post.submitterId===actorId&&!ambiguous.has(row.sourceUrl))row.photoReplaceVersion=post.version;
           const plan=plannedChanges(row,post);
           if(plan.changes.length){row.changes=plan.changes;row.action='update';row.duplicate={...a,reason:'Этот пост уже есть — он обновится.'};}
           else row.duplicate={...a,reason:'Этот пост уже есть в архиве, без изменений.'};
@@ -335,7 +352,7 @@ export async function previewImport(db:Reader,actorId:string,text:unknown):Promi
     if(item.error){const row=checkRecord(null,item.line,rubrics);row.errors.splice(0,row.errors.length,item.error);return row;}
     return checkRecord(item.value,item.line,rubrics);
   });
-  await markDuplicates(db,rows);
+  await markDuplicates(db,actorId,rows);
   if(rows.some(r=>r.authorUrl)&&!await facebookAuthorsReady(db))
     for(const r of rows)if(r.authorUrl){r.authorUrl=null;r.warnings.push('Привязка к профилю автора включится после миграции 0014 — пока ссылка на профиль не сохранится.');}
   const counts={create:0,update:0,skip:0,error:0};for(const r of rows)counts[r.action]++;
@@ -353,7 +370,7 @@ function importDescription(row:ImportRow):string{
   return parts.join(' ').slice(0,1000);
 }
 
-export interface ImportResult{created:{id:string;title:string;postId:string|null}[];updated:{id:string;title:string}[];preview:ImportPreview}
+export interface ImportResult{created:{id:string;title:string;postId:string|null}[];updated:{id:string;title:string;version:number}[];preview:ImportPreview}
 /**
  * Creates private drafts owned by the importer and updates posts an earlier import created, all or nothing.
  * The client sends the numbers it showed; if the server now counts differently (another import ran, data changed),
@@ -380,7 +397,7 @@ export async function commitImport(db:Writer,actorId:string,input:{text:unknown;
       await tx.execute({sql:'INSERT INTO article_revisions(id,article_id,version,editor_id,title,body,rubric_slug) VALUES(?,?,?,?,?,?,?)',args:[randomUUID(),post.id,post.version+1,actorId,set.title,set.body,set.rubricSlug]});
       await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'article.import_updated','article',?,?)",
         args:[randomUUID(),actorId,post.id,('По исправленной выгрузке: '+row.changes.join('; ')+'.').slice(0,1000)]});
-      updated.push({id:post.id,title:set.title});
+      updated.push({id:post.id,title:set.title,version:post.version+1});
     }
     for(const row of preview.rows){
       if(row.action!=='create')continue;

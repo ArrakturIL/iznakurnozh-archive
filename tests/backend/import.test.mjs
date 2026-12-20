@@ -318,3 +318,35 @@ test('re-import of a corrected export updates already imported posts in place, k
 function attachImportImageForTest(s,articleId){
  s.exec(`UPDATE articles SET body=body||'\n\n[[рис. 1]]' WHERE id='${articleId}'`);
 }
+
+test('published import can atomically replace only its gallery, including a photo-only skip',async t=>{
+ const {s,db}=fresh(t);
+ const {replaceImportedGallery}=await import('../../src/server/import-photo-gallery.ts');
+ const text=rec(1);
+ const {created:[one]}=await commitImport(db,'owner',{text,rightsStatus:'permission',expectedCreate:1});
+ await attachImportImage(db,'owner',one.id,webp(1),'Старая');
+ await attachImportImage(db,'owner',one.id,webp(2),'Лишняя');
+ await publishImported(db,'owner',[one.id]);
+ const before=s.prepare('SELECT * FROM articles WHERE id=?').get(one.id);
+ const {rows:[row]}=await previewImport(db,'owner',text);
+ assert.equal(row.action,'skip');
+ assert.equal(row.photoReplaceVersion,before.version);
+ const payload={sourceUrl:rootSource(),version:before.version,photos:[{bytes:webp(3),caption:'Новая'}]};
+ function rootSource(){return G+'1001';}
+ await assert.rejects(replaceImportedGallery(db,'adm',one.id,payload),{status:403});
+ await assert.rejects(replaceImportedGallery(db,'owner',one.id,{...payload,sourceUrl:G+'1002'}),{status:409});
+ await assert.rejects(replaceImportedGallery(db,'owner',one.id,{...payload,photos:[...payload.photos,{bytes:Buffer.from('not webp'),caption:''}]}),{status:400});
+ assert.equal(s.prepare('SELECT count(*) n FROM media_files WHERE deleted_at IS NULL').get().n,2);
+ assert.equal(s.prepare('SELECT version FROM articles WHERE id=?').get(one.id).version,before.version);
+ const result=await replaceImportedGallery(db,'owner',one.id,payload);
+ assert.deepEqual(result,{count:1,changed:true});
+ const next=s.prepare('SELECT * FROM articles WHERE id=?').get(one.id);
+ assert.equal(next.status,'published');assert.equal(next.published_at,before.published_at);assert.equal(next.title,before.title);
+ assert.match(next.body,/Второй абзац\.\n\n\[\[рис\. 3\]\]$/);
+ assert.deepEqual({...s.prepare('SELECT seq,caption FROM media_files WHERE deleted_at IS NULL').get()},{seq:3,caption:'Новая'});
+ assert.equal(s.prepare('SELECT count(*) n FROM media_files WHERE deleted_at IS NOT NULL').get().n,2);
+ await assert.rejects(replaceImportedGallery(db,'owner',one.id,payload),{status:409});
+ assert.deepEqual(await replaceImportedGallery(db,'owner',one.id,{...payload,version:next.version}),{count:1,changed:false});
+ s.prepare("INSERT INTO removal_requests(id,source_url,reason,status) VALUES('rr-last',?, 'просьба','pending')").run(rootSource());
+ await assert.rejects(replaceImportedGallery(db,'owner',one.id,{...payload,version:next.version}),{status:409});
+});
