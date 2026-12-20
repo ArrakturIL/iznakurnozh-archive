@@ -20,7 +20,7 @@ let account=null,unavailable=false,rubrics:{slug:string}[]=[];
 try{if(authEnabled()){account=await getActiveAccount(database(),sessionCookieValue(Astro.request));if(account&&can(account.role,'article:import'))rubrics=await listRubrics(database());}}catch{unavailable=true;}
 const allowed=!!account&&can(account.role,'article:import');
 if(unavailable)Astro.response.status=503;else if(!allowed)Astro.response.status=403;
-const example='{"n": 1, "title": "Заголовок", "title_generated": false, "author": "Имя Фамилия", "body": "Первый абзац.\\n\\nВторой абзац.", "source_url": "https://www.facebook.com/groups/…/posts/…", "source_published_at": "2017-03-14", "rubric_slug": null, "media": "нет", "complete": true, "note": null}';
+const example='{"n": 1, "title": "Заголовок", "title_generated": false, "author": "Имя Фамилия", "author_url": "https://www.facebook.com/…", "body": "Первый абзац.\\n\\nВторой абзац.", "source_url": "https://www.facebook.com/groups/…/posts/…", "source_published_at": "2017-03-14", "rubric_slug": null, "media": "нет", "complete": true, "note": null}';
 ---
 <CabinetLayout account={account} clientNavigation={!allowed} title="Импорт — Изнакурнож">
 <div class="account-shell account-shell--stack">
@@ -30,7 +30,7 @@ const example='{"n": 1, "title": "Заголовок", "title_generated": false,
  <p>Вставь выгрузку в формате JSON Lines: одна запись <code>{'{ … }'}</code> на пост. Можно вставлять несколько порций подряд вместе с текстом между ними: лишние строки сайт покажет и пропустит. За раз до {IMPORT_MAX_ITEMS} записей.</p>
  <p>Каждая запись станет твоим <strong>черновиком</strong>. На сайте ничего не появится, пока ты не сверишь текст с оригиналом, не выберешь рубрику и не отправишь материал на проверку. Посты, которые уже есть в архиве или были изъяты по заявлению, пропускаются.</p>
  <details class="import-format"><summary>Формат записи</summary><pre><code>{example}</code></pre>
-  <p>Фото: <code>"images": [{'{'}"file": "1234567890_1.jpg", "caption": null{'}'}]</code>, не скачалось — <code>"file": null</code>. Обязательны <code>author</code> и <code>body</code>. Без <code>title</code> заголовок возьмётся из первой фразы. Дата — <code>ГГГГ-ММ-ДД</code>. Рубрики: {rubrics.map(r=>r.slug).join(', ')}. Строки из одних хэштегов группы снимаются; хэштег вида <code>#изнакурнож_история</code> подскажет рубрику, если её нет в записи.</p></details>
+  <p>Фото: <code>"images": [{'{'}"file": "1234567890_1.jpg", "caption": null{'}'}]</code>, не скачалось — <code>"file": null</code>. Обязательны <code>author</code> и <code>body</code>. Без <code>title</code> заголовок возьмётся из первой фразы. Дата — <code>ГГГГ-ММ-ДД</code>. Рубрики: {rubrics.map(r=>r.slug).join(', ')}. Строки из одних хэштегов группы снимаются; хэштег вида <code>#изнакурнож_история</code> подскажет рубрику, если её нет в записи. <code>author_url</code> — ссылка на профиль автора в Facebook: по ней пост найдёт участник сайта, указавший тот же профиль, и подтвердит «Моё» или «Не моё».</p></details>
 </section>
 <section class="account-panel">
  <form class="account-fields" data-import-form novalidate>
@@ -92,7 +92,7 @@ function bind(){
   head.append(el('span',r.action==='create'?'Будет создан':r.action==='skip'?'Пропуск':'Ошибка','import-row__verdict'),el('span',' · строка '+r.line+(r.n!==null?' · № '+r.n:'')));
   li.append(head);
   if(r.title)li.append(el('strong',r.title,'import-row__title'));
-  const meta=[r.author,r.publishedAt??'без даты',r.rubricLabel??'без рубрики'].filter(Boolean).join(' · ');
+  const meta=[r.author+(r.authorUrl?' (профиль: '+r.authorUrl.replace('https://www.facebook.com/','')+')':''),r.publishedAt??'без даты',r.rubricLabel??'без рубрики'].filter(Boolean).join(' · ');
   if(r.body)li.append(el('p',meta,'import-row__meta'));
   if(r.sourceUrl){const a=el('a',r.sourceUrl,'import-row__link');a.href=r.sourceUrl;a.target='_blank';a.rel='noopener noreferrer';li.append(a);}
   const notes=el('ul',undefined,'import-row__notes');
