@@ -1,14 +1,16 @@
 # Изнакурнож архив — актуальный статус
 
-**Сверено 20.12.2026 после выпуска #81–83.** Задачи — в [BACKLOG.md](BACKLOG.md), правила агентов — в [AGENTS.md](AGENTS.md).
+**Сверено 20.12.2026 после выпуска #81–88.** Задачи — в [BACKLOG.md](BACKLOG.md), правила агентов — в [AGENTS.md](AGENTS.md).
 
 ## Production
 
-- [Рабочий сайт](https://iznakurnozh-archive.vercel.app): коммит `a23bf33` READY. [#81](https://github.com/ArrakturIL/iznakurnozh-archive/pull/81) — кликабельные подписи ссылок, [#82](https://github.com/ArrakturIL/iznakurnozh-archive/pull/82) — фильтр списков хэштегов и точная подсказка про ZIP, [#83](https://github.com/ArrakturIL/iznakurnozh-archive/pull/83) — карточка связи на «О проекте».
-- Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих базах запрос к `schema_migrations` подтвердил `0016_visit_counter`.
+- [Рабочий сайт](https://iznakurnozh-archive.vercel.app): коммит `bb7085f` READY. [#81](https://github.com/ArrakturIL/iznakurnozh-archive/pull/81) — кликабельные подписи ссылок, [#82](https://github.com/ArrakturIL/iznakurnozh-archive/pull/82) — фильтр списков хэштегов и точная подсказка про ZIP, [#83](https://github.com/ArrakturIL/iznakurnozh-archive/pull/83) — карточка связи на «О проекте».
+- Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих базах подтверждены `0016_visit_counter` и `0017_archive_author_aliases` ([Preview](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50637726721) · [Production](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50638550827)).
 - В рабочем архиве есть опубликованные материалы. Автоматического доступа к Facebook нет.
 - Работают каталог с девятью рубриками, авторские досье, статьи, регистрация и кабинет. Иллюстрации, правка «О проекте», правки и отзыв статей выпущены ранее. Детали миграций и приёмки: [рубрики, иллюстрации и страницы](docs/qa/2026-12-rubrics-media-pages.md), [редактор и показ иллюстраций](docs/qa/2026-12-article-view-polish.md), [редактирование материалов](docs/qa/2026-12-edits-and-fixes.md).
 - Ранние проверки: [оптимизация CI и Vercel](docs/qa/2026-12-ci-economy.md), [дизайн-аудит](docs/qa/2026-12-design-qa.md).
+
+- [#85](https://github.com/ArrakturIL/iznakurnozh-archive/pull/85) и [#86](https://github.com/ArrakturIL/iznakurnozh-archive/pull/86): исправлены отступы и переносы в кабинете и публичной части. [#88](https://github.com/ArrakturIL/iznakurnozh-archive/pull/88): восстановлена чистая установка зависимостей в CI.
 
 ## Кабинет и техническая панель
 
@@ -42,4 +44,4 @@
 - Независимый полный E2E всех ролей и обжалований на production, а также фактическая инвалидация CDN для удалённых иллюстраций не подтверждены. Локальные тесты SQLite не доказывают живую работу этих сценариев.
 - Разрешения на merge, выпуск и действия с production, секретами, расписанием, расходами и удалением ограничены конкретным поручением. [Правила](AGENTS.md). [История инцидента регистрации](docs/production-auth-incident-2026-11-28.md).
 
-- Ветка QA: явные псевдонимы ссылок автора, без объединения по имени. [План выпуска 0017](docs/qa/archive-author-aliases.md). Выкладка и объединение карточек не подтверждены.
+- [#87](https://github.com/ArrakturIL/iznakurnozh-archive/pull/87) в Production: импорт распознаёт явно подтверждённые альтернативные ссылки, не объединяет авторов по имени. Две карточки одного автора объединены: все девять статей сохранились, старый адрес отвечает перенаправлением 302. [Проверки 0017](docs/qa/archive-author-aliases.md).
