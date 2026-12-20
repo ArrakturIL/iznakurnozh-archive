@@ -38,3 +38,34 @@ a:hover{color:inherit}
   .archive-rubrics__tabs{grid-template-columns:repeat(10,minmax(0,1fr))}
   .archive-rubrics__tabs .ui-folder-tab{padding-inline:var(--space-2)}
 }
+
+/* Keep the folder tabs. Where they need multiple rows, tuck each row
+   behind the next without shrinking the visible 44px tap area. */
+@media (max-width:1179px){
+  .archive-folder .ui-folder__tabs{
+    --rubric-overlap:4px;
+    padding:var(--space-3) var(--space-3) 0;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-bottom-color:var(--control-border);
+    border-radius:6px 6px 0 0;
+  }
+  .archive-rubrics__tabs{row-gap:0;padding-block-end:var(--rubric-overlap)}
+  .archive-rubrics__tabs .ui-folder-tab{
+    position:relative;
+    min-height:calc(44px + var(--rubric-overlap));
+    margin-block-end:calc(-1 * var(--rubric-overlap));
+    /* Tonal paper grain, not a glossy gradient. */
+    background-image:url("../assets/archive-tab-grain.svg");
+    background-blend-mode:soft-light;
+    background-size:86px 86px;
+    box-shadow:0 -1px 2px rgb(0 0 0 / .17),inset 0 1px 0 rgb(255 255 255 / .04);
+  }
+  .archive-rubrics__tabs .ui-folder-tab--active{z-index:auto;box-shadow:inset 0 1px 0 rgb(255 255 255 / .035)}
+  .archive-rubrics__tabs .ui-folder-tab:focus-visible{z-index:2}
+}
+@media (max-width:640px){
+  .archive-folder .ui-folder__tabs{padding-block-start:0}
+  .archive-rubrics summary{padding-inline:0}
+  .archive-rubrics__tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

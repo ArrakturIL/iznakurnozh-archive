@@ -98,3 +98,50 @@ test('archive explains invalid years and empty rubrics, then restores filtered r
   expect(missing?.status()).toBe(404);
   await expect(page.getByText('Публикация не найдена либо была скрыта.')).toBeVisible();
 });
+
+test('narrow archive keeps its folder tabs aligned and tucked into the search panel',async({page,browserName})=>{
+  test.skip(browserName!=='chromium'||process.env.STAMP_BASELINE==='1');
+  for(const [width,theme] of [[320,'dark'],[375,'dark'],[412,'light'],[800,'light'],[1363,'dark']] as const){
+    await page.setViewportSize({width,height:910});
+    await page.emulateMedia({colorScheme:theme});
+    await page.goto('/archive');
+    const picker=page.locator('[data-archive-rubrics]');
+    const disclosure=picker.locator('summary');
+    if(width<641){
+      await expect(picker).not.toHaveAttribute('open');
+      await disclosure.click();
+    }
+    const links=picker.getByRole('link');
+    await expect(links).toHaveCount(10);
+    const current=picker.locator('[aria-current="page"]');
+    await expect(current).toHaveText('Все рубрики');
+    await expect(current).toHaveCSS('border-top-left-radius','6px');
+    await expect(current).toHaveCSS('border-bottom-left-radius','0px');
+    if(width<1180){
+      await expect(links.nth(1)).toHaveCSS('box-shadow',/inset/);
+      await expect(links.nth(1)).toHaveCSS('background-image',/archive-tab-grain|data:image\/svg/);
+    }else{
+      await expect(links.nth(1)).toHaveCSS('box-shadow','none');
+    }
+    const geometry=await links.evaluateAll(items=>{
+      const rows=new Map<number,DOMRect[]>();
+      for(const item of items){
+        const bounds=item.getBoundingClientRect();
+        const row=rows.get(bounds.top)??[];
+        row.push(bounds);
+        rows.set(bounds.top,row);
+      }
+      return [...rows.values()].map(row=>({count:row.length,top:row[0].top,bottom:row[0].bottom}));
+    });
+    const cols=width<641?2:width<1180?5:10;
+    expect(geometry.map(row=>row.count)).toEqual(Array(10/cols).fill(cols));
+    for(const [index,row] of geometry.entries()){
+      const next=geometry[index+1];
+      expect((next?.top??row.bottom)-row.top).toBeGreaterThanOrEqual(44);
+      if(next)expect(row.bottom-next.top).toBeGreaterThanOrEqual(2);
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+    await page.screenshot({path:`test-results/screenshots/rubrics-folder-${width}-${theme}.png`,scale:'css',style:'astro-dev-toolbar{display:none}'});
+  }
+});
