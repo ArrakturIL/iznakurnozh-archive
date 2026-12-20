@@ -58,6 +58,7 @@ export const EVENT_LABELS: Record<string,string> = {
   'removal.appeal.submitted':'заявитель оспорил отказ',
   'removal.appeal.upheld':'вернул заявление на рассмотрение',
   'profile.updated':'обновил личное дело',
+  'contact.deleted':'удалил сообщение из «Связи с нами»',
   'facebook_link.updated':'указал ссылку на профиль в Facebook',
   'facebook_link.removed':'убрал ссылку на профиль в Facebook',
   'author_claim.confirmed':'отметил пост из группы как свой',
