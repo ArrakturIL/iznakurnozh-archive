@@ -129,8 +129,18 @@
 .import-pending__text{margin:0;flex:1 1 320px}
 .import-pending .ui-form-status{flex-basis:100%}
 .import [hidden]{display:none}
+/* Run log: a fixed window that scrolls by itself, one line per post; the current line blinks a cursor. */
+.import-term__posts{max-height:calc(9 * 1.6em + 16px);overflow-y:auto;overscroll-behavior:contain;padding:8px 10px;border:1px solid #2e3530;border-radius:4px;background:rgba(0,0,0,.25);scrollbar-width:thin;scrollbar-color:#384036 transparent}
+.import-term__posts:focus-visible{outline:2px solid var(--term-ink);outline-offset:2px}
+.import-term__post--wait .import-term__name{color:var(--term-dim)}
+.import-term__post--active::before{content:'▶';color:var(--term-ink)}
+.import-term__post--active .import-term__state::after{content:'▌';margin-left:4px;animation:import-caret 1s steps(1) infinite}
+@keyframes import-caret{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.import-term__post--active .import-term__state::after{animation:none}}
+.import-term__photos{color:var(--term-dim)}
+.import-term__now{margin:0;font-size:13px;line-height:1.5;color:var(--term-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:640px){
   .import-term{padding:16px}
-  .import-term__post{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px}
-  .import-term__state{grid-column:2;justify-self:start}
+  .import-term__posts{font-size:12px;padding:6px 8px}
+  .import-term__post{gap:8px}
 }

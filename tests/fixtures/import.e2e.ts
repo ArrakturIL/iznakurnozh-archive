@@ -47,7 +47,10 @@ test('import: rights gate, preview with duplicates and errors, posts created onc
   await expect(page.locator('[data-run-title]')).toHaveText('Импорт: 2 поста');
   await expect(page.locator('[data-run-posts] li')).toHaveCount(2);
   await expect(page.locator('[data-run-note]')).toHaveText('Опубликовано: 2.');
-  await expect(page.locator('.import-term__post').first()).toContainText('опубликован ✓');
+  await expect(page.locator('.import-term__post').first().locator('.import-term__state')).toHaveText('✓');
+  await expect(page.locator('[data-run-now]')).toHaveText('› завершено');
+  await expect(page.locator('[data-run-count]')).toHaveText('2/2');
+  expect(await page.locator('[data-run-posts]').evaluate(e=>getComputedStyle(e).overflowY)).toBe('auto');
   await expect(page.locator('[data-import-submit-all]')).toHaveCount(0);
   for(const width of [375,1280]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
   await page.locator('[data-run-posts] a').nth(1).click();
@@ -119,10 +122,11 @@ test('import: one pick of export + ZIP; photos matched in the check; new posts a
  await page.getByText('Есть разрешение автора / правообладателя').click();
  await commit.click();
  await expect(page.locator('[data-run-note]')).toHaveText('Фото: 3 из 3. Опубликовано: 2.',{timeout:30000});
- await expect(page.locator('[data-run-count]')).toHaveText('3/3');
+ await expect(page.locator('[data-run-count]')).toHaveText('2/2');
+ await expect(page.locator('[data-run-photos]')).toHaveText('фото 3/3');
  await expect(page.locator('.import-term__post')).toHaveCount(2);
- await expect(page.locator('.import-term__post').nth(0)).toContainText('Импортный пост 7фото 2/2 · опубликован ✓');
- await expect(page.locator('.import-term__post').nth(1)).toContainText('Импортный пост 9фото 1/1 · опубликован ✓');
+ await expect(page.locator('.import-term__post').nth(0)).toContainText('Импортный пост 7✓');
+ await expect(page.locator('.import-term__post').nth(1)).toContainText('Импортный пост 9✓');
  await expect(page.locator('.import-pending')).toHaveCount(0);
  await expect(page.locator('.import-file')).toHaveCount(0);
  for(const width of [375,1280]){await page.setViewportSize({width,height:900});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);}
