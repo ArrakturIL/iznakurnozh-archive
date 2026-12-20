@@ -95,17 +95,17 @@ const always = process.env.VERCEL_ENV === 'preview';
       last = now;
       const entry = catPoseAt(timeline, elapsed);
       if (!entry) { finish(); return; }
-      const key = entry.frame + (entry.leaving ? '<' : '>');
+      const key = entry.frame + (entry.mirror ? '<' : '>');
       if (key !== shown) {
         const img = frames.get(entry.frame);
         const k = px / CAT_FRAME_PX;
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.clearRect(0, 0, px, px);
         // Walking away: mirror the walk frame and cover the near-side chain with the far cheek.
-        if (entry.leaving) ctx.setTransform(-k, 0, 0, k, px, 0);
+        if (entry.mirror) ctx.setTransform(-k, 0, 0, k, px, 0);
         else ctx.setTransform(k, 0, 0, k, 0, 0);
         if (img) ctx.drawImage(img, 0, 0);
-        const offset = entry.leaving && entry.frame.startsWith('A') ? CHEEK_OFFSETS[Number(entry.frame.slice(1)) - 1] : undefined;
+        const offset = entry.mirror ? CHEEK_OFFSETS[Number(entry.frame.slice(1)) - 1] : undefined;
         if (offset && cheek) ctx.drawImage(cheek, offset[0], offset[1]);
         shown = key;
       }
