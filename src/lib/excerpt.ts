@@ -1,0 +1,17 @@
+import {tokenId} from './media.ts';
+/**
+ * Plain text for a card: photo marks dropped, Markdown reduced to its words, cut on a word with «…».
+ * The card never shows `[[рис. 1]]`, `**`, `#` or link addresses.
+ */
+export function excerptText(body:string,max=240):string{
+  const text=body.split(/\r?\n/u)
+    .filter(line=>tokenId(line.trim())===null)
+    .map(line=>line.replace(/^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d{1,3}[.)]\s+)/u,''))
+    .join(' ')
+    .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/gu,'$1')
+    .replace(/(^|[^\p{L}\p{N}*_~`])(\*\*|__|~~|\*|`)(?=\S)(.*?\S)\2(?![\p{L}\p{N}*_~`])/gu,'$1$3')
+    .replace(/\s+/gu,' ').trim();
+  if(text.length<=max)return text;
+  const head=text.slice(0,max+1),space=head.lastIndexOf(' ');
+  return (space>max*0.6?head.slice(0,space):text.slice(0,max)).replace(/[\s,.;:—–-]+$/u,'')+'…';
+}
