@@ -3,6 +3,7 @@ import BackToTop from '../components/BackToTop/BackToTop.astro';
 import { ClientRouter } from 'astro:transitions';
 import SiteHeader from '../components/SiteHeader/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter/SiteFooter.astro';
+import CatIntro from '../components/CatIntro/CatIntro.astro';
 import '../tokens/tokens.css';
 import '../tokens/reset.css';
 import '../tokens/typography.css';
@@ -36,6 +37,7 @@ const { title, clientNavigation = true, description = 'Архив текстов
     <main id="content" tabindex="-1" class="container"><slot /></main>
     <SiteFooter />
     <BackToTop />
+    <CatIntro />
     <script>
       function readTheme(): 'light' | 'dark' {
         return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
