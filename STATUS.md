@@ -27,9 +27,9 @@
 - Выгрузка из 9 постов Ольги Палий и ZIP с 24 фото проверены локально: 9 к созданию, все фото сопоставились с 5 постами. 20.12 владелец импортировал их на production, потом попросил удалить (см. выше).
 - Рубрика «Социология» (`0013`) применена на Preview и Production через Actions: запуски [проверка](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50561617359) и [применение](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50561721781) на Production. Миграции дальше — тем же workflow ([AGENTS.md](AGENTS.md)).
 
-## Открыто: посты из группы → авторы ([PR #61](https://github.com/ArrakturIL/iznakurnozh-archive/pull/61), не смёржено)
+## Production: посты из группы → авторы ([PR #61](https://github.com/ArrakturIL/iznakurnozh-archive/pull/61), 20.12)
 
-- Карточка автора по `author_url` при импорте, раздел кабинета «Посты из группы» со ссылкой на профиль Facebook и ответами «Моё / Не моё» без проверки кодами ([docs/import.md](docs/import.md)). Миграция `0014_facebook_authors`, без неё код работает по-старому. Merge, миграция и деплой — только с «да» владельца.
+- Импорт по `author_url` заводит карточку автора, в кабинете «Посты из группы» со ссылкой на профиль Facebook и «Моё / Не моё» ([docs/import.md](docs/import.md)). `0014_facebook_authors` [применена](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50566199134) на Preview и Production. Вживую владельцем не принято.
 
 ## QA 04.12: исправления
 
