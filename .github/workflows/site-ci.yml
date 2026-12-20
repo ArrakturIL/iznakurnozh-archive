@@ -76,6 +76,8 @@ jobs:
         run: node --experimental-strip-types --test tests/backend/article-edits.test.mjs
       - name: Test Russian noun agreement
         run: node --experimental-strip-types --test tests/backend/plurals.test.mjs tests/backend/home-counters.test.mjs tests/backend/archive-pages.test.mjs
+      - name: Test welcome cat schedule and frames
+        run: node --experimental-strip-types --test tests/backend/cat-intro.test.mjs
       - name: Test figure grouping and Russian dates
         run: node --experimental-strip-types --test tests/backend/article-view-polish.test.mjs
       - name: Test editable site pages, escaping and revision audit

@@ -1,0 +1,80 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Other specs start with the cat already seen (playwright.config.ts storageState); here we are a first-time visitor.
+test.use({ storageState: { cookies: [], origins: [] } });
+test.describe.configure({ timeout: 90_000 });
+
+const overlay = (page: Page) => page.locator('.cat-intro');
+const bubble = (page: Page) => page.locator('.cat-intro__bubble');
+
+async function centreHitsOverlay(page: Page) {
+  return page.evaluate(() => {
+    const hit = document.elementFromPoint(innerWidth / 2, innerHeight / 2);
+    return Boolean(hit?.closest('.cat-intro'));
+  });
+}
+
+test('first visit: the cat plays once over the page, cannot be dismissed and never blocks it', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 860 });
+  await page.goto('/');
+  await expect(overlay(page)).toBeAttached({ timeout: 15_000 });
+  expect(await page.evaluate(() => localStorage.getItem('iznakurnozh-cat-seen'))).not.toBeNull();
+
+  // Clicks and keys go through to the page; the cat stays.
+  expect(await centreHitsOverlay(page)).toBe(false);
+  await page.mouse.click(5, 300);
+  await page.keyboard.press('Escape');
+  await expect(overlay(page)).toBeAttached();
+
+  // Greeting appears in the middle of the screen.
+  await expect(bubble(page)).toHaveClass(/cat-intro__bubble--on/, { timeout: 20_000 });
+  await expect(bubble(page)).toHaveText(/Знакомое лицо/);
+  const box = await bubble(page).boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(1280);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(Math.abs(box!.x + box!.width / 2 - 640)).toBeLessThan(4);
+  expect(await centreHitsOverlay(page)).toBe(false);
+
+  // Leaves by itself, and does not come back.
+  await expect(overlay(page)).toHaveCount(0, { timeout: 40_000 });
+  await page.reload();
+  await page.waitForLoadState('load');
+  await page.waitForTimeout(1500);
+  await expect(overlay(page)).toHaveCount(0);
+});
+
+test('phone: the cat fits the screen, adds no sideways scroll and the page still scrolls', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.goto('/');
+  await expect(overlay(page)).toBeAttached({ timeout: 15_000 });
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+
+  const tall = await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 50);
+  if (tall) {
+    await page.mouse.move(187, 380);
+    await page.mouse.wheel(0, 400);
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    await page.evaluate(() => scrollTo(0, 0));
+  }
+
+  await expect(bubble(page)).toHaveClass(/cat-intro__bubble--on/, { timeout: 20_000 });
+  const box = await bubble(page).boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(await overflow()).toBeLessThanOrEqual(0);
+  await expect(overlay(page)).toHaveCount(0, { timeout: 40_000 });
+});
+
+test('reduced motion: the cat sits still and greets, then fades out', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, reducedMotion: 'reduce', viewport: { width: 1280, height: 860 } });
+  const page = await context.newPage();
+  await page.goto('/');
+  await expect(overlay(page)).toHaveClass(/cat-intro--still/, { timeout: 15_000 });
+  await expect(bubble(page)).toHaveClass(/cat-intro__bubble--on/);
+  await expect(overlay(page)).toHaveCount(0, { timeout: 15_000 });
+  await context.close();
+});
