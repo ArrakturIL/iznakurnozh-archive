@@ -4,8 +4,8 @@ export default defineConfig({
   use: {
     baseURL: 'http://127.0.0.1:4321',
     trace: 'retain-on-failure',
-    // The welcome cat plays once per browser; only tests/cat-intro.spec.ts sees it.
-    storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4321', localStorage: [{ name: 'iznakurnozh-cat-seen', value: 'test' }] }] },
+    // The welcome cat comes out after a day away; a visit dated in the future keeps it in for every spec but tests/cat-intro.spec.ts.
+    storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4321', localStorage: [{ name: 'iznakurnozh-cat-seen', value: '9999-01-01T00:00:00.000Z' }] }] },
   },
   webServer: {
     command: 'npm run dev -- --host 127.0.0.1',

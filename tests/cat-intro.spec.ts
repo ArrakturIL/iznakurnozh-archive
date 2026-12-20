@@ -14,7 +14,7 @@ async function centreHitsOverlay(page: Page) {
   });
 }
 
-test('first visit: the cat plays once over the page, cannot be dismissed and never blocks it', async ({ page }) => {
+test('first visit: the cat plays over the page, cannot be dismissed, never blocks it and returns after a day away', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/');
   await expect(overlay(page)).toBeAttached({ timeout: 15_000 });
@@ -37,12 +37,17 @@ test('first visit: the cat plays once over the page, cannot be dismissed and nev
   expect(Math.abs(box!.x + box!.width / 2 - 640)).toBeLessThan(4);
   expect(await centreHitsOverlay(page)).toBe(false);
 
-  // Leaves by itself, and does not come back.
+  // Leaves by itself, and does not come back while the visitor keeps visiting.
   await expect(overlay(page)).toHaveCount(0, { timeout: 40_000 });
   await page.reload();
   await page.waitForLoadState('load');
   await page.waitForTimeout(1500);
   await expect(overlay(page)).toHaveCount(0);
+
+  // After a day away it greets again.
+  await page.evaluate(() => localStorage.setItem('iznakurnozh-cat-seen', new Date(Date.now() - 25 * 3600_000).toISOString()));
+  await page.reload();
+  await expect(overlay(page)).toBeAttached({ timeout: 15_000 });
 });
 
 test('phone: the cat fits the screen, adds no sideways scroll and the page still scrolls', async ({ page }) => {

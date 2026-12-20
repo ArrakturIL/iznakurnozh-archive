@@ -1,23 +1,22 @@
 ---
 // Welcome animation: the cat Vasily walks to the middle of the screen, greets
-// the visitor with a speech bubble and walks back out. Plays once per browser
-// (localStorage), cannot be dismissed, and never blocks the page: the overlay
-// lets every click, tap and scroll through (pointer-events: none).
+// the visitor with a speech bubble and walks back out. Comes out when the visitor
+// has not been on the site for a day (localStorage keeps the last page view);
+// on Vercel Preview on every page load, for checking. Cannot be dismissed, and
+// never blocks the page: the overlay lets every click, tap and scroll through.
+const always = process.env.VERCEL_ENV === 'preview';
 ---
+<span hidden data-cat-intro-mode={always ? 'always' : 'daily'}></span>
 <script>
-  import { CAT_FRAME_PX, CAT_FRAMES, CAT_LINE, CAT_SEEN_KEY, CHEEK_FILE, CHEEK_OFFSETS, catPoseAt, catTimeline } from '../../lib/cat-intro';
+  import { CAT_FRAME_PX, CAT_FRAMES, CAT_LINE, CAT_SEEN_KEY, CHEEK_FILE, CHEEK_OFFSETS, catIsDue, catPoseAt, catTimeline } from '../../lib/cat-intro';
 
   const FRAME_DIR = '/cat-vasily/';
 
-  function alreadySeen() {
-    try {
-      return localStorage.getItem(CAT_SEEN_KEY) !== null;
-    } catch {
-      return true; // no storage: we could not remember, so never replay on every page
-    }
+  function readLastVisit() {
+    try { return localStorage.getItem(CAT_SEEN_KEY); } catch { return undefined; }
   }
 
-  function markSeen() {
+  function rememberVisit() {
     try { localStorage.setItem(CAT_SEEN_KEY, new Date().toISOString()); } catch { /* ignore */ }
   }
 
@@ -49,15 +48,18 @@
   }
 
   async function play() {
-    if (alreadySeen()) return;
+    const always = document.querySelector('[data-cat-intro-mode]')?.getAttribute('data-cat-intro-mode') === 'always';
+    const lastVisit = readLastVisit();
+    // No storage: we could not remember the visit, so outside Preview never replay on every page.
+    const due = always || (lastVisit !== undefined && catIsDue(lastVisit, Date.now()));
+    rememberVisit();
+    if (!due) return;
     let frames: Map<string, HTMLImageElement>;
     try {
       frames = await loadFrames();
     } catch {
-      return; // frames failed to load: skip quietly and try again on the next visit
+      return; // frames failed to load: skip quietly this time
     }
-    if (alreadySeen()) return; // another tab played it meanwhile
-    markSeen();
 
     const { overlay, stage, canvas, bubble } = build();
     document.body.append(overlay);
@@ -116,6 +118,8 @@
     requestAnimationFrame((now) => { last = now; step(now); });
   }
 
+  // Every page view counts as a visit, client-side navigation included.
+  document.addEventListener('astro:after-swap', rememberVisit);
   const start = () => { void play(); };
   if (document.readyState === 'complete') start();
   else window.addEventListener('load', start, { once: true });

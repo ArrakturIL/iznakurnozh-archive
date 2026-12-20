@@ -6,6 +6,19 @@
 export const CAT_FPS = 24;
 export const CAT_FRAME_PX = 512;
 export const CAT_SEEN_KEY = 'iznakurnozh-cat-seen';
+/** The cat greets a visitor who has not been on the site for this long. */
+export const CAT_AWAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Should the cat come out? `lastVisit` is the stored time of the visitor's previous page view.
+ * On Vercel Preview (`always`) it comes out on every page load, for checking.
+ */
+export function catIsDue(lastVisit: string | null, now: number, always = false) {
+  if (always) return true;
+  if (lastVisit === null) return true;
+  const last = Date.parse(lastVisit);
+  return Number.isNaN(last) || now - last >= CAT_AWAY_MS;
+}
 export const CAT_LINE = 'Мнэ-э… Знакомое лицо. Проходите. Я, кажется, даже рад вас видеть.';
 
 /**

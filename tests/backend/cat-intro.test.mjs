@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
-import {CAT_FRAMES,CAT_LINE,catPoseAt,catTimeline,readTicks,walkCycles} from '../../src/lib/cat-intro.ts';
+import {CAT_FRAMES,CAT_LINE,catIsDue,catPoseAt,catTimeline,readTicks,walkCycles} from '../../src/lib/cat-intro.ts';
 
 const PX=512,HALF=256,HZ=60;
 const screenX=(pose,vw,size)=>vw/2+pose.x*size/PX;
@@ -53,4 +53,14 @@ test('longer lines stay on screen longer; reduced motion sits still',()=>{
  assert.ok(s.every(e=>e.x===0&&!e.leaving));
  assert.ok(s.filter(e=>e.speech).length/HZ>=readTicks(CAT_LINE)/24-0.05);
  assert.ok(walkCycles(1920,200)>walkCycles(375,200));
+});
+
+test('the cat comes out on a first visit and after a day away, not between visits within a day',()=>{
+ const now=Date.parse('2026-12-20T15:00:00Z'),h=3600_000;
+ assert.equal(catIsDue(null,now),true);
+ assert.equal(catIsDue(new Date(now-23*h).toISOString(),now),false);
+ assert.equal(catIsDue(new Date(now-24*h).toISOString(),now),true);
+ assert.equal(catIsDue(new Date(now-5*60_000).toISOString(),now),false);
+ assert.equal(catIsDue('garbage',now),true);
+ assert.equal(catIsDue(new Date(now).toISOString(),now,true),true,'Preview: every time');
 });
