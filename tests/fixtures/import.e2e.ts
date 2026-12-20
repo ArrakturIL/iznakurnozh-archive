@@ -29,7 +29,7 @@ test('import: rights gate, preview with duplicates and errors, drafts created on
   await expect(page.locator('[data-action=error]')).toContainText('Не указан автор');
   await expect(page.locator('[data-action=create]').nth(1)).toContainText('Текст неполный');
   await expect(page.locator('[data-import-ignored]')).toContainText('Порция 1');
-  await page.locator('[name=text]').press('End');await page.locator('[name=text]').type(' ');
+  await page.locator('[name=text]').press('End');await page.locator('[name=text]').pressSequentially(' ');
   await expect(commit).toBeDisabled();
   await page.getByRole('button',{name:'Проверить'}).click();
   await expect(commit).toBeEnabled();
@@ -52,4 +52,44 @@ test('import: rights gate, preview with duplicates and errors, drafts created on
   await expect(g.getByText('Импортный пост 1')).toHaveCount(0);
   await guest.close();
  }finally{await admin.close();}
+});
+
+import {deflateRawSync,crc32} from 'node:zlib';
+function zip(entries:{name:string;data:Buffer}[]){
+ const locals:Buffer[]=[],central:Buffer[]=[];let offset=0;
+ for(const {name,data} of entries){
+  const n=Buffer.from(name),body=deflateRawSync(data),crc=crc32(data);
+  const l=Buffer.alloc(30);l.writeUInt32LE(0x04034b50,0);l.writeUInt16LE(20,4);l.writeUInt16LE(8,8);l.writeUInt32LE(crc,14);l.writeUInt32LE(body.length,18);l.writeUInt32LE(data.length,22);l.writeUInt16LE(n.length,26);
+  const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50,0);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(8,10);c.writeUInt32LE(crc,16);c.writeUInt32LE(body.length,20);c.writeUInt32LE(data.length,24);c.writeUInt16LE(n.length,28);c.writeUInt32LE(offset,42);
+  locals.push(l,n,body);central.push(c,n);offset+=30+n.length+body.length;
+ }
+ const cd=Buffer.concat(central),e=Buffer.alloc(22);e.writeUInt32LE(0x06054b50,0);e.writeUInt16LE(entries.length,8);e.writeUInt16LE(entries.length,10);e.writeUInt32LE(cd.length,12);e.writeUInt32LE(offset,16);
+ return Buffer.concat([...locals,cd,e]);
+}
+test('import photos from a ZIP: matched by post id, compressed, captioned, placed at the end; repeat adds nothing',async({page,context,browserName})=>{
+ test.skip(browserName!=='chromium');test.setTimeout(120000);
+ await context.addCookies([auth(process.env.PRESENCE_TEST_OWNER_SESSION!)]);
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
+ const png2=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANBAEB3i1mGwAAAABJRU5ErkJggg==','base64');
+ const archive=zip([{name:'фото/701_1.png',data:png},{name:'701_2.png',data:png2},{name:'__MACOSX/._701_1.png',data:Buffer.from('x')},{name:'readme.txt',data:Buffer.from('x')},{name:'999_1.png',data:png}]);
+ await page.goto('/cabinet/import');
+ await page.locator('[name=text]').fill(line(7,{source_url:G+'701',images:[{file:'701_1.png',caption:'Подпись к фото'},{file:'701_2.jpg',caption:null},{file:'701_3.png',caption:null}]}));
+ await page.locator('[data-import-photos]').setInputFiles({name:'photos.zip',mimeType:'application/zip',buffer:archive});
+ await expect(page.locator('[data-import-photos-info]')).toContainText('Выбрано фото: 3');
+ await expect(page.locator('[data-import-photos-info]')).toContainText('readme.txt: не картинка');
+ await page.getByRole('button',{name:'Проверить'}).click();
+ await expect(page.locator('[data-action=create]')).toContainText('Нет среди выбранных фото: 701_3.png');
+ await expect(page.locator('[data-action=create]')).not.toContainText('701_2.jpg.');
+ await page.getByText('Есть разрешение автора / правообладателя').click();
+ await page.getByRole('button',{name:'Создать черновики'}).click();
+ await expect(page.locator('[data-import-photos-status]')).toHaveText('Фото загружено: 2, без пары: 1.',{timeout:30000});
+ await expect(page.locator('[data-photo="999_1.png"]')).toContainText('Нет твоего материала');
+ await page.locator('[data-import-created] a').first().click();
+ await expect(page.locator('.cabinet-prose figure, .cabinet-prose img').first()).toBeVisible();
+ await expect(page.getByText('Подпись к фото').first()).toBeVisible();
+ await page.goto('/cabinet/import');
+ await page.locator('[data-import-photos]').setInputFiles({name:'photos.zip',mimeType:'application/zip',buffer:archive});
+ await page.getByRole('button',{name:'Привязать фото к черновикам'}).click();
+ await expect(page.locator('[data-import-photos-status]')).toHaveText('Фото загружено: 2, без пары: 1.',{timeout:30000});
+ await expect(page.locator('[data-photo="701_1.png"]')).toContainText('уже было, рис. 1');
 });
