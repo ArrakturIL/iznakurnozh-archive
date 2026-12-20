@@ -76,4 +76,3 @@ test('About contact card opens the existing form and preserves the extraction ac
   await expect(page.getByRole('button',{name:'Отправить сообщение'})).toBeEnabled();
  }
 });
-
