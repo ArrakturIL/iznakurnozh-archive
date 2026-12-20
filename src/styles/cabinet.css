@@ -1,13 +1,19 @@
 /* Service wing: same tokens as the public archive, denser composition. */
-.cabinet-frame{display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;align-items:start;padding:26px 0 48px}
+.cabinet-frame{--cabinet-section-gap:20px;--cabinet-crumb-gap:12px;--cabinet-title-gap:10px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:32px;align-items:start;padding:26px 0 48px}
 .cabinet-main{min-width:0}
 .cabinet-frame--guest{display:block}
 .cabinet-frame--guest .cabinet-main{width:100%;max-width:800px;margin-inline:auto}
 .cabinet-frame .account-shell{padding:0}
 .cabinet-frame .account-panel{border-top-width:2px;padding:22px}
 .cabinet-frame .account-kicker{display:none}
-.cabinet-frame .account-title{font-size:clamp(27px,3vw,38px)}
-.cabinet-frame .account-head{max-width:none}
+/* The cabinet shares one content rhythm, whether a route stacks cards or uses normal flow. */
+.cabinet-frame .account-title{font-size:clamp(27px,3vw,38px);margin-block:0 var(--cabinet-title-gap)}
+.cabinet-main .account-head{max-width:none;margin-block-end:var(--cabinet-section-gap)}
+.cabinet-main .account-head>p{margin-block:0}
+.cabinet-main .account-crumbs{margin-block:0 var(--cabinet-crumb-gap)}
+.cabinet-main .account-shell--stack{row-gap:var(--cabinet-section-gap)}
+.cabinet-main .account-shell--stack>:is(.account-crumbs,.account-head){margin-block-end:0}
+.cabinet-main .account-shell>.account-title{margin-block-end:var(--cabinet-section-gap)}
 .cabinet-nav{position:sticky;top:16px;display:grid;gap:20px;border:1px solid var(--line);background:var(--surface);padding:20px 12px}
 .cabinet-nav__heading{font:12px/1.4 var(--f-mono);text-transform:uppercase;color:var(--muted);padding:0 10px;margin:0 0 8px}
 .cabinet-nav__links{display:grid;gap:2px}
@@ -35,15 +41,14 @@
 .cabinet-nav__body{display:grid;gap:20px}
 .cabinet-nav__mobile{display:none}
 @media(max-width:1023px){
-  .cabinet-frame{display:block;padding-top:12px}
+  .cabinet-frame{grid-template-columns:minmax(0,1fr);row-gap:var(--space-5,24px);padding-top:12px}
   .cabinet-nav{
-    position:static;
     display:grid;
     position:relative;
+    top:auto;
     grid-template-columns:minmax(0,1fr);
     gap:0;
     padding:10px 12px 0;
-    margin-bottom:12px;
     border:1px solid var(--line);
     background:var(--surface);
   }
@@ -73,7 +78,6 @@
 }
 @media(max-width:767px){
   .cabinet-frame .account-title{font-size:clamp(25px,8vw,36px);line-height:1.14}
-  .cabinet-frame .account-head{margin-bottom:20px}
   .cabinet-table thead{display:none}
   .cabinet-table,.cabinet-table tbody{display:block;width:100%}
   .cabinet-table tr{display:grid;border:1px solid var(--line);background:var(--surface);border-radius:3px;padding:12px;margin:0 0 12px}
@@ -152,6 +156,7 @@
     overflow-wrap:anywhere;
   }
   .cabinet-table td::before{flex:auto;text-align:left;white-space:normal}
+  .cabinet-table td>.account-field__hint{grid-column:2;margin-block:0}
   .cabinet-table td:first-child{display:block;padding-bottom:12px;font-size:16px}
   .cabinet-editor__actions,.cabinet-decision{position:static}
   .cabinet-editor__actions .ui-button,
