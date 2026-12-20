@@ -2,11 +2,13 @@
 import {randomUUID} from 'node:crypto';
 import type {Client} from '@libsql/client';
 import {can,isRole} from './roles.ts';
-import {ArticleValidationError,validateDraft} from './article-service.ts';
-import {uploadMedia} from './media-service.ts';
+import {ArticleValidationError,IMPORTED_ARTICLE,validateDraft,validateRubric} from './article-service.ts';
+import {uploadMedia,validateMediaReferences} from './media-service.ts';
 import {MediaError} from './webp.ts';
 import {archiveCardForProfile,canonicalFacebookProfile,facebookAuthorsReady} from './facebook-authors.ts';
 import {mediaToken,referencedMedia,tokenId,MEDIA_MAX_ACTIVE} from '../lib/media.ts';
+import {imageKey,postIdFromUrl} from '../lib/import-photos.ts';
+export {IMAGE_NAME,imageKey,postIdFromUrl} from '../lib/import-photos.ts';
 
 type Reader=Pick<Client,'execute'>;
 type Writer=Pick<Client,'execute'|'transaction'>;
@@ -18,20 +20,8 @@ export const IMPORT_NOTE_MAX=500;
 const KNOWN_FIELDS=new Set(['n','title','title_generated','author','author_url','body','source_url','source_published_at','rubric_slug','media','complete','note','images']);
 const RIGHTS=new Set(['own','permission','review']);
 const MEDIA_LINE=/^\[\[рис[.:]/u;
-/** «<post id from the link>_<order>.<ext>» — the name an assistant gives each photo of a post. */
-export const IMAGE_NAME=/^([A-Za-z0-9]+)_([0-9]{1,3})\.(jpe?g|png|webp|gif|heic|heif|avif)$/i;
 export const IMPORT_IMAGES_MAX_NAMES=500;
 export const IMAGE_CAPTION_MAX=300;
-/** Post id inside a canonical Facebook link; null when the link carries none (share links, profiles). */
-export function postIdFromUrl(url:string|null):string|null{
-  if(!url)return null;
-  return /\/(?:posts|permalink)\/([A-Za-z0-9]+)/.exec(url)?.[1]??/[?&](?:story_fbid|fbid)=([A-Za-z0-9]+)/.exec(url)?.[1]??null;
-}
-export function imageKey(name:string):{postId:string;order:number}|null{
-  const base=name.split(/[\\/]/).pop()??'';const m=IMAGE_NAME.exec(base);
-  return m?{postId:m[1],order:Number(m[2])}:null;
-}
-
 export class ImportError extends Error{
   readonly status:number;
   constructor(status:number,message:string){super(message);this.name='ImportError';this.status=status;}
@@ -391,4 +381,37 @@ export async function attachImportImage(db:Writer,actorId:string,articleId:strin
     await tx.commit();
     return {seq:item.seq,duplicate,markAdded};
   }catch(e){await tx.rollback().catch(()=>{});throw e;}
+}
+
+export interface ImportSubmitResult{id:string;title:string;ok:boolean;error:string|null}
+/**
+ * Sends the importer's own imported drafts to the review queue. Unlike an author's submission the rubric may be
+ * empty: the reviewer sets it (as hashtags in the group were optional). Photo marks are still checked. A draft that
+ * fails stays a draft and says why; nothing else is rolled back.
+ */
+export async function submitImported(db:Writer,actorId:string,ids:unknown):Promise<ImportSubmitResult[]>{
+  await requireImporter(db,actorId);
+  if(!Array.isArray(ids)||!ids.length||ids.length>IMPORT_MAX_ITEMS||!ids.every(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x)))throw new ImportError(400,'Неверный список материалов.');
+  const out:ImportSubmitResult[]=[];
+  for(const id of new Set(ids as string[])){
+    const tx=await db.transaction('write');
+    try{
+      const a=(await tx.execute({sql:`SELECT title,body,status,version,rubric_slug FROM articles WHERE id=? AND submitter_id=? AND ${IMPORTED_ARTICLE}`,args:[id,actorId]})).rows[0];
+      if(!a)throw new ImportError(404,'Нет среди твоих импортированных материалов.');
+      if(!['draft','changes_requested'].includes(String(a.status)))throw new ImportError(409,'Уже на проверке или опубликован.');
+      await validateRubric(tx,a.rubric_slug);
+      const problem=await validateMediaReferences(tx,id,String(a.body));
+      if(problem)throw new ArticleValidationError(problem);
+      const r=await tx.execute({sql:`UPDATE articles SET status='submitted',submitted_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1
+        WHERE id=? AND submitter_id=? AND version=? AND status IN ('draft','changes_requested')`,args:[id,actorId,Number(a.version)]});
+      if(r.rowsAffected!==1)throw new ImportError(409,'Материал изменился. Повтори.');
+      await tx.commit();
+      out.push({id,title:String(a.title),ok:true,error:null});
+    }catch(e){
+      await tx.rollback().catch(()=>{});
+      const title=String((await db.execute({sql:'SELECT title FROM articles WHERE id=? AND submitter_id=?',args:[id,actorId]})).rows[0]?.title??'');
+      out.push({id,title,ok:false,error:e instanceof ImportError||e instanceof ArticleValidationError?e.message:'Не удалось отправить.'});
+    }
+  }
+  return out;
 }
