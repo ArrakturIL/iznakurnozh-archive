@@ -58,9 +58,26 @@ test('import: rights gate, preview with duplicates and errors, posts created onc
   await expect(page.locator('h1.account-title')).toHaveText('Абзац 2');
   await expect(page.getByText('импортировал материал из выгрузки')).toBeVisible();
   const again=await context.request.post('/api/admin/import',{headers:{origin},data:{mode:'preview',text}});
-  expect((await again.json()).preview.counts).toEqual({create:0,skip:3,error:1});
+  expect((await again.json()).preview.counts).toEqual({create:0,update:0,skip:3,error:1});
   const stale=await context.request.post('/api/admin/import',{headers:{origin},data:{mode:'commit',text,rightsStatus:'permission',expectedCreate:2}});
   expect(stale.status()).toBe(409);
+
+  await page.goto('/cabinet/import');
+  await page.getByText('Вставить текст выгрузки вручную').click();
+  await page.locator('[name=text]').fill([line(1),line(2,{title:'Исправленный заголовок',title_generated:true})].join('\n'));
+  await page.getByRole('button',{name:'Проверить'}).click();
+  await expect(page.locator('[data-import-summary]')).toHaveText('Будет создано: 0 · обновится: 1 · пропуск: 1 · ошибки: 0');
+  await expect(page.locator('[data-action=update]')).toContainText('заголовок: «Абзац 2» → «Исправленный заголовок»');
+  await expect(page.locator('[data-action=skip]')).toContainText('без изменений');
+  await expect(page.locator('[data-import-rights]')).toBeHidden();
+  await expect(page.locator('[data-import-commit]')).toHaveText('Обновить 1');
+  await page.locator('[data-import-commit]').click();
+  await expect(page.locator('[data-run-note]')).toHaveText('Обновлено: 1.');
+  await expect(page.locator('.import-term__post .import-term__state')).toHaveText('обновлён ✓');
+  const fixedPage=await (await page.context().newPage());
+  await fixedPage.goto(await page.locator('[data-run-posts] a').getAttribute('href') ?? '/');
+  await expect(fixedPage.locator('h1.post__title')).toHaveText('Исправленный заголовок');
+  await fixedPage.close();
   await page.goto('/cabinet');
   await expect(page.getByText('Абзац 2',{exact:true})).toHaveCount(0);
   await page.goto('/cabinet/import');

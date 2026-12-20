@@ -1,0 +1,316 @@
+{
+	"version": 3,
+	"routes": [
+		{
+			"handle": "filesystem"
+		},
+		{
+			"src": "^/_astro/(.*)$",
+			"headers": {
+				"cache-control": "public, max-age=31536000, immutable"
+			},
+			"continue": true
+		},
+		{
+			"src": "^/_server-islands/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/_image/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/about/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/admin/articles/([^/]+?)/purge/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/admin/articles/([^/]+?)/restore/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/admin/audit/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/admin/contact/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/admin/import/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/admin/import-images/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/admin/import-images/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/admin/import-publish/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/admin/overview/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/admin/users/([^/]+?)/role/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/admin/users/([^/]+?)/status/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/admin/users/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/articles/([^/]+?)/appeal/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/articles/([^/]+?)/edit/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/articles/([^/]+?)/media/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/articles/([^/]+?)/media/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/articles/([^/]+?)/submit/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/articles/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/articles/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/auth/login/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/auth/logout/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/auth/register/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/auth/session/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/contact/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/moderation/appeals/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/moderation/profiles/([^/]+?)/hide/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/moderation/profiles/([^/]+?)/restore/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/moderation/removal-appeals/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/moderation/removals/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/moderation/removals/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/moderation/([^/]+?)/decision/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/moderation/([^/]+?)/rubric/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/moderation/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/pages/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/profile/email/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/profile/group-posts/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/profile/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/removal/appeal/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/removal/lookup/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/api/removal/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/archive/p/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/archive/r/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/archive/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/authors/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/authors/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/admin/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/appeals/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/articles/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/audit/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/group-posts/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/import/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/inbox/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/moderation/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/new/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/pages/([^/]+?)/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/pages/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/profile/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/removals/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/tech/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/users/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/cabinet/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/contact/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/dev/components/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/login/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/media/([^/]+?)\\.webp/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/register/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/removal/appeal/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/removal/?$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/robots\\.txt$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/sitemap\\.xml$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/$",
+			"dest": "_render"
+		},
+		{
+			"src": "^/.*$",
+			"dest": "/404.html",
+			"status": 404
+		}
+	]
+}
