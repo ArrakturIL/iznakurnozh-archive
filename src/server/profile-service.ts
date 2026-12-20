@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import {DEFAULT_STAMP_COLOR,isStampColor} from '../lib/stamp-inks.ts';
 import type { Client } from '@libsql/client';
 import { can, isRole, type Role } from './roles.ts';
+import {archiveAuthorAliasesReady} from './facebook-authors.ts';
 import {
   defaultProfileSlug, validateProfile, type ProfileInput, type ProfileAvatar, type ProfileLink,
   ProfileValidationError,
@@ -231,6 +232,19 @@ export function archiveAuthorSlug(name:string,id:string):string {
   const suffix=id.replace(/[^a-z0-9]/gi,'').slice(-6).toLowerCase() || 'archive';
   return 'archive-'+defaultProfileSlug(name).slice(0,26).replace(/-+$/,'')+'-'+suffix;
 }
+/** Keep old public archive-card URLs usable without exposing unpublished material. */
+export async function getArchiveAuthorRedirect(db:Pick<Client,'execute'>,slug:string):Promise<string|null> {
+  if (!/^archive-[a-z0-9-]{2,57}$/.test(slug)||!await archiveAuthorAliasesReady(db)) return null;
+  const result=await db.execute({
+    sql:'SELECT au.id,au.display_name FROM archive_author_aliases alias JOIN authors au ON au.id=alias.author_id '+
+      'WHERE alias.previous_slug=? AND au.linked_user_id IS NULL AND EXISTS(SELECT 1 FROM articles a WHERE a.author_id=au.id AND '+
+      articleVisiblePredicate('a')+') LIMIT 1',args:[slug],
+  });
+  const row=result.rows[0];
+  if(!row)return null;
+  const target=archiveAuthorSlug(String(row.display_name),String(row.id));
+  return target!==slug?target:null;
+}
 export async function getArchiveOnlyDossier(db:Pick<Client,'execute'>,slug:string):Promise<ArchiveAuthorDossier|null> {
   if (!/^[a-z0-9-]{3,65}$/.test(slug) || !slug.startsWith('archive-')) return null;
   const authors=await db.execute({
@@ -253,12 +267,12 @@ export async function getArchiveOnlyDossier(db:Pick<Client,'execute'>,slug:strin
 
 export async function listPublicAuthorCards(db:Pick<Client,'execute'>):Promise<PublicAuthorCard[]> {
   const res=await db.execute({
-    sql:'SELECT a.attributed_author_name AS archive_name,au.id AS archive_author_id,au.display_name AS archive_display_name,au.linked_user_id,u.login,u.status AS user_status,'+
+    sql:'SELECT CASE WHEN au.id IS NULL OR au.linked_user_id IS NOT NULL THEN a.attributed_author_name ELSE au.display_name END AS archive_name,au.id AS archive_author_id,au.display_name AS archive_display_name,au.linked_user_id,u.login,u.status AS user_status,'+
       'p.slug,p.display_name,p.position,p.avatar_json,p.hidden_by_staff_at,COUNT(*) AS n FROM articles a '+
       'LEFT JOIN authors au ON au.id=a.author_id '+
       'LEFT JOIN users u ON u.id=au.linked_user_id '+
       'LEFT JOIN profiles p ON p.user_id=u.id WHERE '+articleVisiblePredicate('a')+
-      ' GROUP BY a.attributed_author_name,au.id,au.display_name,au.linked_user_id,u.login,p.slug,p.display_name,p.position,p.avatar_json,p.hidden_by_staff_at LIMIT 100',
+      ' GROUP BY CASE WHEN au.id IS NULL OR au.linked_user_id IS NOT NULL THEN a.attributed_author_name ELSE au.display_name END,au.id,au.display_name,au.linked_user_id,u.login,p.slug,p.display_name,p.position,p.avatar_json,p.hidden_by_staff_at LIMIT 100',
   });
   return res.rows.map(row=>{
     const linked=!!row.linked_user_id && row.user_status==='active';

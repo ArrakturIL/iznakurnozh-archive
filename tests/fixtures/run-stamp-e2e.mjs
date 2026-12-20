@@ -12,7 +12,7 @@ const db=createClient({url});
 const baseline=process.env.STAMP_BASELINE==='1';
 try{
   const migrations=['0001_initial','0002_article_appeals','0003_removal_appeals','0004_author_profiles'];
-  for(const migration of ['0005_stamp_inks','0006_rubrics','0007_media','0008_site_pages','0009_media_seq','0010_article_edits','0011_user_last_seen','0012_server_errors','0013_rubric_sociology','0014_facebook_authors','0015_contact_messages','0016_visit_counter'])if(existsSync('db/migrations/'+migration+'.sql'))migrations.push(migration);
+  for(const migration of ['0005_stamp_inks','0006_rubrics','0007_media','0008_site_pages','0009_media_seq','0010_article_edits','0011_user_last_seen','0012_server_errors','0013_rubric_sociology','0014_facebook_authors','0015_contact_messages','0016_visit_counter','0017_archive_author_aliases'])if(existsSync('db/migrations/'+migration+'.sql'))migrations.push(migration);
   for(const migration of migrations)await db.executeMultiple(readFileSync('db/migrations/'+migration+'.sql','utf8'));
   const key=join(dir,'localhost.key'),cert=join(dir,'localhost.crt');
   execFileSync('openssl',['req','-x509','-newkey','rsa:2048','-nodes','-days','1','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost','-keyout',key,'-out',cert],{stdio:'ignore'});
@@ -69,6 +69,7 @@ try{
     await db.execute("INSERT INTO users(id,login,email,password_hash) VALUES('claim-user','claim-user','claim@example.invalid','testhash')");
     await db.execute({sql:"INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES('claim-session','claim-user',?,?)",args:[claimer.tokenHash,new Date(Date.now()+86400000).toISOString()]});
     await db.execute("INSERT INTO authors(id,display_name,facebook_url) VALUES('claim-card','Архивный Автор','https://www.facebook.com/archiveauthor')");
+    if(migrations.includes('0017_archive_author_aliases'))await db.execute("INSERT INTO archive_author_aliases(facebook_url,author_id,previous_slug) VALUES('https://www.facebook.com/profile.php?id=999000111222333','claim-card','archive-group-posts-legacy')");
     for(const n of [1,2])await db.execute({sql:"INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at,source_published_at) VALUES(?,'presence-owner','claim-card',?,'Архивный Автор','Пост из группы для проверки привязки','permission','published','2026-01-01','media-staff','2026-01-0'||?,'2017-03-0'||?)",args:['00000000-0000-4000-8000-0000000000c'+n,'Пост из группы '+n,String(n),String(n)]});
   }
   db.close();
