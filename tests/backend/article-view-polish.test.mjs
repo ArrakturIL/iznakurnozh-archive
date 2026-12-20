@@ -32,13 +32,13 @@ test('article links retain exact query, fragment, balanced punctuation, and surr
  const href='https://www.example.org/papers/study(2024)?ref=archive&tags[]=a#results';
  assert.deepEqual(articleInlineParts('Читать ('+href+'), затем:\n«HTTP://example.net:8080/page»!'),[
   {kind:'text',text:'Читать ('},
-  {kind:'link',href,label:'example.org'},
+  {kind:'link',href,label:'Открыть ссылку · example.org'},
   {kind:'text',text:'), затем:\n«'},
-  {kind:'link',href:'HTTP://example.net:8080/page',label:'example.net'},
+  {kind:'link',href:'HTTP://example.net:8080/page',label:'Открыть ссылку · example.net'},
   {kind:'text',text:'»!'},
  ]);
  assert.deepEqual(articleInlineParts('https://[::1]:80/page.'),[
-  {kind:'link',href:'https://[::1]:80/page',label:'[::1]'},
+  {kind:'link',href:'https://[::1]:80/page',label:'Открыть ссылку · [::1]'},
   {kind:'text',text:'.'},
  ]);
 });
@@ -49,6 +49,27 @@ test('invalid and non-web schemes, credential-like addresses, and markup remain 
  const longHost='a'.repeat(60)+'.example.org';
  const [link]=articleInlineParts('https://'+longHost+'/path');
  assert.equal(link.href,'https://'+longHost+'/path');
- assert.equal(link.label.length,39);
+ assert.equal(link.label.slice('Открыть ссылку · '.length).length,39);
  assert.match(link.label,/….*\.example\.org$/);
+});
+
+test('friendly source labels require explicit nearby text, not the URL',()=>{
+ const wiki='https://ru.wikipedia.org/wiki/%D0%A2%D0%B5%D1%81%D1%82', neutral='https://en.wikipedia.org/wiki/Link?x=a#y';
+ assert.deepEqual(articleInlineParts('Источник: '+wiki+'\nСм. '+neutral+'.'),[
+  {kind:'link',href:wiki,label:'Источник · Wikipedia'},
+  {kind:'text',text:'\nСм. '},
+  {kind:'link',href:neutral,label:'Открыть ссылку · Wikipedia'},
+  {kind:'text',text:'.'},
+ ]);
+ assert.deepEqual(articleInlineParts('Вот источник ('+wiki+'), и оригинал: '+neutral),[
+  {kind:'text',text:'Вот источник ('},
+  {kind:'link',href:wiki,label:'Wikipedia'},
+  {kind:'text',text:'), и оригинал: '},
+  {kind:'link',href:neutral,label:'Wikipedia'},
+ ]);
+ assert.deepEqual(articleInlineParts('Текст.\n  Оригинал: '+wiki),[
+  {kind:'text',text:'Текст.\n  '},
+  {kind:'link',href:wiki,label:'Источник · Wikipedia'},
+ ]);
+ assert.equal(articleInlineParts('https://wikipedia.org.example.com/p')[0].label,'Открыть ссылку · wikipedia.org.example.com');
 });

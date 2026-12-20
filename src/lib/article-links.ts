@@ -22,6 +22,19 @@ function urlEnd(candidate:string):number {
   return end;
 }
 
+function friendlySiteName(hostname:string):string{
+  if(hostname==='wikipedia.org'||hostname.endsWith('.wikipedia.org'))return 'Wikipedia';
+  if(hostname==='facebook.com'||hostname.endsWith('.facebook.com'))return 'Facebook';
+  if(hostname==='youtu.be'||hostname==='youtube.com'||hostname.endsWith('.youtube.com'))return 'YouTube';
+  const host=hostname.replace(/^www\./i,'');
+  return host.length<=40?host:host.slice(0,20)+'…'+host.slice(-18);
+}
+
+// Fold a standalone “Источник:” / “Оригинал:” into the anchor. If those
+// words are part of prose or precede an opening bracket, keep them visible.
+const standaloneSource=/(^|[\n.!?…;][ \t]*)([ \t]*)(?:источник|оригинал)[ \t]*:[ \t]*$/iu;
+const writtenSource=/(?<![\p{L}\p{N}_])(?:источник|оригинал)[ \t]*(?::[ \t]*[«„“("'\[]?|[«„“("'\[])[ \t]*$/iu;
+
 // Imported posts are plain text. Tokenize only standalone web URLs; keep the
 // original href and surrounding prose, and let Astro escape every token.
 export function articleInlineParts(text:string):ArticleInline[]{
@@ -35,9 +48,12 @@ export function articleInlineParts(text:string):ArticleInline[]{
     try{target=new URL(href);}catch{continue;}
     if(!['http:','https:'].includes(target.protocol)||target.username||target.password)continue;
     const start=match.index;
-    if(start>cursor)parts.push({kind:'text',text:text.slice(cursor,start)});
-    const host=target.hostname.replace(/^www\./i,'');
-    const label=host.length<=40?host:host.slice(0,20)+'…'+host.slice(-18);
+    const before=text.slice(cursor,start);
+    const prefix=standaloneSource.exec(before);
+    const preceding=prefix?before.slice(0,prefix.index)+prefix[1]+prefix[2]:before;
+    if(preceding)parts.push({kind:'text',text:preceding});
+    const site=friendlySiteName(target.hostname);
+    const label=prefix?'Источник · '+site:writtenSource.test(before)?site:'Открыть ссылку · '+site;
     parts.push({kind:'link',href,label});
     cursor=start+href.length;
   }
