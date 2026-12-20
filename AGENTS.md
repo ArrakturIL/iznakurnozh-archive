@@ -47,7 +47,7 @@ An OK given in one chat or to one agent does not carry over. Branches, PRs, CI, 
 - Apply via GitHub Actions workflow «Turso migration» (`.github/workflows/turso-migrate.yml`, manual dispatch: migration, target preview|production, mode check|apply). It mints a 10-minute DB token from the `TURSO_API_TOKEN` Actions secret, prints before/after markers, table/article counts and rubrics; refuses unknown files; re-runs are no-ops. Order: check preview → apply preview → apply production, each only with the owner's OK for that migration. Claude never sees DB credentials and never extracts them from Vercel or elsewhere. 0011/0012 were applied by GPT by hand.
 
 ## Quotas
-- Vercel Hobby: 100 deployments / rolling 24 h, team-wide. Batch commits. Docs-only changes skip builds via `vercel.json` `ignoreCommand` (`scripts/check-change-scope.mjs`).
+- Vercel Hobby: 100 deployments / rolling 24 h, team-wide. Automatic Vercel deployments run only for `main`; branch previews are disabled. Verify UI locally or with CI e2e tests. Batch commits. Docs-only changes skip builds via `vercel.json` `ignoreCommand` (`scripts/check-change-scope.mjs`).
 - Vercel Hobby gives no API for bandwidth/function metrics (Observability query → 402). Runtime logs live 1 h; the site keeps its own capped error log (`server_errors`, migration 0012).
 - Turso Free: watch storage and rows read/written in «Управление → Техника». Media cap 4 GB in `media_files`.
 - GitHub Actions: free while public. Before making the repo private: CI must stay lean (concurrency cancel, docs paths ignored, Chromium on PR pushes).
