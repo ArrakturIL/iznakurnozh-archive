@@ -51,3 +51,29 @@ test('«Связь с нами»: guest writes from the footer, admin reads and 
   await expect(page.locator('[data-inbox-item]').filter({hasText:'Читатель Тестов'})).toHaveCount(0);
  }finally{await guest.close();await moderator.close();}
 });
+test('About contact card opens the existing form and preserves the extraction action',async({page,browserName})=>{
+ test.skip(browserName!=='chromium');
+ for(const width of [375,1280]){
+  await page.setViewportSize({width,height:900});
+  await page.goto('/about');
+  await expect(page.locator('[data-about-body]')).toBeVisible();
+  const extract=page.getByRole('region',{name:'Заявление об изъятии текста',exact:true});
+  const contact=page.getByRole('region',{name:'Связь с нами',exact:true});
+  await expect(extract.getByRole('link',{name:'Открыть заявление'})).toHaveAttribute('href','/removal');
+  await expect(contact.getByRole('heading',{name:'Связь с нами',level:2})).toBeVisible({timeout:5000});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  const a=await extract.boundingBox(),b=await contact.boundingBox();
+  expect(Math.max(a!.y,b!.y)).toBeGreaterThanOrEqual(Math.min(a!.y+a!.height,b!.y+b!.height));
+  for(const box of [a!,b!]){expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);}
+  const write=contact.getByRole('link',{name:'Написать в редакцию',exact:true});
+  await expect(write).toHaveAttribute('href','/contact');
+  expect((await write.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  if(process.env.ABOUT_CONTACT_SHOTS)await page.screenshot({path:process.env.ABOUT_CONTACT_SHOTS+'/about-'+width+'.png',fullPage:true,scale:'css',animations:'disabled'});
+  await write.click();
+  await expect(page).toHaveURL(/\/contact$/);
+  await expect(page.getByRole('heading',{name:'Связь с нами',level:1})).toBeVisible();
+  await expect(page.getByLabel('Сообщение')).toBeEditable();
+  await expect(page.getByRole('button',{name:'Отправить сообщение'})).toBeEnabled();
+ }
+});
+

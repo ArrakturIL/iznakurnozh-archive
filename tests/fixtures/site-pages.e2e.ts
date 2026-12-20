@@ -34,7 +34,8 @@ test('site page permissions, live preview, save, conflict, revert, original publ
   await expect(page.locator('[data-page-preview] a')).toHaveCount(0);
   await page.getByRole('button',{name:'Сохранить страницу'}).click();
   await expect(page.locator('[data-page-status]')).toHaveText('Сохранено · версия 2');
-  await g.reload();await expect(g.locator('h1')).toHaveText('Проверка страницы');await expect(g.locator('.request__title')).toHaveText('Заявление об изъятии текста');
+  await g.reload();await expect(g.locator('h1')).toHaveText('Проверка страницы');await expect(g.getByRole('heading',{name:'Заявление об изъятии текста',level:2})).toBeVisible();
+  await expect(g.getByRole('region',{name:'Связь с нами'}).getByRole('link',{name:'Написать в редакцию'})).toHaveAttribute('href','/contact');
   const conflict=await page.request.post(api,{headers:{origin},data:{version:1,title:'Lost',body:'Lost'}});
   expect(conflict.status()).toBe(409);
   expect((await conflict.json()).error).toBe('Страницу уже изменили — обновите и повторите.');
