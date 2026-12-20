@@ -14,19 +14,15 @@
 
 - [Активность #43](docs/user-presence.md) (миграция 0011 в обеих БД) и закрытая [техпанель #45–#49](docs/technical-dashboard.md) для суперадмина; трафик Vercel на Hobby по API недоступен, в панели — ссылка на Usage.
 
-## 16.12: главная и CI
-
-- [PR #54](https://github.com/ArrakturIL/iznakurnozh-archive/pull/54): блок «О проекте» на главной правится из «Страниц». [PR #53](https://github.com/ArrakturIL/iznakurnozh-archive/pull/53): CI на `main` зелёный (фокус форм изъятия в WebKit).
-
 ## 20.12: «Страницы», превью, «Связь с нами»
 
 - [PR #64](https://github.com/ArrakturIL/iznakurnozh-archive/pull/64) в `main`: «Управление → Страницы» — карточки с «где на сайте» и кнопкой, на телефоне без поломки.
 - [PR #65](https://github.com/ArrakturIL/iznakurnozh-archive/pull/65): обложка карточки — первое показанное фото, «N фото», отрывки без `[[рис. N]]`.
 - «Связь с нами» ([PR #66](https://github.com/ArrakturIL/iznakurnozh-archive/pull/66)): форма `/contact` (ссылка в подвале), сообщения в базе, читают admin и superuser в «Управление → Сообщения», удаление насовсем. Миграция `0015_contact_messages` применена на Preview и Production 20.12 (с «да» владельца); форма на рабочем сайте включена. [docs/contact.md](docs/contact.md).
 
-## 20.12: счётчик посетителей (PR, не в `main`)
+## 20.12: счётчик посетителей ([PR #70](https://github.com/ArrakturIL/iznakurnozh-archive/pull/70))
 
-- Подвал: «Учёт посетителей: сегодня N · всего M», в «Технике» — 14 суток. Без cookie и сторонних сервисов ([docs/visit-counter.md](docs/visit-counter.md)). Нужна миграция `0016_visit_counter` с «да» владельца; без неё сайт работает без счётчика.
+- Подвал: «Учёт посетителей: сегодня N · всего M», в «Технике» — 14 суток. Без cookie и сторонних сервисов ([docs/visit-counter.md](docs/visit-counter.md)). Merge и миграция `0016_visit_counter` (Preview → Production) — с «да» владельца 20.12; пока миграции нет, сайт работает без счётчика.
 
 ## 20.12: импорт материалов (production)
 
