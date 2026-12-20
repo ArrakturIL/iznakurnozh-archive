@@ -48,10 +48,12 @@
 .profile-publications__item:hover{border-color:var(--accent)}
 .author-teaser{border:1px solid var(--line);background:var(--surface);padding:24px;margin-top:32px}
 .author-teaser__row{display:flex;align-items:flex-start;gap:18px;margin-top:12px}
-.author-teaser__row strong{font:700 19px var(--f-body)}
+.author-teaser__body{min-width:0;overflow-wrap:anywhere}
+.author-teaser__row strong{display:block;font:700 19px var(--f-body)}
 .author-teaser__row p{margin:6px 0;color:var(--muted)}
 .author-teaser__bio{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
-.author-teaser__row a{color:var(--accent)}
+.author-teaser__row .ui-text-link{--text-link-fg:var(--accent)}
+@media(max-width:640px){.author-teaser{padding:var(--space-4)}.author-teaser__row{gap:var(--space-3)}}
 /* ---- Profile editor (cabinet) ---- */
 .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .profile-edit-wrap{container-type:inline-size}

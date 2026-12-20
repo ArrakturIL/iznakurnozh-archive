@@ -1,5 +1,6 @@
 ---
 import {countLabel,publicationForms} from '../../lib/plural.ru';
+import EmptyState from '../../components/EmptyState/EmptyState.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import StampAvatar from '../../components/StampAvatar.astro';
 import '../../styles/authors.css';
@@ -17,22 +18,24 @@ catch{unavailable=true;Astro.response.status=503;}}
 ---
 <BaseLayout title="Авторы — Изнакурнож">
   <div class="crumbs"><a href="/">Главная</a> / Авторы</div>
-  <div class="kicker" style="margin-top:18px">Личный состав фондов</div>
-  <h1 class="page-title">Авторы</h1>
-  <p class="page-lead">Участники архива и авторы опубликованных материалов. Профили участников доступны, если авторство связано с аккаунтом.</p>
-  {unavailable?<p role="status">Список авторов временно недоступен.</p>:(
-    <>
-      <div class="author-grid">{authors.map(author=>
-        <a class="author-card" href={author.slug?'/authors/'+encodeURIComponent(author.slug):'/archive?q='+encodeURIComponent(author.name)}>
-          <StampAvatar name={author.name} identity={author.slug??author.name} initials={author.initials} color={author.color} emblem={author.emblem} size={56}/>
-          <span>
-            <span class="author-card__name" style="display:block">{author.name}</span>
-            {author.position&&<span class="author-card__meta" style="display:block">{author.position}</span>}
-            <span class="author-card__meta" style="display:block">{countLabel(author.count,publicationForms)}{!author.linked?' · Архивный автор':''}</span>
+  <header class="authors-heading">
+    <div class="kicker">Личный состав фондов</div>
+    <h1 class="page-title">Авторы</h1>
+    <p class="authors-lead">Открой карточку автора, чтобы увидеть его публикации в архиве.</p>
+  </header>
+  {unavailable?<p role="status">Список авторов временно недоступен.</p>:authors.length ? (
+    <ul class="author-grid" aria-label="Список авторов">{authors.map(author=>
+      <li><a class="author-card" href={author.slug?'/authors/'+encodeURIComponent(author.slug):'/archive?q='+encodeURIComponent(author.name)}>
+          <span class="author-card__stamp" aria-hidden="true"><StampAvatar name={author.name} identity={author.slug??author.name} initials={author.initials} color={author.color} emblem={author.emblem} size={56}/></span>
+          <span class="author-card__body">
+            <span class="author-card__name">{author.name}</span>
+            {author.position&&<span class="author-card__meta">{author.position}</span>}
+            <span class="author-card__meta author-card__details">
+              <span>{countLabel(author.count,publicationForms)}</span>
+              {!author.linked && <span class="author-card__kind">Архивный автор</span>}
+            </span>
           </span>
-        </a>
-      )}</div>
-      {!authors.length&&<p>Опубликованных авторских материалов пока нет.</p>}
-    </>
-  )}
+      </a></li>
+    )}</ul>
+  ) : <EmptyState title="Пока нет опубликованных авторов." description="Карточки появятся, когда редакция опубликует материалы."/>}
 </BaseLayout>
