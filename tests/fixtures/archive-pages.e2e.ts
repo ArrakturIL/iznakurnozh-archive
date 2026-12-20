@@ -106,3 +106,44 @@ for(const width of [375,412,1363])test('public layout stays consistent at '+widt
  if(!query||!go)throw new Error('404 search controls not rendered');
  expect.soft(Math.abs(query.y+query.height/2-go.y-go.height/2),'404 search aligns on one row').toBeLessThan(4);
 });
+
+test('public dossiers and the About contact block retain their section spacing',async({page,browserName})=>{
+ test.skip(browserName!=='chromium');
+ for(const width of [375,412,800,1280]){
+  await page.setViewportSize({width,height:900});
+  await page.goto('/about');
+  const body=page.locator('[data-about-body]');
+  const paragraph=body.locator('p, ul').last();
+  const contact=page.locator('.about-actions .request').first();
+  const [bodyBox,paragraphBox,cardBox]=await Promise.all([body.boundingBox(),paragraph.boundingBox(),contact.boundingBox()]);
+  if(!bodyBox||!paragraphBox||!cardBox)throw new Error('About sections not rendered');
+  if(width<928){
+   expect.soft(Math.round(cardBox.y-paragraphBox.y-paragraphBox.height),width+' About mobile gap').toBe(24);
+  }else{
+   expect.soft(Math.round(cardBox.y-bodyBox.y),'desktop card stays aligned with the text column').toBe(0);
+  }
+  await page.goto('/authors');
+  const publicPath=await page.locator('.author-card').filter({has:page.getByText('Архивный Автор',{exact:true})}).getAttribute('href');
+  if(!publicPath)throw new Error('Archived author fixture missing');
+  for(const path of [publicPath,'/authors/stamp-test']){
+   await page.goto(path);
+   const [crumb,dossier]=await Promise.all([page.locator('.crumbs').boundingBox(),page.locator('.profile-dossier').boundingBox()]);
+   if(!crumb||!dossier)throw new Error('Dossier not rendered: '+path);
+   expect.soft(Math.round(dossier.y-crumb.y-crumb.height),width+' dossier breadcrumb gap '+path).toBe(16);
+  }
+ }
+});
+
+test('illustrated home cards do not stretch their text-only neighbors',async({page,browserName})=>{
+ test.skip(browserName!=='chromium');
+ await page.setViewportSize({width:1280,height:900});
+ await page.goto('/');
+ const cards=page.locator('.archive-card-grid .post-card');
+ await expect(cards).toHaveCount(6);
+ expect(await cards.locator('.post-card__photo').count()).toBeGreaterThan(0);
+ const blank=await cards.evaluateAll(list=>list.map(card=>{
+  const meta=card.querySelector('.post-card__excerpt')!;
+  return Math.round(card.getBoundingClientRect().bottom-meta.getBoundingClientRect().bottom);
+ }));
+ expect(Math.max(...blank)).toBeLessThanOrEqual(54);
+});

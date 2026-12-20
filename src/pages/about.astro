@@ -22,7 +22,7 @@ const editable=!!account&&can(account.role,'pages:edit');
   <div class="kicker" style="margin-top:18px">Справка № 1 · для посетителей фондов</div>
   <h1 class="page-title">{page.title}</h1>
   {editable&&<a class="stamp about-edit" href="/cabinet/pages/about">Править</a>}
-  <div class="memo">
+  <div class="memo memo--about">
     <div data-about-body set:html={renderPageMarkdown(page.body)}/>
     <div class="about-actions">
       <section class="request" aria-labelledby="about-contact-h">
