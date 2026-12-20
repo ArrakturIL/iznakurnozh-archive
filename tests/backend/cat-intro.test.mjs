@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
-import {CAT_FRAMES,CAT_LINE,WALK_DX,WALK_MS,catIsDue,catPoseAt,catTimeline,readTicks} from '../../src/lib/cat-intro.ts';
+import {CAT_FRAMES,CAT_LINE,FADE_PX,WALK_DX,WALK_MS,catIsDue,catPoseAt,catTimeline,readTicks} from '../../src/lib/cat-intro.ts';
 
 const PX=512,HALF=240,HZ=60;
 const screenX=(pose,vw,size)=>vw/2+pose.x*size/PX;
@@ -77,4 +77,21 @@ test('the cat comes out on a first visit and after a day away, not between visit
  assert.equal(catIsDue(new Date(now-5*60_000).toISOString(),now),false);
  assert.equal(catIsDue('garbage',now),true);
  assert.equal(catIsDue(new Date(now).toISOString(),now,true),true,'Preview: every time');
+});
+
+test('wide screens: the cat comes out from behind the text column, fades in, and the clip is short',()=>{
+ for(const [vw,size,column] of [[1280,368,104],[1440,400,184],[1920,400,424]]){
+  const t=catTimeline({viewportWidth:vw,spriteSize:size,line:CAT_LINE,columnLeft:column});
+  assert.notEqual(t.fadeEdge,null);
+  assert.ok(vw/2+t.fadeEdge*size/PX>=column,'fade edge is inside the column, not in the empty margin');
+  const s=play(t);
+  assert.ok(s[0].x+180<=t.fadeEdge,'starts fully hidden behind the edge');
+  assert.ok(s.at(-1).x+240<=t.fadeEdge+WALK_DX,'leaves fully behind the edge');
+  assert.ok(-234>=t.fadeEdge+FADE_PX,'the cat in the centre (walking bbox 22–433, sitting wider than 43) is never faded');
+  assert.ok(t.walkInMs<=4400,`walk in ${t.walkInMs} ms`);
+  assert.ok(t.totalMs<=17000,`whole clip ${t.totalMs} ms`);
+ }
+ const phone=catTimeline({viewportWidth:375,spriteSize:240,line:CAT_LINE,columnLeft:16});
+ assert.equal(phone.fadeEdge,null,'phones keep the screen edge');
+ assert.equal(phone.walkInDrawings,catTimeline({viewportWidth:375,spriteSize:240,line:CAT_LINE}).walkInDrawings);
 });

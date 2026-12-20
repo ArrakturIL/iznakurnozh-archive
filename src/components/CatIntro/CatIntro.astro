@@ -8,7 +8,7 @@ const always = process.env.VERCEL_ENV === 'preview';
 ---
 <span hidden data-cat-intro-mode={always ? 'always' : 'daily'}></span>
 <script>
-  import { CAT_FRAME_PX, CAT_FRAMES, CAT_LINE, CAT_SEEN_KEY, CHEEK_FILE, CHEEK_OFFSETS, catIsDue, catPoseAt, catTimeline } from '../../lib/cat-intro';
+  import { CAT_FRAME_PX, CAT_FRAMES, CAT_LINE, CAT_SEEN_KEY, CHEEK_FILE, CHEEK_OFFSETS, FADE_PX, catIsDue, catPoseAt, catTimeline } from '../../lib/cat-intro';
 
   const FRAME_DIR = '/cat-vasily/';
 
@@ -65,7 +65,10 @@ const always = process.env.VERCEL_ENV === 'preview';
     document.body.append(overlay);
     const spriteSize = stage.getBoundingClientRect().width;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const timeline = catTimeline({ viewportWidth: window.innerWidth, spriteSize, line: CAT_LINE, still });
+    // Left edge of the text column (content box of <main>); on phones it is next to the screen edge.
+    const main = document.querySelector('main');
+    const columnLeft = main ? main.getBoundingClientRect().left + parseFloat(getComputedStyle(main).paddingLeft) : undefined;
+    const timeline = catTimeline({ viewportWidth: window.innerWidth, spriteSize, line: CAT_LINE, still, columnLeft });
     overlay.classList.toggle('cat-intro--still', still);
 
     const ctx = canvas.getContext('2d');
@@ -95,7 +98,7 @@ const always = process.env.VERCEL_ENV === 'preview';
       last = now;
       const entry = catPoseAt(timeline, elapsed);
       if (!entry) { finish(); return; }
-      const key = entry.frame + (entry.mirror ? '<' : '>');
+      const key = entry.frame + (entry.mirror ? '<' : '>') + (timeline.fadeEdge === null ? '' : entry.x);
       if (key !== shown) {
         const img = frames.get(entry.frame);
         const k = px / CAT_FRAME_PX;
@@ -107,6 +110,20 @@ const always = process.env.VERCEL_ENV === 'preview';
         if (img) ctx.drawImage(img, 0, 0);
         const offset = entry.mirror ? CHEEK_OFFSETS[Number(entry.frame.slice(1)) - 1] : undefined;
         if (offset && cheek) ctx.drawImage(cheek, offset[0], offset[1]);
+        if (timeline.fadeEdge !== null) {
+          // Fade in from behind the column edge: keep only what is right of the edge, softly.
+          // In sprite px, the canvas' left side is at entry.x - 256 from the screen centre.
+          const from = (timeline.fadeEdge - (entry.x - CAT_FRAME_PX / 2)) * k;
+          const to = from + FADE_PX * k;
+          ctx.setTransform(1, 0, 0, 1, 0, 0);
+          const fade = ctx.createLinearGradient(from, 0, to, 0);
+          fade.addColorStop(0, 'rgba(0,0,0,0)');
+          fade.addColorStop(1, 'rgba(0,0,0,1)');
+          ctx.globalCompositeOperation = 'destination-in';
+          ctx.fillStyle = fade;
+          ctx.fillRect(0, 0, px, px);
+          ctx.globalCompositeOperation = 'source-over';
+        }
         shown = key;
       }
       // Sub-pixel glide on the compositor, every display frame.

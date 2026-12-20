@@ -30,6 +30,14 @@ export const WALK_MS = 45;
 export const WALK_DX = 7;
 /** Half-width of the walking cat around the sprite centre, sprite px (opaque bbox 22–433, mirrored 79–490). */
 const WALK_HALF_WIDTH_PX = 240;
+/** Walking right, the nose is at most this far ahead of the sprite centre, sprite px (bbox right 433). */
+const LEAD_PX = 180;
+/** On wide screens the cat comes out from behind the text column, but walks at most this many cycles. */
+const MAX_COLUMN_CYCLES = 3;
+/** Width of the soft edge the cat fades in and out through, sprite px. */
+export const FADE_PX = 150;
+/** A column closer than this to the screen edge counts as full width (phones): the cat uses the screen edge. */
+const FULL_WIDTH_MARGIN_PX = 40;
 /** Departure L01–L07 (L01 replaces E07): offsets in sprite px, then the mirrored walk resumes at A08. */
 const DEPARTURE_DX = [0, -12, -24, -36, -47, -59, -71];
 const DEPARTURE_NEXT = { drawing: 8, dx: -83 };
@@ -97,15 +105,31 @@ export interface CatTimeline {
   poses: CatFrame[];
   /** Departure drawings (L01–L07, then mirrored A from A08) until the cat is out. */
   exitDrawings: number;
+  /**
+   * Wide screens: sprite x (from the screen centre) where the cat is fully hidden; it fades in over
+   * the next FADE_PX to the right. null: the cat walks in from the screen edge with no fade (phones).
+   */
+  fadeEdge: number | null;
   totalMs: number;
 }
 
+/** Walk-in length and fade edge: from the screen edge on phones, from behind the text column on wide screens. */
+export function catPath(viewportWidth: number, spriteSize: number, columnLeft?: number) {
+  const screen = walkInDrawings(viewportWidth, spriteSize);
+  if (columnLeft === undefined || columnLeft < FULL_WIDTH_MARGIN_PX) return { inDrawings: screen, fadeEdge: null as number | null };
+  const scale = spriteSize / CAT_FRAME_PX;
+  const fromColumn = Math.ceil(((viewportWidth / 2 - columnLeft) / scale + LEAD_PX) / (WALK_DX * WALK_DRAWINGS) + 1 / WALK_DRAWINGS);
+  const inDrawings = Math.min(screen, Math.max(1, Math.min(fromColumn, MAX_COLUMN_CYCLES)) * WALK_DRAWINGS);
+  // The nose sits exactly on the edge at the first drawing, so the cat starts fully hidden.
+  return { inDrawings, fadeEdge: -(inDrawings - 1) * WALK_DX + LEAD_PX };
+}
+
 /**
- * Walk in from the left edge, sit in the centre, turn to the viewer, recognise the visitor
+ * Walk in from the left (screen edge on phones, from behind the text column on wide screens), sit in the centre, turn to the viewer, recognise the visitor
  * (bubble), get up looking left and walk out through the same edge.
  * With `still` (reduced motion) the cat just sits facing the viewer for the greeting.
  */
-export function catTimeline(opts: { viewportWidth: number; spriteSize: number; line: string; still?: boolean }): CatTimeline {
+export function catTimeline(opts: { viewportWidth: number; spriteSize: number; line: string; still?: boolean; columnLeft?: number }): CatTimeline {
   const poses: CatFrame[] = [];
   const push = (frame: string, ticks: number, speech = false) => {
     for (let k = 0; k < ticks; k++) poses.push({ frame, mirror: false, speech, x: 0 });
@@ -114,9 +138,9 @@ export function catTimeline(opts: { viewportWidth: number; spriteSize: number; l
   const tickMs = 1000 / CAT_FPS;
   if (opts.still) {
     push(name('D', 8), read + 24, true);
-    return { walkInMs: 0, walkInDrawings: 0, poses, exitDrawings: 0, totalMs: poses.length * tickMs };
+    return { walkInMs: 0, walkInDrawings: 0, poses, exitDrawings: 0, fadeEdge: null, totalMs: poses.length * tickMs };
   }
-  const inDrawings = walkInDrawings(opts.viewportWidth, opts.spriteSize);
+  const { inDrawings, fadeEdge } = catPath(opts.viewportWidth, opts.spriteSize, opts.columnLeft);
   SIT.forEach((ticks, i) => push(name('B', i + 2), ticks));
   TURN.forEach((ticks, i) => push(name('C', i + 1), ticks));
   // D: peer and blink, then the bubble; D06–D08 repeat until the line has been on screen long enough.
@@ -131,10 +155,11 @@ export function catTimeline(opts: { viewportWidth: number; spriteSize: number; l
   }
   // E: already drawn facing left; the bubble is gone.
   RISE.forEach((ticks, i) => push(name('E', i + 1), ticks));
-  const away = offscreenPx(opts.viewportWidth, opts.spriteSize);
+  // Out of sight: past the screen edge, or with its back end behind the fade edge.
+  const away = fadeEdge === null ? offscreenPx(opts.viewportWidth, opts.spriteSize) : WALK_HALF_WIDTH_PX - fadeEdge;
   const exitDrawings = DEPARTURE_DX.length + Math.max(0, Math.ceil((away + DEPARTURE_NEXT.dx) / WALK_DX)) + 1;
   const walkInMs = inDrawings * WALK_MS;
-  return { walkInMs, walkInDrawings: inDrawings, poses, exitDrawings, totalMs: walkInMs + poses.length * tickMs + exitDrawings * WALK_MS };
+  return { walkInMs, walkInDrawings: inDrawings, poses, exitDrawings, fadeEdge, totalMs: walkInMs + poses.length * tickMs + exitDrawings * WALK_MS };
 }
 
 /** What to draw at `ms` since the start, or null once the cat has left. Frame and position change together. */
