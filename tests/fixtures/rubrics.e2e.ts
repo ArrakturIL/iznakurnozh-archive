@@ -117,6 +117,12 @@ test('narrow archive keeps its folder tabs aligned and tucked into the search pa
     await expect(current).toHaveText('Все рубрики');
     await expect(current).toHaveCSS('border-top-left-radius','6px');
     await expect(current).toHaveCSS('border-bottom-left-radius','0px');
+    if(width<1180){
+      await expect(links.nth(1)).toHaveCSS('box-shadow',/inset/);
+      await expect(links.nth(1)).toHaveCSS('background-image',/linear-gradient/);
+    }else{
+      await expect(links.nth(1)).toHaveCSS('box-shadow','none');
+    }
     const geometry=await links.evaluateAll(items=>{
       const rows=new Map<number,DOMRect[]>();
       for(const item of items){
