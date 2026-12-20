@@ -6,7 +6,7 @@ for(const theme of ['light','dark'])for(const width of [375,768,1280]){
   await page.addInitScript(t=>localStorage.setItem('iznakurnozh-theme',t),theme);
   await page.goto('/dev/components');
   await expect(page.getByRole('heading',{name:'Компоненты интерфейса'})).toBeVisible();
-  await expect(page.locator('.ui-button')).toHaveCount(18);
+  await expect(page.getByRole('main').locator('.ui-button')).toHaveCount(18);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   const result=await new AxeBuilder({page}).analyze();
   expect(result.violations.filter(v=>['serious','critical'].includes(v.impact??''))).toEqual([]);
