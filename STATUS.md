@@ -14,6 +14,10 @@
 
 - [Активность #43](docs/user-presence.md) (миграция 0011 в обеих БД) и закрытая [техпанель #45–#49](docs/technical-dashboard.md) для суперадмина; трафик Vercel на Hobby по API недоступен, в панели — ссылка на Usage.
 
+## 20.12: короткая главная и страницы каталога (PR, не в `main`)
+
+- Главная: 6 последних карточек и кнопка «Весь архив: N документов». Каталог `/archive` (и рубрики): по 24 карточки, `?page=N`, кнопки «← Назад / номера / Дальше →». Раньше каталог молча обрезался на 100. Возврат из статьи помнит страницу. Тесты: `tests/backend/archive-pages.test.mjs`, `tests/fixtures/archive-pages.e2e.ts`. Merge — с «да» владельца.
+
 ## 16.12: главная и CI
 
 - [PR #54](https://github.com/ArrakturIL/iznakurnozh-archive/pull/54): блок «О проекте» на главной правится из «Страниц». [PR #53](https://github.com/ArrakturIL/iznakurnozh-archive/pull/53): CI на `main` зелёный (фокус форм изъятия в WebKit).

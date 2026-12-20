@@ -37,3 +37,4 @@ a:hover{color:inherit}
 .about__body{overflow-wrap:anywhere}
 .about__body a{color:var(--accent)}
 .about__body ul{margin:0 0 12px;padding-left:1.2em;font-size:17px;line-height:1.6}
+.section__more{display:flex;justify-content:center;margin-top:var(--space-5)}

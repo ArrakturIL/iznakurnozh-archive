@@ -5,6 +5,7 @@ import EmptyState from './EmptyState/EmptyState.astro';
 import SearchSubmit from './SearchSubmit/SearchSubmit.astro';
 import SegmentedControl from './SegmentedControl/SegmentedControl.astro';
 import Field from './Field/Field.astro';
+import Pager from './Pager/Pager.astro';
 import FolderTab from './FolderTab/FolderTab.astro';
 import FolderSheet from './FolderSheet/FolderSheet.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
@@ -12,7 +13,7 @@ import '../styles/archive.css';
 import {archiveReturnPath} from '../server/archive-navigation';
 import type {loadArchive} from '../server/archive-page';
 type Props = Awaited<ReturnType<typeof loadArchive>>;
-const {canonicalSlug,current,missing,invalidRubric,invalidYear,selected,filtered,articles,rubrics,unavailable}=Astro.props;
+const {canonicalSlug,current,missing,invalidRubric,invalidYear,selected,filtered,articles,total,page,pages,rubrics,unavailable}=Astro.props;
 const returnPath = archiveReturnPath(Astro.url.pathname + Astro.url.search);
 const emptyRubric = !!current && current.count === 0;
 function articleHref(id:string) {
@@ -21,7 +22,13 @@ function articleHref(id:string) {
 function filterUrl(slug: string) {
   const params = new URLSearchParams(Astro.url.searchParams);
   if (slug) params.set('rubric',slug); else params.delete('rubric');
+  params.delete('page');
   return '/archive' + (params.size ? '?' + params : '')+'#archive-results';
+}
+function pageUrl(n: number) {
+  const params = new URLSearchParams(Astro.url.searchParams);
+  if (n > 1) params.set('page',String(n)); else params.delete('page');
+  return Astro.url.pathname.replace(/\/$/,'') + (params.size ? '?' + params : '') + '#archive-results';
 }
 ---
 <BaseLayout canonicalPath={current ? '/archive/r/'+current.slug : undefined} title={canonicalSlug ? (current?.label ?? "Рубрика не найдена") + " — Изнакурнож" : "Изнакурнож — архив"}>
@@ -57,12 +64,13 @@ function filterUrl(slug: string) {
       <section id="archive-results" tabindex="-1" aria-label="Результаты поиска" aria-describedby="archive-results-summary">
         {invalidYear ? <p id="archive-results-summary" role="status" class="result-line">Исправь год, чтобы показать результаты.</p> : (
           <>
-            <p id="archive-results-summary" class="result-line" role="status">Публикаций найдено: {articles.length}{articles.length === 100 ? ' (первые 100)' : ''}</p>
+            <p id="archive-results-summary" class="result-line" role="status">Публикаций найдено: {total}{pages > 1 ? ` · страница ${page} из ${pages}` : ''}</p>
             <div class="archive-card-grid">
               {articles.map(article => (
                 <ArchiveCard article={article} placement="archive" href={articleHref(article.id)}/>
               ))}
             </div>
+            <Pager page={page} pages={pages} href={pageUrl} label="Страницы каталога"/>
             {!articles.length && (filtered
               ? <EmptyState
                   title={invalidRubric ? 'Рубрика не найдена.' : emptyRubric ? 'В этой рубрике пока нет материалов.' : 'Ничего не найдено.'}
