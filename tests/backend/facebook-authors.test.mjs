@@ -206,3 +206,47 @@ test('migration 0017 is additive on a seeded database and keeps old behavior bef
  assert.throws(()=>s.prepare('INSERT INTO archive_author_aliases(facebook_url,author_id) VALUES(?,?)').run('https://www.facebook.com/unusedfixture','missing'),/archive author/);
  assert.equal(await countPendingClaims(db,'olga'),1);
 });
+
+test('one explicit insert consolidates only the selected archive card and preserves article and source rows',async t=>{
+ const {s,db}=fresh(t);
+ const primary='https://www.facebook.com/fixtureone';
+ const alternate='https://www.facebook.com/profile.php?id=999000111222334';
+ const [keep,moved,unrelated]=await importAndPublish(db,[
+  rec(1,{author_url:primary}),rec(2,{author_url:alternate}),rec(3,{author_url:'https://www.facebook.com/fixtureother'}),
+ ]);
+ const snapshot=id=>({...s.prepare('SELECT * FROM articles WHERE id=?').get(id)});
+ const keepBefore=snapshot(keep),movedBefore=snapshot(moved),unrelatedBefore=snapshot(unrelated);
+ const origin=s.prepare('SELECT * FROM authors WHERE id=?').get(movedBefore.author_id);
+ const insert=s.prepare('INSERT INTO archive_author_aliases(facebook_url,author_id,previous_slug,retired_author_id) VALUES(?,?,?,?)');
+ insert.run(alternate,keepBefore.author_id,'archive-test-previous',movedBefore.author_id);
+ assert.deepEqual(snapshot(moved),{...movedBefore,author_id:keepBefore.author_id});
+ assert.deepEqual(snapshot(keep),keepBefore);
+ assert.deepEqual(snapshot(unrelated),unrelatedBefore);
+ assert.deepEqual({...s.prepare('SELECT * FROM authors WHERE id=?').get(movedBefore.author_id)},{...origin,facebook_url:null});
+ assert.equal(await getArchiveAuthorRedirect(db,'archive-test-previous'),(await listPublicAuthorCards(db)).find(x=>x.count===2).slug);
+ assert.throws(()=>s.prepare('UPDATE archive_author_aliases SET retired_author_id=NULL WHERE facebook_url=?').run(alternate),/immutable/);
+});
+
+test('unsafe and failed consolidation attempts leave both cards, rows, and alias table unchanged',async t=>{
+ const {s,db}=fresh(t);
+ const primary='https://www.facebook.com/fixtureone';
+ const alternate='https://www.facebook.com/profile.php?id=999000111222334';
+ const [keep,moved]=await importAndPublish(db,[rec(1,{author_url:primary}),rec(2,{author_url:alternate})]);
+ const article=s.prepare('SELECT author_id FROM articles WHERE id=?');
+ const canonical=article.get(keep).author_id,retired=article.get(moved).author_id;
+ const insert=s.prepare('INSERT INTO archive_author_aliases(facebook_url,author_id,previous_slug,retired_author_id) VALUES(?,?,?,?)');
+ const attempt=()=>insert.run(alternate,canonical,'archive-test-previous',retired);
+ const unchanged=()=>{
+  assert.equal(article.get(moved).author_id,retired);
+  assert.equal(s.prepare('SELECT facebook_url FROM authors WHERE id=?').get(retired).facebook_url,alternate);
+  assert.equal(s.prepare('SELECT count(*) n FROM archive_author_aliases').get().n,0);
+ };
+ s.prepare("INSERT INTO facebook_links(user_id,facebook_url) VALUES('olga',?)").run(primary);
+ assert.throws(attempt,/saved profile link/); unchanged();
+ s.exec('DELETE FROM facebook_links');
+ s.prepare("INSERT INTO author_claims(article_id,user_id,card_id,decision) VALUES(?,'olga',?,'not_mine')").run(moved,retired);
+ assert.throws(attempt,/author claims/); unchanged();
+ s.exec('DELETE FROM author_claims');
+ s.exec("CREATE TRIGGER test_block_update BEFORE UPDATE OF author_id ON articles BEGIN SELECT RAISE(ABORT,'simulated write failure'); END;");
+ assert.throws(attempt,/simulated write failure/); unchanged();
+});
