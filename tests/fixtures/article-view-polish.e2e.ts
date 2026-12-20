@@ -65,3 +65,21 @@ test('compact figures, gallery viewer and editorial cases',async({page,context,b
   expect(await s.locator('.account-shell').innerText()).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
  }finally{await guest.close();await staff.close();}
 });
+
+test('article links stay clickable and compact without altering figures or text',async({page,browserName})=>{
+ test.skip(browserName!=='chromium');
+ await page.setViewportSize({width:375,height:850});
+ await page.goto('/archive/p/'+id);
+ const body=page.locator('.article-body');
+ const href='https://example.org/papers/study(2024)?ref=archive&view=full#results';
+ const link=body.getByRole('link',{name:'example.org',exact:true});
+ await expect(link).toHaveAttribute('href',href,{timeout:2000});
+ await expect(body.locator('.article-body__text').first()).toContainText('Источник (example.org), продолжение. Новая строка: <strong>текст</strong>.');
+ expect(await body.innerText()).not.toContain(href);
+ await expect(body.locator('strong')).toHaveCount(0);
+ await expect(body.locator('a[data-figure]')).toHaveCount(5);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+ await page.route('https://example.org/**',route=>route.fulfill({body:'External target fixture'}));
+ await link.click();
+ await expect(page).toHaveURL(href);
+});

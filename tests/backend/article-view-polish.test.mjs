@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {articleInlineParts} from '../../src/lib/article-links.ts';
 import {articleBodyParts,mediaToken,tokenId,canonicalMediaBody} from '../../src/lib/media.ts';
 import {formatRuDate} from '../../src/lib/ru-date.ts';
 import {AUTHOR_DECISION_EVENTS} from '../../src/lib/strings.ru.ts';
@@ -25,4 +26,29 @@ test('description edits and clearing preserve figure identity and canonical pers
  assert.equal(tokenId(mediaToken(1,'')),'#1');
  assert.deepEqual(shape(mark+'\n'+mediaToken(2,'Второй')), [['gallery',1,2]]);
  assert.equal(canonicalMediaBody(mark+'\nТекст\n[[рис:legacy-3]]'),'[[рис. 1]]\nТекст\n[[рис:legacy-3]]');
+});
+
+test('article links retain exact query, fragment, balanced punctuation, and surrounding whitespace',()=>{
+ const href='https://www.example.org/papers/study(2024)?ref=archive&tags[]=a#results';
+ assert.deepEqual(articleInlineParts('Читать ('+href+'), затем:\n«HTTP://example.net:8080/page»!'),[
+  {kind:'text',text:'Читать ('},
+  {kind:'link',href,label:'example.org'},
+  {kind:'text',text:'), затем:\n«'},
+  {kind:'link',href:'HTTP://example.net:8080/page',label:'example.net'},
+  {kind:'text',text:'»!'},
+ ]);
+ assert.deepEqual(articleInlineParts('https://[::1]:80/page.'),[
+  {kind:'link',href:'https://[::1]:80/page',label:'[::1]'},
+  {kind:'text',text:'.'},
+ ]);
+});
+
+test('invalid and non-web schemes, credential-like addresses, and markup remain plain text',()=>{
+ const text='<b>буквально</b> javascript:alert(1) javascript:https://example.org data:text/plain ftp://example.org https:///missing https://user:pass@example.net https://?bad';
+ assert.deepEqual(articleInlineParts(text),[{kind:'text',text}]);
+ const longHost='a'.repeat(60)+'.example.org';
+ const [link]=articleInlineParts('https://'+longHost+'/path');
+ assert.equal(link.href,'https://'+longHost+'/path');
+ assert.equal(link.label.length,39);
+ assert.match(link.label,/….*\.example\.org$/);
 });
