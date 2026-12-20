@@ -356,3 +356,27 @@ test('published import can atomically replace only its gallery, including a phot
  s.prepare("INSERT INTO removal_requests(id,source_url,reason,status) VALUES('rr-last',?, 'просьба','pending')").run(rootSource());
  await assert.rejects(replaceImportedGallery(db,'owner',one.id,{...payload,version:next.version}),{status:409});
 });
+
+test('import strips metadata-only tag lists, not real headings, links or tags within prose',async t=>{
+ const {db,s}=fresh(t);
+ const article='# Заголовок\n\nАвтор сравнивает #гипотеза с опытом.\nТеги: здесь это часть текста.\nhttps://example.org/paper#results';
+ const payload=rec(94,{body:article+'\n\nХэштеги: #изнакурнож_история, #палеография.\nТеги:\n- #архив · #заметка\n\u200b#Изнакурнож\u2060'});
+ const preview=await previewImport(db,'owner',payload);
+ assert.equal(preview.rows[0].body,article);
+ assert.match(preview.rows[0].warnings.join(' '),/#изнакурнож_история/);
+ const {created}=await commitImport(db,'owner',{text:payload,rightsStatus:'permission',expectedCreate:1});
+ assert.equal(s.prepare('SELECT body FROM articles WHERE id=?').get(created[0].id).body,article);
+});
+
+test('links listed as attachment notes do not ask for a ZIP',async t=>{
+ const {db}=fresh(t);
+ const links=rec(95,{body:'Материал для чтения: https://example.org/paper',media:'ссылка на приложенный материал'});
+ const zip=rec(96,{media:'3 фото'});
+ const video=rec(97,{media:'видео'});
+ const {rows}=await previewImport(db,'owner',[links,zip,video].join('\n'));
+ assert.match(rows[0].body,/https:\/\/example.org\/paper/);
+ assert.match(rows[0].warnings.join(' '),/указана ссылка/);
+ assert.doesNotMatch(rows[0].warnings.join(' '),/приложи.*ZIP/i);
+ assert.match(rows[1].warnings.join(' '),/приложи.*ZIP/i);
+ assert.doesNotMatch(rows[2].warnings.join(' '),/приложи.*ZIP/i);
+});

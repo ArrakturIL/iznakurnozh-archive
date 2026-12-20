@@ -115,11 +115,22 @@ const GIVEN=new WeakMap<ImportRow,{title:boolean;rubric:boolean}>();
 
 function str(v:unknown):string|null{return typeof v==='string'?v.normalize('NFC'):null;}
 function cleanBody(v:string):string{return v.replace(/\r\n?/g,'\n').replace(/[ \t]+$/gm,'').trim();}
-/** A line made only of hashtags («#изнакурнож_история», «#белый_тезис.»): group labels, not part of the text. */
-const HASHTAG_LINE=/^(?:#[\p{L}\p{N}_]+[.,;:!]*\s*)+$/u;
+/** Strip export labels, never hashtags mentioned in a sentence or Markdown headings. */
+const HASHTAG_LINE=/^(?:#[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*[.,;:!·•|\s]*)+$/u;
+const HASHTAG_LABEL=/^(?:теги|хештеги|хэштеги|hashtags|tags)\s*[:：]\s*/iu;
+function tagsOnLine(line:string):string[]{
+  const candidate=line.replace(/[\u200B\u200C\u200D\u2060\uFEFF]/gu,'').trim()
+    .replace(/^[-*•]\s+/u,'').replace(HASHTAG_LABEL,'');
+  return HASHTAG_LINE.test(candidate)?(candidate.match(/#[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*/gu)??[]):[];
+}
 export function stripHashtagLines(body:string):{body:string;tags:string[]}{
-  const tags:string[]=[];
-  const kept=body.split('\n').filter(line=>{const t=line.trim();if(t&&HASHTAG_LINE.test(t)){tags.push(...(t.match(/#[\p{L}\p{N}_]+/gu)??[]));return false;}return true;});
+  const tags:string[]=[],lines=body.split('\n');
+  const kept=lines.filter((line,i)=>{
+    const found=tagsOnLine(line);
+    if(found.length){tags.push(...found);return false;}
+    const trimmed=line.trim().replace(/^[-*•]\s+/u,'');
+    return !(HASHTAG_LABEL.test(trimmed)&&!trimmed.replace(HASHTAG_LABEL,'')&&i+1<lines.length&&tagsOnLine(lines[i+1]).length);
+  });
   return {body:kept.join('\n').replace(/\n{3,}/g,'\n\n').trim(),tags};
 }
 /** «#изнакурнож_история» → rubric labelled «История», when the record names no rubric of its own. */
@@ -216,7 +227,13 @@ function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):Impor
   }
   const expected=row.images.filter(x=>x.file).length;
   if(expected)warnings.push(`Фото: ${expected}. Приложи ZIP с ними — они встанут в конец текста${row.images.some(x=>x.caption)?' с подписями':''}.`);
-  else if(row.media)warnings.push('В оригинале есть вложения ('+row.media+'). Приложи их ZIP-архивом или добавь вручную.');
+  else if(row.media){
+    if(/^(?:ссылк[аи](?=[\s:：.,;]|$)|links?\b|https?:\/\/)/iu.test(row.media))
+      warnings.push('В выгрузке указана ссылка. Если она уже есть в тексте, ничего прикладывать не нужно.');
+    else if(/^(?:\d+\s+)?(?:фото|фотографи[яий]|изображени[еяй]|картинк[аи]|photos?|images?)(?=[\s:：.,;]|$)/iu.test(row.media))
+      warnings.push('В оригинале есть вложения ('+row.media+'). Приложи фото ZIP-архивом или добавь вручную.');
+    else warnings.push('Примечание к материалам в выгрузке: '+row.media+'.');
+  }
   if(expected&&!postIdFromUrl(row.sourceUrl))warnings.push('По ссылке не определить номер поста — фото к этому черновику не привяжутся автоматически.');
   if(r.complete===false){row.complete=false;warnings.push('Текст неполный или обрезан — допиши по оригиналу.');}
   else if(r.complete===true)row.complete=true;
@@ -374,7 +391,7 @@ function importDescription(row:ImportRow):string{
   const parts=['Импорт из выгрузки, сверить с оригиналом.'];
   if(row.titleGenerated)parts.push('Заголовок взят из первой фразы.');
   if(row.complete===false)parts.push('Текст неполный.');
-  if(row.media)parts.push('Вложения в оригинале: '+row.media+'.');
+  if(row.media)parts.push('Пометка о материалах в выгрузке: '+row.media+'.');
   if(row.images.length)parts.push(`Фото по выгрузке: ${row.images.length}, не скачано: ${row.images.filter(x=>!x.file).length}.`);
   if(!row.sourceUrl)parts.push('Нет ссылки на оригинал.');
   if(row.note)parts.push('Пометка: '+row.note);
