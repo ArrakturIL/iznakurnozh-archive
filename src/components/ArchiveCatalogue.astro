@@ -15,6 +15,7 @@ import type {loadArchive} from '../server/archive-page';
 type Props = Awaited<ReturnType<typeof loadArchive>>;
 const {canonicalSlug,current,missing,invalidRubric,invalidYear,selected,filtered,articles,total,page,pages,rubrics,unavailable}=Astro.props;
 const returnPath = archiveReturnPath(Astro.url.pathname + Astro.url.search);
+const dateBy = Astro.url.searchParams.get('date') === 'original' ? 'original' : 'intake';
 const emptyRubric = !!current && current.count === 0;
 function articleHref(id:string) {
   return '/archive/p/'+encodeURIComponent(id)+(returnPath ? '?from='+encodeURIComponent(returnPath) : '');
@@ -52,11 +53,12 @@ function pageUrl(n: number) {
       <form method="get" action="/archive#archive-results" class="filter-bar archive-search" aria-label="Поиск опубликованных статей">
         {selected && <input type="hidden" name="rubric" value={selected}/>}
         <div class="archive-search__query"><Field id="live-query" label="Поиск" name="q" type="search" maxlength={100} value={Astro.url.searchParams.get('q')??''} placeholder="Название, текст, автор"/></div>
-        <details class="archive-search__extra" data-archive-extra data-active={!!Astro.url.searchParams.get('year')||Astro.url.searchParams.get('sort')==='old'?'true':'false'} open>
-          <summary>Ещё: год оригинала и порядок</summary>
+        <details class="archive-search__extra" data-archive-extra data-active={!!Astro.url.searchParams.get('year')||dateBy==='original'||Astro.url.searchParams.get('sort')==='old'?'true':'false'} open>
+          <summary>Ещё: год оригинала и сортировка</summary>
           <div class="archive-search__filters">
             <Field id="live-year" label="Год оригинала" hint="Четыре цифры. Если дата оригинала неизвестна, используется год поступления в архив." name="year" type="text" inputmode="numeric" value={Astro.url.searchParams.get('year')??''} error={invalidYear ? 'Укажи год четырьмя цифрами.' : undefined} placeholder="2026"/>
-            <SegmentedControl id="live-sort" label="Порядок поступления в архив" name="sort" value={Astro.url.searchParams.get('sort')==='old'?'old':'new'} options={[{value:'new',label:'Сначала новые'},{value:'old',label:'Сначала старые'}]}/>
+            <SegmentedControl id="live-date" label="Сортировать по" name="date" value={dateBy} options={[{value:'intake',label:'Дате поступления'},{value:'original',label:'Дате оригинала'}]}/>
+            <SegmentedControl id="live-sort" label="Порядок" name="sort" value={Astro.url.searchParams.get('sort')==='old'?'old':'new'} options={[{value:'new',label:'Сначала новые'},{value:'old',label:'Сначала старые'}]}/>
           </div>
         </details>
         <SearchSubmit/>

@@ -70,7 +70,7 @@ try{
     await db.execute({sql:"INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES('claim-session','claim-user',?,?)",args:[claimer.tokenHash,new Date(Date.now()+86400000).toISOString()]});
     await db.execute("INSERT INTO authors(id,display_name,facebook_url) VALUES('claim-card','Архивный Автор','https://www.facebook.com/archiveauthor')");
     if(migrations.includes('0017_archive_author_aliases'))await db.execute("INSERT INTO archive_author_aliases(facebook_url,author_id,previous_slug) VALUES('https://www.facebook.com/profile.php?id=999000111222333','claim-card','archive-group-posts-legacy')");
-    for(const n of [1,2])await db.execute({sql:"INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at,source_published_at) VALUES(?,'presence-owner','claim-card',?,'Архивный Автор','Пост из группы для проверки привязки','permission','published','2026-01-01','media-staff','2026-01-0'||?,'2017-03-0'||?)",args:['00000000-0000-4000-8000-0000000000c'+n,'Пост из группы '+n,String(n),String(n)]});
+    for(const n of [1,2])await db.execute({sql:"INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at,source_published_at) VALUES(?,'presence-owner','claim-card',?,'Архивный Автор','Пост из группы для проверки привязки','permission','published','2026-01-01','media-staff','2026-01-0'||?,'2017-03-0'||?)",args:['00000000-0000-4000-8000-0000000000c'+n,'Пост из группы '+n,String(n),String(3-n)]});
   }
   db.close();
   const screenshots=resolve(process.env.STAMP_SCREENSHOT_DIR??'stamp-evidence/after');

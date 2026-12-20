@@ -147,3 +147,29 @@ test('illustrated home cards do not stretch their text-only neighbors',async({pa
  }));
  expect(Math.max(...blank)).toBeLessThanOrEqual(54);
 });
+
+test('catalogue date and direction change result order and survive return',async({page,browserName})=>{
+  test.skip(browserName!=='chromium');
+  for(const width of [320,375,1024,1280]){
+    await page.setViewportSize({width,height:900});
+    await page.goto('/archive?q='+encodeURIComponent('Пост из группы'));
+    const cards=page.locator('.archive-card-grid .post-card');
+    await expect(cards.first()).toContainText('Пост из группы 2');
+    const details=page.locator('[data-archive-extra]');
+    if(await details.getAttribute('open')===null)await details.locator('summary').click();
+    await page.getByRole('radio',{name:'Дате оригинала'}).check();
+    await page.locator('.archive-search button[type="submit"]').click();
+    await expect(page).toHaveURL(url=>url.searchParams.get('date')==='original');
+    await expect(cards.first()).toContainText('Пост из группы 1');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await details.scrollIntoViewIfNeeded();
+    await page.screenshot({path:shot('archive-order-'+width+'.png'),scale:'css',style:'.cat-intro{visibility:hidden!important}'});
+    await page.getByRole('radio',{name:'Сначала старые'}).check();
+    await page.locator('.archive-search button[type="submit"]').click();
+    await expect(cards.first()).toContainText('Пост из группы 2');
+    await cards.first().click();
+    await page.getByRole('link',{name:'Вернуться к результатам'}).click();
+    await expect(page).toHaveURL(url=>url.searchParams.get('date')==='original'&&url.searchParams.get('sort')==='old');
+    await expect(cards.first()).toContainText('Пост из группы 2');
+  }
+});
