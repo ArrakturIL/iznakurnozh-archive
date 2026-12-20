@@ -32,7 +32,6 @@ a:hover{color:inherit}
   .archive-rubrics__tabs .ui-folder-tab{padding-inline:var(--space-2)}
   .result-line{padding-block:var(--space-2) var(--space-3)}
 }
-.archive-folder .archive-card-grid{align-items:start}
 .archive-folder .post-card__title{overflow-wrap:anywhere}
 @media (min-width:641px){.archive-rubrics__tabs{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media (min-width:1180px){
