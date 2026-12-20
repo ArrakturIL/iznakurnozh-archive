@@ -16,7 +16,9 @@ test('import: rights gate, preview with duplicates and errors, drafts created on
   expect((await context.request.post('/api/admin/import',{headers:{origin:'https://evil.example'},data:{mode:'preview',text:line(1)}})).status()).toBe(403);
 
   await page.goto('/cabinet');
-  await page.locator('.cabinet-nav__body').getByRole('link',{name:'Импорт',exact:true}).click();
+  const nav=page.locator('.cabinet-nav__body .cabinet-nav__group');
+  await expect(nav.filter({has:page.getByRole('heading',{name:'Моё дело'})}).getByRole('link',{name:'Импорт',exact:true})).toHaveCount(0);
+  await nav.filter({has:page.getByRole('heading',{name:'Управление'})}).getByRole('link',{name:'Импорт',exact:true}).click();
   await expect(page).toHaveURL(/\/cabinet\/import$/);
   const commit=page.locator('[data-import-commit]');
   await expect(commit).toBeDisabled();
