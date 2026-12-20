@@ -1,0 +1,18 @@
+.ui-button.back-to-top {
+  position: fixed;
+  z-index: 5;
+  inset-inline-end: max(var(--space-3), env(safe-area-inset-right));
+  inset-block-end: calc(var(--space-4) + max(env(safe-area-inset-bottom), var(--back-to-top-clearance, 0px)));
+  inline-size: 44px;
+  padding: 0;
+  --button-bg: var(--surface);
+  --button-fg: var(--ink);
+  --button-border: var(--control-border);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 16%);
+}
+
+@media (min-width: 1240px) {
+  .ui-button.back-to-top {
+    inset-inline-end: calc((100vw - 1208px) / 2);
+  }
+}
