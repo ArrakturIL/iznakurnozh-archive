@@ -13,7 +13,7 @@ Read first. English, telegraphic. Owner-facing docs are Russian. History before 
 - Stack: Astro 6 SSR, TypeScript, scoped CSS, Vercel Hobby, Turso/libSQL, GitHub Actions (repo public since 01.12.2026). Free tiers only.
 - Production: https://iznakurnozh-archive.vercel.app. Vercel team `nemo-3e05` (`team_ynFSiFSGcSfYPrZV4khg4JK8`), project `prj_PzHQsegyf1HMnC5fq2ctGFiRFVX7`.
 - Turso: Production `iznakurnozh-archive`, Preview `iznakurnozh-preview-test`. Separate tokens per environment. All secrets live in Vercel env only.
-- Production content: empty since 20.12 (owner had test imports purged; demo texts were already gone).
+- Production holds published archive content. Do not treat it as an empty or disposable test database.
 
 ## Approval boundary (per action, per chat, never permanent)
 Need a fresh explicit owner OK for the specific action:
