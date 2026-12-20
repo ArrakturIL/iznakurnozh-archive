@@ -187,8 +187,8 @@ test('published import replaces matched photos in place without editing the publ
  test.skip(browserName!=='chromium');test.setTimeout(90000);
  await context.addCookies([auth(process.env.PRESENCE_TEST_OWNER_SESSION!)]);
  await page.setViewportSize({width:375,height:820});
- const old=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
- const fixed=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANBAEB3i1mGwAAAABJRU5ErkJggg==','base64');
+ const old=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC','base64');
+ const fixed=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGNkYPjPwMDAxMDAwMDAAAALHwEDmIWXfgAAAABJRU5ErkJggg==','base64');
  const link=G+'9075';
  const uploaded=(image:Buffer,caption:string)=>({name:'corrected.zip',mimeType:'application/zip',buffer:zip([
   {name:'export.jsonl',data:Buffer.from(line(3,{title:'Публикация для замены фото',source_url:link,images:[{file:'9075_1.png',caption}]}))},
@@ -206,7 +206,7 @@ test('published import replaces matched photos in place without editing the publ
  const publicPage=await context.newPage();
  const publicUrl='/archive/p/'+id;
  await publicPage.goto(publicUrl);
- await expect(publicPage.getByText('Старое фото',{exact:true})).toBeVisible();
+ await expect(publicPage.locator('article figcaption').filter({hasText:'Старое фото'})).toBeVisible();
  const oldUrl=await publicPage.locator('article figure img').first().getAttribute('src');
  expect(oldUrl).toBeTruthy();
 
@@ -218,7 +218,7 @@ test('published import replaces matched photos in place without editing the publ
  await commit.click();
  await expect(page.locator('[data-run-errors]')).toContainText('Публикация для замены фото');
  await publicPage.reload();
- await expect(publicPage.getByText('Старое фото',{exact:true})).toBeVisible();
+ await expect(publicPage.locator('article figcaption').filter({hasText:'Старое фото'})).toBeVisible();
 
  await page.goto('/cabinet/import');
  await form.setInputFiles([uploaded(fixed,'Правильное фото')]);
@@ -232,7 +232,7 @@ test('published import replaces matched photos in place without editing the publ
  await expect(publicPage.getByText('Абзац 3.',{exact:true})).toBeVisible();
  await expect(publicPage.locator('article figure img')).toHaveCount(1);
  await expect(publicPage.locator('article figure img').first()).not.toHaveAttribute('src',oldUrl!);
- await expect(publicPage.getByText('Правильное фото',{exact:true})).toBeVisible();
- await expect(publicPage.getByText('Старое фото',{exact:true})).toHaveCount(0);
+ await expect(publicPage.locator('article figcaption').filter({hasText:'Правильное фото'})).toBeVisible();
+ await expect(publicPage.locator('article figcaption').filter({hasText:'Старое фото'})).toHaveCount(0);
  await publicPage.close();
 });
