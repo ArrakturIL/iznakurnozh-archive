@@ -22,7 +22,7 @@ function zip(entries:{name:string;data:Buffer}[]){
 }
 
 function upload(count:number){
- const images=Array.from({length:count},(_,n)=>({file:'990111_'+(n+1)+'.png',caption:'Подпись '+(n+1)}));
+ const images=Array.from({length:count},(_,n)=>({file:'990111_'+(n+1)+'.png',caption:count===1?'Старая подпись':'Подпись '+(n+1)}));
  const payload={title:'Локальная визуальная проверка фотографий в архиве',author:'Вымышленный автор',body:'Синтетический текст.\n\nВторой абзац.',source_url:source,source_published_at:'2017-05-03',images,complete:true};
  return {name:zipName,mimeType:'application/zip',buffer:zip([{name:jsonName,data:Buffer.from(JSON.stringify(payload))},...images.map(i=>({name:'фото/'+i.file,data:pixel}))])};
 }
