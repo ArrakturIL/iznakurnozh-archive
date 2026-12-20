@@ -3,11 +3,11 @@ import {randomUUID} from 'node:crypto';
 import type {Client} from '@libsql/client';
 import {can,isRole} from './roles.ts';
 import {ArticleValidationError,IMPORTED_ARTICLE,validateDraft,validateRubric} from './article-service.ts';
-import {uploadMedia,validateMediaReferences} from './media-service.ts';
+import {listPublishedMedia,uploadMedia,validateMediaReferences} from './media-service.ts';
 import {MediaError} from './webp.ts';
 import {archiveCardForProfile,canonicalFacebookProfile,facebookAuthorsReady} from './facebook-authors.ts';
-import {mediaToken,referencedMedia,tokenId,MEDIA_MAX_ACTIVE} from '../lib/media.ts';
-import {imageKey,postIdFromUrl} from '../lib/import-photos.ts';
+import {mediaToken,referencedMedia,resolveMediaRef,tokenId,MEDIA_MAX_ACTIVE} from '../lib/media.ts';
+import {imageKey,postIdFromUrl,type GalleryFingerprint} from '../lib/import-photos.ts';
 export {IMAGE_NAME,imageKey,postIdFromUrl} from '../lib/import-photos.ts';
 
 type Reader=Pick<Client,'execute'>;
@@ -103,6 +103,7 @@ export interface ImportRow{
   images:{file:string|null;caption:string|null}[];
   errors:string[];warnings:string[];
   photoReplaceVersion?:number;
+  publishedGallery?:GalleryFingerprint[];
   duplicate:{id:string|null;title:string;status:string;reason:string}|null;
   /** For action 'update': what the corrected record changes in the post already on the site, in plain words. */
   changes:string[];
@@ -298,7 +299,7 @@ function plannedChanges(row:ImportRow,a:ExistingPost){
  * A post that an earlier import put on the site is updated from a corrected record instead of skipped, unless it was
  * hidden, removed or edited on the site by someone else (those edits are never overwritten).
  */
-async function markDuplicates(db:Reader,actorId:string,rows:ImportRow[]){
+async function markDuplicates(db:Reader,actorId:string,rows:ImportRow[],withGalleries:boolean){
   const existing=await db.execute("SELECT id,title,status,source_url FROM articles WHERE source_url IS NOT NULL");
   const byUrl=new Map<string,{id:string;title:string;status:string}>(), ambiguous=new Set<string>();
   for(const a of existing.rows){
@@ -322,7 +323,17 @@ async function markDuplicates(db:Reader,actorId:string,rows:ImportRow[]){
         else if(post.status==='hidden')row.duplicate={...a,reason:'Этот пост скрыт — импорт его не меняет.'};
         else if(post.editedOnSite)row.duplicate={...a,reason:'Этот пост правили на сайте — импорт не перезапишет правки, исправь вручную.'};
         else{
-          if(post.status==='published'&&post.submitterId===actorId&&!ambiguous.has(row.sourceUrl))row.photoReplaceVersion=post.version;
+          if(post.status==='published'&&post.submitterId===actorId&&!ambiguous.has(row.sourceUrl)){
+            row.photoReplaceVersion=post.version;
+            if(withGalleries){
+              const media=await listPublishedMedia(db,a.id);
+              const refs=post.body.split('\n').map(l=>tokenId(l.trim())).filter((l):l is string=>l!==null);
+              const ordered=refs.map(ref=>resolveMediaRef(ref,media));
+              const distinct=new Set(ordered.map(m=>m?.id));
+              if(ordered.length===media.length&&distinct.size===media.length&&!distinct.has(undefined))
+                row.publishedGallery=ordered.map(m=>({sha:m!.sha256,caption:m!.caption}));
+            }
+          }
           const plan=plannedChanges(row,post);
           if(plan.changes.length){row.changes=plan.changes;row.action='update';row.duplicate={...a,reason:'Этот пост уже есть — он обновится.'};}
           else row.duplicate={...a,reason:'Этот пост уже есть в архиве, без изменений.'};
@@ -340,7 +351,7 @@ async function markDuplicates(db:Reader,actorId:string,rows:ImportRow[]){
   }
 }
 
-export async function previewImport(db:Reader,actorId:string,text:unknown):Promise<ImportPreview>{
+export async function previewImport(db:Reader,actorId:string,text:unknown,withGalleries=false):Promise<ImportPreview>{
   await requireImporter(db,actorId);
   if(typeof text!=='string'||!text.trim())throw new ImportError(400,'Вставь текст с записями.');
   if(new TextEncoder().encode(text).byteLength>IMPORT_MAX_BYTES)throw new ImportError(413,'Слишком большой объём. Раздели на части до 2 МБ.');
@@ -352,7 +363,7 @@ export async function previewImport(db:Reader,actorId:string,text:unknown):Promi
     if(item.error){const row=checkRecord(null,item.line,rubrics);row.errors.splice(0,row.errors.length,item.error);return row;}
     return checkRecord(item.value,item.line,rubrics);
   });
-  await markDuplicates(db,actorId,rows);
+  await markDuplicates(db,actorId,rows,withGalleries);
   if(rows.some(r=>r.authorUrl)&&!await facebookAuthorsReady(db))
     for(const r of rows)if(r.authorUrl){r.authorUrl=null;r.warnings.push('Привязка к профилю автора включится после миграции 0014 — пока ссылка на профиль не сохранится.');}
   const counts={create:0,update:0,skip:0,error:0};for(const r of rows)counts[r.action]++;

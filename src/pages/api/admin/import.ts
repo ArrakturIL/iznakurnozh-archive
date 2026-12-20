@@ -14,7 +14,7 @@ export const POST:APIRoute=async({request})=>{
  if(!data)return jsonResult(413,{error:'Данные не прочитаны или их слишком много (до 2 МБ за раз).'});
  try{
   const db=database();
-  if(data.mode==='preview')return jsonResult(200,{preview:await previewImport(db,account.id,data.text)});
+  if(data.mode==='preview')return jsonResult(200,{preview:await previewImport(db,account.id,data.text,data.withGalleries===true)});
   if(data.mode==='commit'){const {created,updated,preview}=await commitImport(db,account.id,{text:data.text,rightsStatus:data.rightsStatus,expectedCreate:data.expectedCreate,expectedUpdate:data.expectedUpdate});return jsonResult(200,{created,updated,preview});}
   return jsonResult(400,{error:'Неверный режим.'});
  }catch(e){return e instanceof ImportError?jsonResult(e.status,{error:e.message}):jsonResult(503,{error:'Импорт не выполнен, ничего не записано. Повтори позже.'});}
