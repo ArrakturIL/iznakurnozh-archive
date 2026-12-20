@@ -76,8 +76,9 @@ const example='{"n": 1, "title": "Заголовок", "title_generated": false,
  <div class="import-term">
   <div class="import-term__bar"><span class="import-term__lamp import-term__lamp--g" aria-hidden="true"></span><span class="import-term__lamp" aria-hidden="true"></span><span class="import-term__lamp import-term__lamp--r" aria-hidden="true"></span><span>ЭВМ «АЛДАН» · ИМПОРТ</span></div>
   <h2 class="import-term__title" id="import-run-title" data-run-title>Импорт</h2>
-  <div class="import-term__progress" data-run-progress hidden><span class="import-term__meter" data-run-meter aria-hidden="true"></span><span role="progressbar" aria-label="Загрузка фото" aria-valuemin="0" data-run-count></span></div>
-  <ol class="import-term__posts" data-run-posts></ol>
+  <div class="import-term__progress" data-run-progress><span class="import-term__meter" data-run-meter aria-hidden="true"></span><span role="progressbar" aria-label="Публикация постов" aria-valuemin="0" data-run-count></span><span class="import-term__photos" data-run-photos></span></div>
+  <p class="import-term__now" data-run-now aria-live="polite"></p>
+  <ol class="import-term__posts" data-run-posts tabindex="0" aria-label="Посты"></ol>
   <ul class="import-term__errors" data-run-errors hidden></ul>
   <p class="import-term__note" data-run-note aria-live="polite"></p>
  </div>
@@ -104,7 +105,7 @@ const postsWord=(n:number)=>countLabel(n,['пост','поста','постов'
 const photoWord=(n:number)=>countLabel(n,['фото','фото','фото']);
 interface Source{key:string;kind:'export'|'zip'|'image';name:string;photos:File[];note:string}
 interface Checked{text:string;preview:ImportPreview;match:PhotoMatch}
-interface Job{title:string;articleId:string|null;href:string|null;photos:RowPhotos['photos'];done:number;failed:number;state:HTMLElement;review:string}
+interface Job{title:string;articleId:string|null;href:string|null;photos:RowPhotos['photos'];done:number;failed:number;state:HTMLElement;row:HTMLElement|null;phase:'wait'|'photos'|'publish'|'published'|'review'|'error'}
 function bind(){
  const root=document.querySelector<HTMLElement>('[data-import]');
  if(!root||root.dataset.bound)return;root.dataset.bound='true';
@@ -114,7 +115,7 @@ function bind(){
  const result=$('[data-import-result]'),summary=$('[data-import-summary]'),rows=$('[data-import-rows]');
  const ignoredBox=$('[data-import-ignored]'),ignoredList=$('[data-import-ignored-list]'),unmatchedBox=$('[data-import-unmatched]'),unmatchedTitle=$('[data-import-unmatched-title]'),unmatchedList=$('[data-import-unmatched-list]');
  const commit=$<HTMLButtonElement>('[data-import-commit]'),commitStatus=$('[data-import-commit-status]'),rightsBox=$('[data-import-rights]');
- const run=$('[data-import-run]'),runTitle=$('[data-run-title]'),runProgress=$('[data-run-progress]'),runMeter=$('[data-run-meter]'),runCount=$('[data-run-count]'),runPosts=$('[data-run-posts]'),runErrors=$('[data-run-errors]'),runNote=$('[data-run-note]');
+ const run=$('[data-import-run]'),runTitle=$('[data-run-title]'),runMeter=$('[data-run-meter]'),runCount=$('[data-run-count]'),runPhotos=$('[data-run-photos]'),runNow=$('[data-run-now]'),runPosts=$('[data-run-posts]'),runErrors=$('[data-run-errors]'),runNote=$('[data-run-note]');
  const steps=[...root.querySelectorAll<HTMLElement>('[data-step]')],filters=[...root.querySelectorAll<HTMLButtonElement>('[data-filter]')];
  const warn=editorNavigationWarning();
  let sources:Source[]=[],exportName:string|null=null,reading=0,busy=false,checked:Checked|null=null,filter='all';
@@ -297,25 +298,28 @@ function bind(){
   const pool=photos(),jobs:Job[]=[];let k=0;
   for(const r of c.preview.rows){
    const rp=c.match.rows.get(r.line);
-   if(r.action==='create'){const made=created[k++];if(made)jobs.push({title:made.title,articleId:made.id,href:'/cabinet/articles/'+encodeURIComponent(made.id),photos:rp?.photos??[],done:0,failed:0,state:el('span'),review:''});}
-   else if(rp?.target==='existing'&&rp.photos.length&&rp.existingId)jobs.push({title:rp.existingTitle||'Черновик',articleId:rp.existingId,href:'/cabinet/articles/'+encodeURIComponent(rp.existingId),photos:rp.photos,done:0,failed:0,state:el('span'),review:''});
+   if(r.action==='create'){const made=created[k++];if(made)jobs.push({title:made.title,articleId:made.id,href:'/cabinet/articles/'+encodeURIComponent(made.id),photos:rp?.photos??[],done:0,failed:0,state:el('span'),row:null,phase:'wait'});}
+   else if(rp?.target==='existing'&&rp.photos.length&&rp.existingId)jobs.push({title:rp.existingTitle||'Черновик',articleId:rp.existingId,href:'/cabinet/articles/'+encodeURIComponent(rp.existingId),photos:rp.photos,done:0,failed:0,state:el('span'),row:null,phase:'wait'});
   }
-  const total=jobs.reduce((n,j)=>n+j.photos.length,0);let done=0;
+  const total=jobs.reduce((n,j)=>n+j.photos.length,0);let photosDone=0,finished=0;
   commitStatus.textContent='';result.hidden=true;run.hidden=false;step(3);
   runTitle.textContent=created.length?'Импорт: '+postsWord(created.length):'Загрузка фото';
-  runProgress.hidden=!total;meter(0,total);runErrors.replaceChildren();runErrors.hidden=true;
+  runErrors.replaceChildren();runErrors.hidden=true;runNote.textContent='';
+  const progress=()=>{meter(finished,jobs.length);runPhotos.textContent=total?'фото '+photosDone+'/'+total:'';};
   const mark=(j:Job)=>{
-   const loading=j.done+j.failed<j.photos.length,parts:string[]=[];
-   if(j.photos.length)parts.push('фото '+j.done+'/'+j.photos.length);
-   if(j.review)parts.push(j.review);
-   const bad=j.failed>0||j.review==='не опубликован';
-   j.state.textContent=parts.join(' · ')+(loading?'':bad?' ✗':' ✓');
-   j.state.className='import-term__state'+(bad?' import-term__state--error':loading?'':' import-term__state--done');
+   const t:Record<Job['phase'],string>={wait:'·',photos:'фото '+j.done+'/'+j.photos.length,publish:'публикую',published:'✓',review:'на проверку ✓',error:'✗'};
+   j.state.textContent=t[j.phase]+(j.failed&&j.phase==='published'?' (без '+j.failed+' фото)':'');
+   j.state.className='import-term__state'+(j.phase==='published'||j.phase==='review'?' import-term__state--done':j.phase==='error'||j.failed?' import-term__state--error':'');
+   j.row?.classList.toggle('import-term__post--active',j.phase==='photos'||j.phase==='publish');
+   j.row?.classList.toggle('import-term__post--wait',j.phase==='wait');
   };
-  runPosts.replaceChildren(...jobs.map(j=>{const li=el('li',undefined,'import-term__post');const a=el('a',j.title,'import-term__name');a.href=j.href??'#';li.append(a,j.state);mark(j);return li;}));
-  runNote.textContent=total?'Загружаем фото… Не закрывай страницу.':'Готово.';
+  const focusRow=(j:Job)=>{const r=j.row;if(!r)return;const top=r.offsetTop-runPosts.offsetTop,h=runPosts.clientHeight;if(top<runPosts.scrollTop||top+r.offsetHeight>runPosts.scrollTop+h)runPosts.scrollTop=Math.max(0,top-h/2);};
+  runPosts.replaceChildren(...jobs.map(j=>{const li=el('li',undefined,'import-term__post');const a=el('a',j.title,'import-term__name');a.href=j.href??'#';li.append(a,j.state);j.row=li;mark(j);return li;}));
+  runPosts.scrollTop=0;progress();
   run.scrollIntoView({block:'start'});
+  let sent=0,queued=0,kept=0;
   for(const j of jobs){
+   if(j.photos.length){j.phase='photos';mark(j);focusRow(j);runNow.textContent='› фото к «'+j.title+'»';}
    for(const p of j.photos){
     try{
      const f=pool.get(photoStem(p.name));if(!f)throw Error('файл пропал из выбора');
@@ -325,22 +329,22 @@ function bind(){
      if(!response.ok)throw Error(body.error||'не загрузилось');
      j.done++;
     }catch(e){j.failed++;runErrors.append(el('li',p.name+': '+(e instanceof Error?e.message:'не загрузилось')));runErrors.hidden=false;}
-    done++;meter(done,total);mark(j);
+    photosDone++;progress();mark(j);
    }
+   if(j.articleId){
+    j.phase='publish';mark(j);focusRow(j);runNow.textContent='› публикую «'+j.title+'»';
+    try{
+     const x=(await submitDrafts([j.articleId]))[0];
+     if(x?.ok&&x.status==='published'){sent++;j.phase='published';}
+     else if(x?.ok){queued++;j.phase='review';}
+     else{kept++;j.phase='error';runErrors.append(el('li','«'+j.title+'» не опубликован: '+(x?.error??'ошибка')));runErrors.hidden=false;}
+    }catch(e){kept++;j.phase='error';runErrors.append(el('li','«'+j.title+'» не опубликован: '+(e instanceof Error?e.message:'ошибка')));runErrors.hidden=false;}
+   }else j.phase='published';
+   finished++;progress();mark(j);
   }
   const failed=jobs.reduce((n,j)=>n+j.failed,0);
-  let sent=0,queued=0,kept=0;
-  const toSubmit=jobs.map(j=>j.articleId).filter((x):x is string=>!!x);
-  if(toSubmit.length){
-   runNote.textContent='Публикуем…';
-   try{
-    const results=new Map((await submitDrafts(toSubmit)).map(x=>[x.id,x]));
-    for(const j of jobs){const x=j.articleId?results.get(j.articleId):undefined;if(!x)continue;
-     if(x.ok&&x.status==='published'){sent++;j.review='опубликован';}else if(x.ok){queued++;j.review='на проверке';}else{kept++;j.review='не опубликован';runErrors.append(el('li','«'+j.title+'» не опубликован: '+x.error));runErrors.hidden=false;}
-     mark(j);}
-   }catch(e){runErrors.append(el('li','Не опубликовано: '+(e instanceof Error?e.message:'ошибка')+' Опубликуй кнопкой ниже.'));runErrors.hidden=false;}
-  }
-  runNote.textContent=[total?'Фото: '+(total-failed)+' из '+total+'.':'',toSubmit.length?'Опубликовано: '+sent+(queued?', на проверке (права уточнить): '+queued:'')+(kept?', не опубликовано: '+kept+' — причина выше, опубликовать можно кнопкой ниже':'')+'.':''].filter(Boolean).join(' ');
+  runNow.textContent='› завершено';
+  runNote.textContent=[total?'Фото: '+(total-failed)+' из '+total+'.':'',jobs.length?'Опубликовано: '+sent+(queued?', на проверке (права уточнить): '+queued:'')+(kept?', не опубликовано: '+kept+' — причина выше, опубликовать можно кнопкой ниже':'')+'.':''].filter(Boolean).join(' ');
   text.value='';sources=[];exportName=null;for(const u of thumbs.values())URL.revokeObjectURL(u);thumbs.clear();drawFiles();checked=null;
   status.textContent='Готово: '+(created.length?postsWord(created.length):'фото загружены')+'.';
   busy=false;sync();await refreshDrafts();
