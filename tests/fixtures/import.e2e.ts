@@ -207,6 +207,9 @@ test('published import replaces matched photos in place without editing the publ
  const publicUrl='/archive/p/'+id;
  await publicPage.goto(publicUrl);
  await expect(publicPage.locator('article figcaption').filter({hasText:'Старое фото'})).toBeVisible();
+ const textBlocks=publicPage.locator('article .article-body__text');
+ await expect(textBlocks.first()).toContainText('Абзац 3.');
+ const originalText=await textBlocks.allTextContents();
  const oldUrl=await publicPage.locator('article figure img').first().getAttribute('src');
  expect(oldUrl).toBeTruthy();
 
@@ -229,7 +232,7 @@ test('published import replaces matched photos in place without editing the publ
  await expect(page.locator('[data-run-note]')).toContainText('Галереи проверены и обновлены: 1.');
  await publicPage.reload();
  await expect(publicPage.locator('h1.post__title')).toHaveText('Публикация для замены фото');
- await expect(publicPage.getByText('Абзац 3.',{exact:true})).toBeVisible();
+ expect(await textBlocks.allTextContents()).toEqual(originalText);
  await expect(publicPage.locator('article figure img')).toHaveCount(1);
  await expect(publicPage.locator('article figure img').first()).not.toHaveAttribute('src',oldUrl!);
  await expect(publicPage.locator('article figcaption').filter({hasText:'Правильное фото'})).toBeVisible();
