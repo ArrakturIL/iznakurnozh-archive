@@ -227,7 +227,13 @@ function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):Impor
   }
   const expected=row.images.filter(x=>x.file).length;
   if(expected)warnings.push(`Фото: ${expected}. Приложи ZIP с ними — они встанут в конец текста${row.images.some(x=>x.caption)?' с подписями':''}.`);
-  else if(row.media)warnings.push('В оригинале есть вложения ('+row.media+'). Приложи их ZIP-архивом или добавь вручную.');
+  else if(row.media){
+    if(/^(?:ссылк[аи](?=[\s:：.,;]|$)|links?\b|https?:\/\/)/iu.test(row.media))
+      warnings.push('В выгрузке указана ссылка. Если она уже есть в тексте, ничего прикладывать не нужно.');
+    else if(/^(?:\d+\s+)?(?:фото|фотографи[яий]|изображени[еяй]|картинк[аи]|photos?|images?)(?=[\s:：.,;]|$)/iu.test(row.media))
+      warnings.push('В оригинале есть вложения ('+row.media+'). Приложи фото ZIP-архивом или добавь вручную.');
+    else warnings.push('Примечание к материалам в выгрузке: '+row.media+'.');
+  }
   if(expected&&!postIdFromUrl(row.sourceUrl))warnings.push('По ссылке не определить номер поста — фото к этому черновику не привяжутся автоматически.');
   if(r.complete===false){row.complete=false;warnings.push('Текст неполный или обрезан — допиши по оригиналу.');}
   else if(r.complete===true)row.complete=true;
@@ -385,7 +391,7 @@ function importDescription(row:ImportRow):string{
   const parts=['Импорт из выгрузки, сверить с оригиналом.'];
   if(row.titleGenerated)parts.push('Заголовок взят из первой фразы.');
   if(row.complete===false)parts.push('Текст неполный.');
-  if(row.media)parts.push('Вложения в оригинале: '+row.media+'.');
+  if(row.media)parts.push('Пометка о материалах в выгрузке: '+row.media+'.');
   if(row.images.length)parts.push(`Фото по выгрузке: ${row.images.length}, не скачано: ${row.images.filter(x=>!x.file).length}.`);
   if(!row.sourceUrl)parts.push('Нет ссылки на оригинал.');
   if(row.note)parts.push('Пометка: '+row.note);
