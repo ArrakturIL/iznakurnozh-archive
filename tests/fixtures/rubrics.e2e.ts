@@ -98,3 +98,43 @@ test('archive explains invalid years and empty rubrics, then restores filtered r
   expect(missing?.status()).toBe(404);
   await expect(page.getByText('Публикация не найдена либо была скрыта.')).toBeVisible();
 });
+
+test('rubrics use the archive button style and share a panel with search',async({page,browserName})=>{
+  test.skip(browserName !== 'chromium' || process.env.STAMP_BASELINE==='1');
+  for(const [width,theme] of [[320,'dark'],[375,'dark'],[412,'light'],[1363,'dark']] as const){
+    await page.setViewportSize({width,height:850});
+    await page.emulateMedia({colorScheme:theme});
+    await page.goto('/archive');
+    await expect(page.locator('html')).toHaveAttribute('data-theme',theme);
+    const picker=page.locator('[data-archive-rubrics]');
+    const summary=picker.locator('summary');
+    if(width<641){
+      await expect(picker).not.toHaveAttribute('open');
+      await summary.focus();
+      await summary.press('Enter');
+    }
+    await expect(picker).toHaveAttribute('open','');
+    const links=picker.locator('.archive-rubrics__tabs a');
+    await expect(links).toHaveCount(10);
+    const active=picker.locator('a[aria-current="page"]');
+    await expect(active).toHaveText('Все рубрики');
+    const query=page.getByRole('button',{name:'Искать'});
+    await expect(active).toHaveCSS('background-color',await query.evaluate(el=>getComputedStyle(el).backgroundColor));
+    const sizes=await links.evaluateAll(items=>items.map(el=>{
+      const style=getComputedStyle(el);
+      return {label:el.textContent,height:el.getBoundingClientRect().height,bottom:parseFloat(style.borderBottomWidth),fits:el.scrollWidth<=el.clientWidth};
+    }));
+    expect(sizes.filter(size=>size.height<44||size.bottom<0.9||!size.fits),`rubrics at ${width}px`).toEqual([]);
+    const block=await picker.evaluate(el=>{
+      const panel=el.closest('.archive-folder')!;
+      const content=panel.getBoundingClientRect();
+      const nav=el.getBoundingClientRect();
+      return {inset:nav.left-content.left,hasSearch:!!panel.querySelector('form.archive-search')};
+    });
+    expect(block.inset).toBeGreaterThanOrEqual(12);
+    expect(block.hasSearch).toBe(true);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await summary.evaluate(el=>(el as HTMLElement).blur());
+    await page.screenshot({path:`test-results/screenshots/rubrics-panel-${width}-${theme}.png`,scale:'css'});
+  }
+});
