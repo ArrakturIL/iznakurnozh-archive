@@ -42,14 +42,13 @@
     position:relative;
     grid-template-columns:minmax(0,1fr);
     gap:0;
-    padding:12px 12px 0;
-    border-bottom:0;
-    margin-bottom:20px;
+    padding:10px 12px 0;
+    margin-bottom:12px;
     border:1px solid var(--line);
     background:var(--surface);
   }
   .cabinet-nav__mobile{display:grid;min-width:0;margin:0 -12px}
-  .cabinet-nav__mobile-meta{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:10px;row-gap:2px;margin:0 72px 12px 4px}
+  .cabinet-nav__mobile-meta{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:8px;row-gap:2px;margin:0 72px 8px 4px}
   .cabinet-nav__mobile-meta strong{font:600 15px/1.4 var(--f-body)}
   .cabinet-nav__mobile-meta span{color:var(--muted);font:12px/1.4 var(--f-mono);overflow-wrap:anywhere}
   .cabinet-nav__body{display:none}
@@ -110,7 +109,7 @@
 .cabinet-prose{white-space:pre-wrap;line-height:1.7;max-width:68ch;overflow-wrap:anywhere;margin:22px 0;border-top:1px solid var(--line);padding-top:20px}
 .cabinet-decision{position:static;background:var(--surface);padding:18px 0;border-top:2px solid var(--line)}
 .cabinet-decision__actions{display:flex;flex-wrap:wrap;gap:8px}
-@media(max-width:1023px){.cabinet-master-detail{display:block}.cabinet-master-detail__detail{display:none}.cabinet-master-detail--selected .cabinet-master-detail__list{display:none}.cabinet-master-detail--selected .cabinet-master-detail__detail{display:block}.cabinet-master-detail__back{display:inline-block}}
+@media(max-width:1023px){.cabinet-master-detail{display:block}.cabinet-master-detail__detail{display:none}.cabinet-master-detail--selected .cabinet-master-detail__list{display:none}.cabinet-master-detail--selected .cabinet-master-detail__detail{display:block}.cabinet-master-detail__back{display:inline-flex;align-items:center;min-height:44px;margin-bottom:8px}}
 @media(min-width:1024px){.cabinet-master-detail__detail{display:block}}
 
 .cabinet-dialog{max-width:min(95vw,460px);background:var(--surface);color:var(--ink);border:2px solid var(--ink);padding:24px}
@@ -175,7 +174,7 @@
 .cabinet-folders__sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:6px;padding:10px 12px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
 .cabinet-folders__sheet[hidden]{display:none}
 .cabinet-folders__link{
-  display:flex;align-items:center;justify-content:center;min-height:42px;padding:6px 10px;text-align:center;
+  display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:6px 10px;text-align:center;overflow-wrap:anywhere;
   border:1px solid var(--line);border-radius:3px;background:var(--surface);color:var(--ink);
   font:14px/1.2 var(--f-mono);text-decoration:none;
 }
@@ -184,6 +183,14 @@
 .cabinet-folders__tab:focus-visible,.cabinet-folders__link:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 /* Single folder: no spine row, the sheet sits flush under the account line. */
 .cabinet-nav__mobile-meta+.cabinet-folders__sheet{border-top:1px solid var(--line)}
+@media(max-width:640px){
+  /* Keep two columns on 320px phones instead of pushing the whole section below the fold. */
+  .cabinet-folders__sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:6px 8px 8px}
+  .cabinet-folders__link{padding:5px 6px;font-size:13px}
+}
+@media(max-width:1023px){
+  .cabinet-main summary{box-sizing:border-box;min-height:44px;align-content:center}
+}
 @media(prefers-reduced-motion:reduce){.cabinet-folders__tab{transition:none}.cabinet-folders__tab[aria-expanded=true]{transform:none}}
 
 /* Article card: everything about the text, above the text itself. */
