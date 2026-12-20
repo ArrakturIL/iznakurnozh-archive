@@ -115,11 +115,22 @@ const GIVEN=new WeakMap<ImportRow,{title:boolean;rubric:boolean}>();
 
 function str(v:unknown):string|null{return typeof v==='string'?v.normalize('NFC'):null;}
 function cleanBody(v:string):string{return v.replace(/\r\n?/g,'\n').replace(/[ \t]+$/gm,'').trim();}
-/** A line made only of hashtags («#изнакурнож_история», «#белый_тезис.»): group labels, not part of the text. */
-const HASHTAG_LINE=/^(?:#[\p{L}\p{N}_]+[.,;:!]*\s*)+$/u;
+/** Strip export labels, never hashtags mentioned in a sentence or Markdown headings. */
+const HASHTAG_LINE=/^(?:#[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*[.,;:!·•|\s]*)+$/u;
+const HASHTAG_LABEL=/^(?:теги|хештеги|хэштеги|hashtags|tags)\s*[:：]\s*/iu;
+function tagsOnLine(line:string):string[]{
+  const candidate=line.replace(/[\u200B\u200C\u200D\u2060\uFEFF]/gu,'').trim()
+    .replace(/^[-*•]\s+/u,'').replace(HASHTAG_LABEL,'');
+  return HASHTAG_LINE.test(candidate)?(candidate.match(/#[\p{L}\p{N}_][\p{L}\p{M}\p{N}_]*/gu)??[]):[];
+}
 export function stripHashtagLines(body:string):{body:string;tags:string[]}{
-  const tags:string[]=[];
-  const kept=body.split('\n').filter(line=>{const t=line.trim();if(t&&HASHTAG_LINE.test(t)){tags.push(...(t.match(/#[\p{L}\p{N}_]+/gu)??[]));return false;}return true;});
+  const tags:string[]=[],lines=body.split('\n');
+  const kept=lines.filter((line,i)=>{
+    const found=tagsOnLine(line);
+    if(found.length){tags.push(...found);return false;}
+    const trimmed=line.trim().replace(/^[-*•]\s+/u,'');
+    return !(HASHTAG_LABEL.test(trimmed)&&!trimmed.replace(HASHTAG_LABEL,'')&&i+1<lines.length&&tagsOnLine(lines[i+1]).length);
+  });
   return {body:kept.join('\n').replace(/\n{3,}/g,'\n\n').trim(),tags};
 }
 /** «#изнакурнож_история» → rubric labelled «История», when the record names no rubric of its own. */
