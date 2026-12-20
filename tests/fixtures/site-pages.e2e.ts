@@ -102,7 +102,16 @@ test('home «О проекте» block is edited from the cabinet and reverts to
   await expect(g.getByRole('link',{name:'Править блок →'})).toHaveCount(0);
   await expect(g.getByRole('link',{name:'Как убрать свой текст →'})).toBeVisible();
   await page.goto('/cabinet/pages');
-  await expect(page.getByRole('link',{name:'Главная: блок «О проекте»'})).toBeVisible();
+  const row=page.locator('.editable-page').filter({has:page.getByRole('heading',{name:'Главная: блок «О проекте»'})});
+  await expect(row).toContainText('Короткий текст на главной странице');
+  for(const width of [375,1280]){
+   await page.setViewportSize({width,height:900});
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+   const [btn,main]=await Promise.all([row.getByRole('link',{name:'Редактировать'}).boundingBox(),row.locator('.editable-page__main').boundingBox()]);
+   if(width===375)expect(btn!.y).toBeGreaterThanOrEqual(main!.y+main!.height-1);else expect(btn!.x).toBeGreaterThan(main!.x+main!.width-1);
+  }
+  expect(await page.locator('.editable-pages').evaluate(el=>getComputedStyle(el).listStyleType)).toBe('none');
+  await expect(row.getByRole('link',{name:'Редактировать'})).toHaveAttribute('href','/cabinet/pages/home-about');
   await page.goto('/');
   await page.getByRole('link',{name:'Править блок →'}).click();
   await expect(page).toHaveURL(/\/cabinet\/pages\/home-about$/);
