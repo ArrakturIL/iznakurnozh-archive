@@ -1,12 +1,20 @@
 name: Turso migration
 
-# Manual only. Each run is one owner-approved action: check or apply one migration on one database.
+# Manual only. Each run is one owner-approved action on one database: check or apply one migration,
+# or (task purge-imported-drafts) list / delete the articles created by the bulk import.
 on:
   workflow_dispatch:
     inputs:
-      migration:
-        description: 'Migration file name without .sql, e.g. 0013_rubric_sociology'
+      task:
+        description: 'What to run'
         required: true
+        type: choice
+        default: migration
+        options: [migration, purge-imported-drafts]
+      migration:
+        description: 'Migration file name without .sql, e.g. 0013_rubric_sociology (task migration only)'
+        required: false
+        default: ''
         type: string
       target:
         description: 'Database'
@@ -64,7 +72,13 @@ jobs:
           echo "MIGRATE_DB_URL=libsql://$HOST" >> "$GITHUB_ENV"
           echo "Database: $DB"
       - name: ${{ inputs.mode }} ${{ inputs.migration }} on ${{ inputs.target }}
+        if: inputs.task == 'migration'
         env:
           MIGRATION: ${{ inputs.migration }}
           MODE: ${{ inputs.mode }}
         run: node scripts/apply-migration.mjs "$MIGRATION" "$MODE"
+      - name: ${{ inputs.mode }} purge of imported drafts on ${{ inputs.target }}
+        if: inputs.task == 'purge-imported-drafts'
+        env:
+          MODE: ${{ inputs.mode }}
+        run: node scripts/purge-imported-drafts.mjs "$MODE"
