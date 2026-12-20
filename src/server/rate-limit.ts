@@ -6,7 +6,7 @@ import { isIP } from 'node:net';
 import type { Client } from '@libsql/client';
 
 type RateStore = Pick<Client, 'execute'>;
-export type RateScope = 'auth-register' | 'auth-login' | 'removal-intake' | 'removal-lookup' | 'removal-appeal' | 'profile-update' | 'profile-email' | 'media-upload';
+export type RateScope = 'auth-register' | 'auth-login' | 'removal-intake' | 'removal-lookup' | 'removal-appeal' | 'profile-update' | 'profile-email' | 'media-upload' | 'import-media';
 export interface RatePolicy { limit: number; windowSeconds: number; }
 export interface RateDecision { allowed: boolean; retryAfter: number; remaining: number; }
 export const RATE_POLICIES: Record<RateScope, RatePolicy> = {
@@ -18,6 +18,8 @@ export const RATE_POLICIES: Record<RateScope, RatePolicy> = {
   'profile-update': { limit: 30, windowSeconds: 3600 },
   'profile-email': { limit: 20, windowSeconds: 3600 },
   'media-upload': {limit:30,windowSeconds:3600},
+  // Bulk photo upload from an import: superuser only, one request per photo.
+  'import-media': {limit:400,windowSeconds:3600},
 };
 
 export class RateLimitConfigurationError extends Error {

@@ -1,0 +1,221 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync} from 'node:fs';
+import {parseImportText,previewImport,commitImport,canonicalSourceUrl,titleFromBody} from '../../src/server/article-import.ts';
+import {submitArticle,getOwnArticle} from '../../src/server/article-service.ts';
+import {readArticleHistory} from '../../src/server/article-history.ts';
+import {can} from '../../src/server/roles.ts';
+
+function fresh(t){
+ const s=new DatabaseSync(':memory:');t.after(()=>s.close());
+ for(const f of readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort())s.exec(readFileSync('db/migrations/'+f,'utf8'));
+ const db={async execute(stmt){const {sql,args=[]}=typeof stmt==='string'?{sql:stmt}:stmt;const q=s.prepare(sql);return q.columns().length?{rows:q.all(...args),rowsAffected:0}:{rows:[],rowsAffected:q.run(...args).changes};},
+  async transaction(){s.exec('BEGIN IMMEDIATE');return{execute:db.execute,commit:async()=>s.exec('COMMIT'),rollback:async()=>s.exec('ROLLBACK')};}};
+ s.exec("INSERT INTO users(id,login,email,password_hash,role) VALUES('owner','nemo','o@example.org','x','superuser'),('adm','adm','a@example.org','x','admin'),('mod','mod','m@example.org','x','moderator')");
+ return {s,db};
+}
+const G='https://www.facebook.com/groups/iznakurnozh/posts/';
+const rec=(n,extra={})=>JSON.stringify({n,title:'Пост '+n,title_generated:false,author:'Ольга Палий',body:'Первый абзац '+n+'.\n\nВторой абзац.',source_url:G+(1000+n)+'/',source_published_at:'2017-03-1'+(n%10),rubric_slug:null,media:'нет',complete:true,note:null,...extra});
+
+test('only the superuser may import; nothing is read or written for others',async t=>{
+ const {s,db}=fresh(t);
+ assert.equal(can('superuser','article:import'),true);
+ for(const role of ['user','moderator','admin'])assert.equal(can(role,'article:import'),false,role);
+ await assert.rejects(previewImport(db,'adm',rec(1)),{status:403});
+ await assert.rejects(commitImport(db,'mod',{text:rec(1),rightsStatus:'permission',expectedCreate:1}),{status:403});
+ assert.equal(s.prepare('SELECT count(*) n FROM articles').get().n,0);
+});
+
+test('parser accepts JSON Lines, arrays, fences, chatter and raw line breaks inside strings; reports a cut-off answer',()=>{
+ const text='Вот первая порция:\n```json\n'+rec(1)+'\n'+rec(2)+'\n```\nПорция 1: посты 1–2. Ещё есть: да\n[\n'+rec(3)+',\n{"author":"A","body":"строка один\nстрока два\twith tab"}\n]\n{"author":"A","body":"обрыв';
+ const r=parseImportText(text);
+ assert.equal(r.items.length,5);
+ assert.deepEqual(r.items.slice(0,4).map(i=>!!i.value),[true,true,true,true]);
+ assert.equal(r.items[3].value.body,'строка один\nстрока два\twith tab');
+ assert.match(r.items[4].error,/оборвана/);
+ assert.deepEqual(r.ignored.map(x=>x.text),['Вот первая порция:','Порция 1: посты 1–2. Ещё есть: да']);
+ assert.equal(r.items[2].line,8);
+});
+
+test('facebook links are canonicalised so the same post is recognised however it was copied',()=>{
+ const c=G+'1001';
+ for(const v of [G+'1001/','https://m.facebook.com/groups/iznakurnozh/posts/1001/?__cft__[0]=x&mibextid=y','https://web.facebook.com/groups/iznakurnozh/permalink/1001/#top'])assert.equal(canonicalSourceUrl(v),c,v);
+ assert.equal(canonicalSourceUrl('https://www.facebook.com/permalink.php?story_fbid=5&id=7&ref=x'),'https://www.facebook.com/permalink.php?story_fbid=5&id=7');
+ assert.equal(titleFromBody('Короткая мысль. Дальше текст.'),'Короткая мысль.'.replace(/\.$/,''));
+ const long=titleFromBody('слово '.repeat(60));assert.ok(long.length<=120&&long.endsWith('…'),long);
+});
+
+test('preview: errors, warnings, duplicates in batch, in archive, removed texts and removal requests',async t=>{
+ const {s,db}=fresh(t);
+ s.exec(`INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,source_url,rights_status,status) VALUES
+  ('a-pub','owner','Уже есть','X','Старый текст','${G}2001','own','published'),
+  ('a-rem','owner','Изъят','X','Изъятый текст','https://m.facebook.com/groups/iznakurnozh/posts/2002/','own','removed'),
+  ('a-body','owner','Тот же текст','X','Совпадающий текст.','${null}','own','draft')`);
+ s.exec(`INSERT INTO removal_requests(id,source_url,reason,status) VALUES('rr','${G}2003','просьба автора','pending')`);
+ const lines=[
+  rec(1),
+  rec(2,{source_url:G+'2001/?ref=share'}),
+  rec(3,{source_url:'https://web.facebook.com/groups/iznakurnozh/permalink/2002/'}),
+  rec(4,{source_url:G+'2003'}),
+  rec(5,{source_url:G+'1001'}),
+  rec(6,{source_url:null,body:'Совпадающий текст.'}),
+  rec(7,{title:'',title_generated:false,body:'Без заголовка. Потом ещё.',source_published_at:'14.03.2017',rubric_slug:'physics',media:'3 фото',complete:false,note:'конец обрезан'}),
+  rec(8,{body:'   ',author:''}),
+  rec(9,{source_url:'http://facebook.com/x'}),
+  rec(10,{source_published_at:'весна 2017',rubric_slug:'cooking',text:'x'}),
+  rec(11,{body:'Абзац\n[[рис. 1]]\nещё'}),
+  rec(12,{title:'Т'.repeat(251)}),
+  rec(13,{title:'Повтор заголовка',body:'#изнакурнож_история\nПовтор заголовка.\nТекст.'}),
+ ].join('\n');
+ const p=await previewImport(db,'owner',lines);
+ const by=n=>p.rows.find(r=>r.n===n);
+ assert.deepEqual(p.counts,{create:5,skip:5,error:3});
+ assert.ok(by(13).warnings.some(w=>/повторяется первой строкой/.test(w)));
+ assert.equal(by(1).action,'create');assert.equal(by(1).sourceUrl,G+'1001');
+ assert.match(by(2).duplicate.reason,/уже есть/);assert.equal(by(2).duplicate.id,'a-pub');
+ assert.match(by(3).duplicate.reason,/удалён по заявлению/);
+ assert.match(by(4).duplicate.reason,/заявление об изъятии/);
+ assert.match(by(5).duplicate.reason,/Повтор записи со строки 1/);
+ assert.match(by(6).duplicate.reason,/Такой текст уже есть/);
+ const seven=by(7);
+ assert.equal(seven.action,'create');assert.equal(seven.title,'Без заголовка');assert.equal(seven.titleGenerated,true);
+ assert.equal(seven.publishedAt,'2017-03-14');assert.equal(seven.rubricSlug,'physics');
+ for(const w of [/первой фразы/,/вложения \(3 фото\)/,/неполный/,/конец обрезан/])assert.ok(seven.warnings.some(x=>w.test(x)),String(w));
+ assert.ok(by(8).errors.some(e=>/body/.test(e))&&by(8).errors.some(e=>/автор/.test(e)));
+ assert.ok(by(9).errors.some(e=>/https/.test(e)));
+ const ten=by(10);assert.equal(ten.publishedAt,null);assert.equal(ten.rubricSlug,null);
+ for(const w of [/не распознана/,/cooking/,/Неизвестные поля пропущены: text/])assert.ok(ten.warnings.some(x=>w.test(x)),String(w));
+ assert.ok(by(11).warnings.some(w=>/\[\[рис/.test(w)));
+ assert.ok(by(12).errors.some(e=>/250/.test(e)));
+ assert.equal(s.prepare('SELECT count(*) n FROM articles').get().n,3,'preview writes nothing');
+});
+
+test('commit creates private drafts owned by the importer, idempotent on repeat, all or nothing on stale counts',async t=>{
+ const {s,db}=fresh(t);
+ const text=[rec(1,{rubric_slug:'history'}),rec(2,{title:'',media:'видео',complete:false}),rec(3,{author:''})].join('\n');
+ await assert.rejects(commitImport(db,'owner',{text,rightsStatus:'',expectedCreate:2}),{status:400});
+ await assert.rejects(commitImport(db,'owner',{text,rightsStatus:'permission',expectedCreate:3}),{status:409});
+ assert.equal(s.prepare('SELECT count(*) n FROM articles').get().n,0,'stale preview writes nothing');
+ const r=await commitImport(db,'owner',{text,rightsStatus:'permission',expectedCreate:2});
+ assert.equal(r.created.length,2);
+ const rows=s.prepare('SELECT * FROM articles ORDER BY source_url').all();
+ assert.deepEqual(rows.map(a=>[a.status,a.submitter_id,a.rights_status,a.author_id,a.published_at]),[['draft','owner','permission',null,null],['draft','owner','permission',null,null]]);
+ assert.equal(rows[0].body,'Первый абзац 1.\n\nВторой абзац.');assert.equal(rows[0].source_published_at,'2017-03-11');
+ assert.equal(s.prepare("SELECT count(*) n FROM articles WHERE status='published'").get().n,0,'nothing becomes public');
+ const history=await readArticleHistory(db,'owner',r.created[1].id);
+ assert.equal(history[0].eventType,'article.imported');
+ assert.match(history[0].description,/Заголовок взят из первой фразы.*Текст неполный.*видео/);
+ assert.equal(s.prepare("SELECT count(*) n FROM audit_events WHERE event_type='import.batch'").get().n,1);
+ const again=await previewImport(db,'owner',text);
+ assert.deepEqual(again.counts,{create:0,skip:2,error:1});
+ await assert.rejects(commitImport(db,'owner',{text,rightsStatus:'permission',expectedCreate:0}),{status:400});
+ const draft=await getOwnArticle(db,'owner',r.created[0].id);
+ const sent=await submitArticle(db,'owner',draft.id,draft.version);
+ assert.equal(sent.status,'submitted','an imported draft with a rubric goes through the normal review flow');
+ const noRubric=await getOwnArticle(db,'owner',r.created[1].id);
+ await assert.rejects(submitArticle(db,'owner',noRubric.id,noRubric.version),/рубрик/);
+});
+
+test('limits: empty, too many records, too large',async t=>{
+ const {db}=fresh(t);
+ await assert.rejects(previewImport(db,'owner','  '),{status:400});
+ await assert.rejects(previewImport(db,'owner','просто текст без записей'),{status:400});
+ await assert.rejects(previewImport(db,'owner',Array.from({length:201},(_,i)=>rec(i+1)).join('\n')),{status:413});
+ await assert.rejects(previewImport(db,'owner','x'.repeat(2_000_001)),{status:413});
+});
+
+import {deflateRawSync,crc32} from 'node:zlib';
+import {readZip} from '../../src/lib/zip-read.ts';
+import {planImportImages,attachImportImage,postIdFromUrl,imageKey} from '../../src/server/article-import.ts';
+function webp(variant=0){const b=Buffer.alloc(28);b.write('RIFF',0);b.writeUInt32LE(20,4);b.write('WEBPVP8L',8);b.writeUInt32LE(8,16);b[20]=0x2f;b.writeUInt32LE(31|(23<<14),21);b.writeUInt16LE(variant,25);return b;}
+/** Tiny ZIP writer for fixtures: stored or deflated entries, UTF-8 names. */
+function zip(entries){
+ const locals=[],central=[];let offset=0;
+ for(const {name,data,store} of entries){
+  const n=Buffer.from(name,'utf8'),body=store?data:deflateRawSync(data),method=store?0:8,crc=crc32(data);
+  const l=Buffer.alloc(30);l.writeUInt32LE(0x04034b50,0);l.writeUInt16LE(20,4);l.writeUInt16LE(0x800,6);l.writeUInt16LE(method,8);l.writeUInt32LE(crc,14);l.writeUInt32LE(body.length,18);l.writeUInt32LE(data.length,22);l.writeUInt16LE(n.length,26);
+  const c=Buffer.alloc(46);c.writeUInt32LE(0x02014b50,0);c.writeUInt16LE(20,4);c.writeUInt16LE(20,6);c.writeUInt16LE(0x800,8);c.writeUInt16LE(method,10);c.writeUInt32LE(crc,16);c.writeUInt32LE(body.length,20);c.writeUInt32LE(data.length,24);c.writeUInt16LE(n.length,28);c.writeUInt32LE(offset,42);
+  locals.push(l,n,body);central.push(c,n);offset+=30+n.length+body.length;
+ }
+ const cd=Buffer.concat(central),e=Buffer.alloc(22);e.writeUInt32LE(0x06054b50,0);e.writeUInt16LE(entries.length,8);e.writeUInt16LE(entries.length,10);e.writeUInt32LE(cd.length,12);e.writeUInt32LE(offset,16);
+ return new Uint8Array(Buffer.concat([...locals,cd,e]));
+}
+
+test('zip reader: stored and deflated, folders and macOS junk skipped, damage and limits reported',async()=>{
+ const big=Buffer.alloc(5000,7);
+ const z=zip([{name:'photos/',data:Buffer.alloc(0),store:true},{name:'photos/111_1.jpg',data:big},{name:'111_2.png',data:Buffer.from('png'),store:true},{name:'__MACOSX/photos/._111_1.jpg',data:Buffer.from('x')},{name:'.DS_Store',data:Buffer.from('x')}]);
+ const r=await readZip(z);
+ assert.deepEqual(r.files.map(f=>[f.name,f.data.length]),[['111_1.jpg',5000],['111_2.png',3]]);
+ assert.ok(r.files[0].data.every(b=>b===7));
+ await assert.rejects(readZip(new Uint8Array([1,2,3])),/не ZIP/);
+ await assert.rejects(readZip(z.slice(0,z.length-30)),/ZIP|повреждён|обрезан/);
+ await assert.rejects(readZip(z,{maxEntries:2,maxTotalBytes:1e9}),/больше 2/);
+ await assert.rejects(readZip(z,{maxEntries:50,maxTotalBytes:100}),/слишком много данных/);
+});
+
+test('photo names map to post ids; images field is checked in preview',async t=>{
+ assert.equal(postIdFromUrl(G+'1001'),'1001');
+ assert.equal(postIdFromUrl('https://www.facebook.com/groups/x/posts/pfbid02AbC'),'pfbid02AbC');
+ assert.equal(postIdFromUrl('https://www.facebook.com/permalink.php?story_fbid=55&id=7'),'55');
+ assert.equal(postIdFromUrl('https://www.facebook.com/share/p/xyz'),null);
+ assert.deepEqual(imageKey('dir/1001_2.JPEG'),{postId:'1001',order:2});assert.equal(imageKey('photo.jpg'),null);
+ const {db}=fresh(t);
+ const p=await previewImport(db,'owner',[rec(1,{images:[{file:'1001_1.jpg',caption:'Подпись'},{file:null,caption:null},{file:'photo.jpg'},{file:'9999_1.jpg'}]}),rec(2,{images:'x'})].join('\n'));
+ const [a,b]=p.rows;
+ assert.equal(a.action,'create');assert.equal(a.images.length,4);
+ for(const w of [/Фото 2 не скачалось/,/photo\.jpg.*не по образцу/,/другому посту \(9999\)/,/Фото: 3\. Приложи ZIP.*с подписями/])assert.ok(a.warnings.some(x=>w.test(x)),String(w));
+ assert.ok(b.warnings.some(x=>/images должно быть списком/.test(x)));
+ assert.ok(!a.warnings.some(x=>/Неизвестные поля/.test(x)));
+});
+
+test('photos attach to the importer\'s own editable drafts by post id, with caption and mark, once',async t=>{
+ const {s,db}=fresh(t);
+ const r=await commitImport(db,'owner',{text:[rec(1,{rubric_slug:'history',images:[{file:'1001_1.jpg',caption:'Раскоп'}]}),rec(2)].join('\n'),rightsStatus:'permission',expectedCreate:2});
+ const [one,two]=r.created;assert.equal(one.postId,'1001');
+ s.exec(`INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,source_url,rights_status,status) VALUES('pub','owner','Опубликован','X','т','${G}3003','own','published'),('alien','adm','Чужой','X','т','${G}4004','own','draft')`);
+ await assert.rejects(planImportImages(db,'adm',['1001_1.jpg']),{status:403});
+ const plan=await planImportImages(db,'owner',['1001_2.jpg','1001_1.JPG','1002_1.png','3003_1.jpg','4004_1.jpg','img.jpg','1001_1.jpeg']);
+ const by=n=>plan.find(f=>f.name===n);
+ assert.deepEqual(plan.map(f=>f.postId+'_'+f.order),['1001_1','1001_1','1001_2','1002_1','3003_1','4004_1','null_0'],'sorted by post and order, unmatched last');
+ assert.equal(by('1001_1.JPG').articleId,one.id);assert.equal(by('1002_1.png').articleId,two.id);
+ assert.match(by('1001_1.jpeg').problem,/Второй файл/);
+ assert.match(by('3003_1.jpg').problem,/уже отправлен/);
+ assert.match(by('4004_1.jpg').problem,/Нет твоего материала/,'other people\'s drafts are invisible');
+ assert.match(by('img.jpg').problem,/не по образцу/);
+ await assert.rejects(attachImportImage(db,'adm',one.id,webp(1),''),{status:403});
+ const first=await attachImportImage(db,'owner',one.id,webp(1),'Раскоп');
+ assert.deepEqual(first,{seq:1,duplicate:false,markAdded:true});
+ const second=await attachImportImage(db,'owner',one.id,webp(2),'');
+ assert.equal(second.seq,2);
+ const again=await attachImportImage(db,'owner',one.id,webp(1),'Другая');
+ assert.deepEqual(again,{seq:1,duplicate:true,markAdded:false},'repeat upload adds nothing');
+ const row=s.prepare('SELECT body,version FROM articles WHERE id=?').get(one.id);
+ assert.equal(row.body,'Первый абзац 1.\n\nВторой абзац.\n\n[[рис. 1]]\n[[рис. 2]]','consecutive photos form one gallery at the end');
+ assert.equal(s.prepare('SELECT caption FROM media_files WHERE article_id=? AND seq=1').get(one.id).caption,'Раскоп');
+ assert.equal(s.prepare('SELECT count(*) n FROM article_revisions WHERE article_id=?').get(one.id).n,2);
+ await assert.rejects(attachImportImage(db,'owner','pub',webp(3),''),{status:409});
+ await assert.rejects(attachImportImage(db,'owner','alien',webp(3),''),{status:404});
+ await assert.rejects(attachImportImage(db,'owner',one.id,webp(4),'x'.repeat(301)),{status:400});
+ const draft=await getOwnArticle(db,'owner',one.id);
+ assert.equal((await submitArticle(db,'owner',one.id,draft.version)).status,'submitted','draft with photos passes the normal submit checks');
+});
+
+test('group hashtag lines are stripped; a hashtag suggests the rubric; «Социология» exists after 0013',async t=>{
+ const {s,db}=fresh(t);
+ assert.equal(s.prepare("SELECT label FROM rubrics WHERE slug='sociology'").get().label,'Социология');
+ s.exec(readFileSync('db/migrations/0013_rubric_sociology.sql','utf8'));
+ assert.equal(s.prepare("SELECT count(*) n FROM rubrics").get().n,9,'repeatable');
+ const p=await previewImport(db,'owner',[
+  rec(1,{title:'Женщины',body:'#Изнакурнож_социология\n\nчасть вторая\nТекст с #внутренним тегом.\n#белый_тезис.\n\n#политпросвет\n\nКонец.',rubric_slug:null}),
+  rec(2,{body:'#изнакурнож_история\nТекст.',rubric_slug:'biomed'}),
+  rec(3,{body:'#только #теги'}),
+ ].join('\n'));
+ const [a,b,c]=p.rows;
+ assert.equal(a.body,'часть вторая\nТекст с #внутренним тегом.\n\nКонец.');
+ assert.equal(a.rubricSlug,'sociology');
+ assert.ok(a.warnings.some(w=>/Сняты хэштеги: #Изнакурнож_социология #белый_тезис #политпросвет/.test(w)));
+ assert.ok(a.warnings.some(w=>/по хэштегу/.test(w)));
+ assert.equal(b.rubricSlug,'biomed','an explicit rubric wins over the hashtag');
+ assert.equal(c.action,'error');assert.ok(c.errors.some(e=>/Кроме хэштегов/.test(e)));
+});

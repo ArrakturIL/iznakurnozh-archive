@@ -1,0 +1,385 @@
+/** Bulk import of archive texts (JSON Lines from an assistant) into the importer's private drafts. */
+import {randomUUID} from 'node:crypto';
+import type {Client} from '@libsql/client';
+import {can,isRole} from './roles.ts';
+import {ArticleValidationError,validateDraft} from './article-service.ts';
+import {uploadMedia} from './media-service.ts';
+import {MediaError} from './webp.ts';
+import {mediaToken,referencedMedia,tokenId,MEDIA_MAX_ACTIVE} from '../lib/media.ts';
+
+type Reader=Pick<Client,'execute'>;
+type Writer=Pick<Client,'execute'|'transaction'>;
+
+export const IMPORT_MAX_BYTES=2_000_000;
+export const IMPORT_MAX_ITEMS=200;
+export const IMPORT_TITLE_FROM_BODY_MAX=120;
+export const IMPORT_NOTE_MAX=500;
+const KNOWN_FIELDS=new Set(['n','title','title_generated','author','body','source_url','source_published_at','rubric_slug','media','complete','note','images']);
+const RIGHTS=new Set(['own','permission','review']);
+const MEDIA_LINE=/^\[\[рис[.:]/u;
+/** «<post id from the link>_<order>.<ext>» — the name an assistant gives each photo of a post. */
+export const IMAGE_NAME=/^([A-Za-z0-9]+)_([0-9]{1,3})\.(jpe?g|png|webp|gif|heic|heif|avif)$/i;
+export const IMPORT_IMAGES_MAX_NAMES=500;
+export const IMAGE_CAPTION_MAX=300;
+/** Post id inside a canonical Facebook link; null when the link carries none (share links, profiles). */
+export function postIdFromUrl(url:string|null):string|null{
+  if(!url)return null;
+  return /\/(?:posts|permalink)\/([A-Za-z0-9]+)/.exec(url)?.[1]??/[?&](?:story_fbid|fbid)=([A-Za-z0-9]+)/.exec(url)?.[1]??null;
+}
+export function imageKey(name:string):{postId:string;order:number}|null{
+  const base=name.split(/[\\/]/).pop()??'';const m=IMAGE_NAME.exec(base);
+  return m?{postId:m[1],order:Number(m[2])}:null;
+}
+
+export class ImportError extends Error{
+  readonly status:number;
+  constructor(status:number,message:string){super(message);this.name='ImportError';this.status=status;}
+}
+
+export interface ParsedChunk{line:number;value?:unknown;error?:string}
+export interface ParseResult{items:ParsedChunk[];ignored:{line:number;text:string}[]}
+
+/**
+ * Finds every top-level JSON object in pasted text: JSON Lines, a JSON array, pretty-printed objects,
+ * several answers pasted together, code fences and chatter between them. Raw line breaks and tabs
+ * inside strings (a common assistant mistake) are escaped instead of failing the whole object.
+ */
+export function parseImportText(text:string):ParseResult{
+  const source=text.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  const items:ParsedChunk[]=[];const ignored:{line:number;text:string}[]=[];
+  let line=1,i=0,loose='',looseLine=1;
+  const flushLoose=()=>{
+    for(const [offset,part] of loose.split('\n').entries()){
+      const t=part.trim().replace(/^[\[\],]+|[\[\],]+$/g,'').trim();
+      if(t&&!/^```/.test(t))ignored.push({line:looseLine+offset,text:t.slice(0,160)});
+    }
+    loose='';
+  };
+  while(i<source.length){
+    const ch=source[i];
+    if(ch!=='{'){if(!loose)looseLine=line;loose+=ch;if(ch==='\n')line++;i++;continue;}
+    flushLoose();
+    const start=line;let depth=0,inString=false,escaped=false,out='',closed=false;
+    for(;i<source.length;i++){
+      const c=source[i];
+      if(c==='\n')line++;
+      if(inString){
+        if(escaped){escaped=false;out+=c;continue;}
+        if(c==='\\'){escaped=true;out+=c;continue;}
+        if(c==='"'){inString=false;out+=c;continue;}
+        if(c==='\n'){out+='\\n';continue;}
+        if(c==='\t'){out+='\\t';continue;}
+        if(c<' ')continue;
+        out+=c;continue;
+      }
+      out+=c;
+      if(c==='"')inString=true;
+      else if(c==='{')depth++;
+      else if(c==='}'){depth--;if(depth===0){closed=true;i++;break;}}
+    }
+    if(!closed){items.push({line:start,error:'Запись оборвана: объект не закрыт. Похоже, ответ обрезался — попроси повторить эту порцию.'});break;}
+    try{items.push({line:start,value:JSON.parse(out)});}
+    catch{items.push({line:start,error:'Запись не читается как JSON. Проверь кавычки и запятые.'});}
+  }
+  flushLoose();
+  return {items,ignored};
+}
+
+const FACEBOOK_HOST=/^(?:www\.|m\.|web\.|mbasic\.|touch\.)?facebook\.com$/i;
+/** One canonical spelling per Facebook post so the same post is recognised however it was copied. */
+export function canonicalSourceUrl(value:string):string{
+  const url=new URL(value);
+  url.hash='';
+  if(FACEBOOK_HOST.test(url.hostname)){
+    url.hostname='www.facebook.com';
+    const keep=new URLSearchParams();
+    for(const key of ['story_fbid','id','fbid'])if(url.searchParams.has(key))keep.set(key,url.searchParams.get(key)!);
+    url.search=keep.toString();
+    url.pathname=url.pathname.replace(/\/groups\/([^/]+)\/permalink\//i,'/groups/$1/posts/').replace(/\/+$/,'')||'/';
+  }
+  return url.toString();
+}
+function sameUrlKey(value:unknown):string|null{
+  if(typeof value!=='string'||!value)return null;
+  try{return canonicalSourceUrl(value);}catch{return null;}
+}
+
+export interface ImportRow{
+  line:number;n:number|null;
+  title:string;titleGenerated:boolean;author:string;body:string;
+  sourceUrl:string|null;publishedAt:string|null;rubricSlug:string|null;rubricLabel:string|null;
+  media:string|null;complete:boolean|null;note:string|null;
+  images:{file:string|null;caption:string|null}[];
+  errors:string[];warnings:string[];
+  duplicate:{id:string|null;title:string;status:string;reason:string}|null;
+  action:'create'|'skip'|'error';
+}
+export interface ImportPreview{rows:ImportRow[];ignored:{line:number;text:string}[];counts:{create:number;skip:number;error:number}}
+
+function str(v:unknown):string|null{return typeof v==='string'?v.normalize('NFC'):null;}
+function cleanBody(v:string):string{return v.replace(/\r\n?/g,'\n').replace(/[ \t]+$/gm,'').trim();}
+/** A line made only of hashtags («#изнакурнож_история», «#белый_тезис.»): group labels, not part of the text. */
+const HASHTAG_LINE=/^(?:#[\p{L}\p{N}_]+[.,;:!]*\s*)+$/u;
+export function stripHashtagLines(body:string):{body:string;tags:string[]}{
+  const tags:string[]=[];
+  const kept=body.split('\n').filter(line=>{const t=line.trim();if(t&&HASHTAG_LINE.test(t)){tags.push(...(t.match(/#[\p{L}\p{N}_]+/gu)??[]));return false;}return true;});
+  return {body:kept.join('\n').replace(/\n{3,}/g,'\n\n').trim(),tags};
+}
+/** «#изнакурнож_история» → rubric labelled «История», when the record names no rubric of its own. */
+function rubricFromTags(tags:string[],rubrics:Map<string,string>):string|null{
+  for(const tag of tags){const word=tag.slice(1).toLowerCase().replace(/^изнакурнож_/u,'');for(const [slug,label] of rubrics)if(label.toLowerCase()===word)return slug;}
+  return null;
+}
+export function titleFromBody(body:string):string{
+  const first=body.split('\n').map(s=>s.trim()).find(Boolean)??'';
+  const sentence=(/^(.+?[.!?…])(?:\s|$)/u.exec(first)?.[1]??first).replace(/[.:;,]+$/u,'').trim();
+  if(sentence.length<=IMPORT_TITLE_FROM_BODY_MAX)return sentence;
+  const cut=sentence.slice(0,IMPORT_TITLE_FROM_BODY_MAX-1);
+  return (cut.includes(' ')?cut.slice(0,cut.lastIndexOf(' ')):cut).replace(/[\s,;:—-]+$/u,'')+'…';
+}
+function parseDate(v:unknown,warnings:string[]):string|null{
+  if(v===undefined||v===null||v==='')return null;
+  if(typeof v!=='string'){warnings.push('Дата не строка — не сохранена.');return null;}
+  const t=v.trim();
+  const ru=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(t);
+  const iso=ru?`${ru[3]}-${ru[2].padStart(2,'0')}-${ru[1].padStart(2,'0')}`:t;
+  const d=new Date(iso+'T00:00:00Z');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(iso)||Number.isNaN(d.getTime())||d.toISOString().slice(0,10)!==iso){warnings.push(`Дата «${t.slice(0,40)}» не распознана — не сохранена.`);return null;}
+  if(iso<'2004-01-01'||d.getTime()>Date.now()+86400000){warnings.push(`Дата ${iso} невозможна для поста — не сохранена.`);return null;}
+  return iso;
+}
+
+/** Validates one record. Problems that make a draft impossible are errors; the rest are warnings to check by hand. */
+function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):ImportRow{
+  const errors:string[]=[],warnings:string[]=[];
+  const row:ImportRow={line,n:null,title:'',titleGenerated:false,author:'',body:'',sourceUrl:null,publishedAt:null,rubricSlug:null,rubricLabel:null,media:null,complete:null,note:null,images:[],errors,warnings,duplicate:null,action:'error'};
+  if(!value||typeof value!=='object'||Array.isArray(value)){errors.push('Запись должна быть объектом { … }.');return row;}
+  const r=value as Record<string,unknown>;
+  let tags:string[]=[];
+  const unknown=Object.keys(r).filter(k=>!KNOWN_FIELDS.has(k));
+  if(unknown.length)warnings.push('Неизвестные поля пропущены: '+unknown.slice(0,6).join(', ')+'.');
+  if(typeof r.n==='number'&&Number.isSafeInteger(r.n))row.n=r.n;
+  const body=str(r.body);
+  if(body===null||!cleanBody(body)){errors.push(unknown.some(k=>/text|content|текст/i.test(k))?'Нет поля body (текст лежит в другом поле — исправь название).':'Нет текста (поле body).');}
+  else{
+    const stripped=stripHashtagLines(cleanBody(body));
+    row.body=stripped.body;tags=stripped.tags;
+    if(!row.body)errors.push('Кроме хэштегов, текста нет.');
+    else if(tags.length)warnings.push('Сняты хэштеги: '+[...new Set(tags)].slice(0,8).join(' ')+'.');
+  }
+  const author=str(r.author)?.trim()??'';
+  if(!author)errors.push('Не указан автор (поле author).');else row.author=author;
+  const title=str(r.title)?.replace(/\s+/g,' ').trim()??'';
+  row.titleGenerated=r.title_generated===true;
+  if(title)row.title=title;
+  else if(row.body){row.title=titleFromBody(row.body);row.titleGenerated=true;}
+  if(row.titleGenerated)warnings.push('Заголовок взят из первой фразы — придумай настоящий.');
+  if(r.source_url===undefined||r.source_url===null||r.source_url===''){warnings.push('Нет ссылки на оригинал: сверить и поймать повтор будет нечем.');}
+  else{
+    const raw=str(r.source_url)?.trim()??'';
+    try{
+      const u=new URL(raw);
+      if(u.protocol!=='https:'||u.username||u.password)throw new Error('scheme');
+      row.sourceUrl=canonicalSourceUrl(raw);
+      if(!FACEBOOK_HOST.test(u.hostname))warnings.push('Ссылка ведёт не на Facebook.');
+      else if(/^\/share\//.test(u.pathname))warnings.push('Короткая ссылка share: повтор по ней ловится ненадёжно, лучше прямая ссылка на пост.');
+      else if(!/\/groups\/[^/]+\/(posts|permalink)\/|story_fbid=/.test(u.pathname+u.search))warnings.push('Ссылка не похожа на пост в группе.');
+    }catch{errors.push('Ссылка на оригинал должна быть полной https-ссылкой.');}
+  }
+  row.publishedAt=parseDate(r.source_published_at,warnings);
+  if(!row.publishedAt&&(r.source_published_at==null||r.source_published_at===''))warnings.push('Нет даты публикации.');
+  const rubric=str(r.rubric_slug)?.trim()??'';
+  if(rubric&&rubrics.has(rubric)){row.rubricSlug=rubric;row.rubricLabel=rubrics.get(rubric)!;}
+  else if(rubric)warnings.push(`Рубрики «${rubric.slice(0,40)}» нет — выберешь при отправке.`);
+  if(!row.rubricSlug){const guess=rubricFromTags(tags,rubrics);if(guess){row.rubricSlug=guess;row.rubricLabel=rubrics.get(guess)!;warnings.push(`Рубрика «${row.rubricLabel}» — по хэштегу, проверь.`);}}
+  const media=str(r.media)?.trim()??'';
+  if(media&&!/^(нет|no|none|-)$/i.test(media))row.media=media.slice(0,200);
+  if(r.images!==undefined&&r.images!==null){
+    if(!Array.isArray(r.images))warnings.push('Поле images должно быть списком — фото не учтены.');
+    else{
+      const postId=postIdFromUrl(row.sourceUrl);
+      for(const [i,img] of r.images.entries()){
+        const o=img&&typeof img==='object'?img as Record<string,unknown>:{};
+        const file=str(o.file)?.trim()||null,caption=str(o.caption)?.replace(/\s+/g,' ').trim().slice(0,IMAGE_CAPTION_MAX)||null;
+        if(!file){warnings.push(`Фото ${i+1} не скачалось — добавь его вручную по оригиналу.`);row.images.push({file:null,caption});continue;}
+        const key=imageKey(file);
+        if(!key)warnings.push(`Имя файла «${file.slice(0,60)}» не по образцу <номер поста>_<порядок>.jpg — такой файл не привяжется.`);
+        else if(postId&&key.postId!==postId)warnings.push(`Файл ${file.slice(0,60)} назван по другому посту (${key.postId}) — привяжется к нему, а не к этому.`);
+        row.images.push({file,caption});
+      }
+      if(row.images.filter(x=>x.file).length>MEDIA_MAX_ACTIVE)warnings.push(`Фото больше ${MEDIA_MAX_ACTIVE} — в материал поместятся только первые ${MEDIA_MAX_ACTIVE}.`);
+    }
+  }
+  const expected=row.images.filter(x=>x.file).length;
+  if(expected)warnings.push(`Фото: ${expected}. Приложи ZIP с ними — они встанут в конец текста${row.images.some(x=>x.caption)?' с подписями':''}.`);
+  else if(row.media)warnings.push('В оригинале есть вложения ('+row.media+'). Приложи их ZIP-архивом или добавь вручную.');
+  if(expected&&!postIdFromUrl(row.sourceUrl))warnings.push('По ссылке не определить номер поста — фото к этому черновику не привяжутся автоматически.');
+  if(r.complete===false){row.complete=false;warnings.push('Текст неполный или обрезан — допиши по оригиналу.');}
+  else if(r.complete===true)row.complete=true;
+  const note=str(r.note)?.trim()??'';
+  if(note){row.note=note.slice(0,IMPORT_NOTE_MAX);warnings.push('Пометка: '+row.note);}
+  if(row.body&&row.title){
+    const norm=(v:string)=>v.toLowerCase().replace(/[\s.!?…:;,«»"]+/gu,' ').trim();
+    const first=row.body.split('\n').map(l=>l.trim()).find(l=>l&&!/^#\S+$/u.test(l))??'';
+    if(first&&norm(first)===norm(row.title))warnings.push('Заголовок повторяется первой строкой текста — убери её в черновике.');
+  }
+  if(row.body&&row.body.split('\n').some(l=>MEDIA_LINE.test(l.trim())))warnings.push('В тексте есть строка вида [[рис…]] — сайт примет её за иллюстрацию; поправь в черновике.');
+  if(!errors.length){
+    try{validateDraft({title:row.title,author:row.author,body:row.body,sourceUrl:row.sourceUrl,publishedAt:row.publishedAt,rightsStatus:'review'});}
+    catch(e){errors.push(e instanceof ArticleValidationError&&e.message!=='Проверь поля публикации.'?e.message:
+      row.title.length>250?'Заголовок длиннее 250 знаков.':row.author.length>150?'Имя автора длиннее 150 знаков.':row.body.length>200_000?'Текст длиннее 200 000 знаков.':'Поля не прошли проверку.');}
+  }
+  row.action=errors.length?'error':'create';
+  return row;
+}
+
+async function requireImporter(db:Reader,actorId:string){
+  const r=await db.execute({sql:"SELECT role FROM users WHERE id=? AND status='active'",args:[actorId]});
+  const role=r.rows[0]?.role;
+  if(!isRole(role)||!can(role,'article:import'))throw new ImportError(403,'Недостаточно прав.');
+}
+
+/** Duplicates are checked against every article, including removed ones: a text taken down on request is never re-imported. */
+async function markDuplicates(db:Reader,rows:ImportRow[]){
+  const existing=await db.execute("SELECT id,title,status,source_url FROM articles WHERE source_url IS NOT NULL");
+  const byUrl=new Map<string,{id:string;title:string;status:string}>();
+  for(const a of existing.rows){const k=sameUrlKey(a.source_url);if(k&&!byUrl.has(k))byUrl.set(k,{id:String(a.id),title:String(a.title),status:String(a.status)});}
+  const removals=await db.execute("SELECT source_url FROM removal_requests WHERE source_url IS NOT NULL AND status IN ('pending','reviewing','fulfilled')");
+  const removed=new Set(removals.rows.map(x=>sameUrlKey(x.source_url)).filter((x):x is string=>!!x));
+  const seenUrl=new Map<string,number>(),seenBody=new Map<string,number>();
+  for(const row of rows){
+    if(row.action!=='create')continue;
+    const bodyKey=row.body.replace(/\s+/g,' ').toLowerCase();
+    if(row.sourceUrl&&removed.has(row.sourceUrl)){row.duplicate={id:null,title:'',status:'removal',reason:'По этой ссылке есть заявление об изъятии — импорт запрещён.'};}
+    else if(row.sourceUrl&&byUrl.has(row.sourceUrl)){
+      const a=byUrl.get(row.sourceUrl)!;
+      row.duplicate={...a,reason:a.status==='removed'?'Материал по этой ссылке удалён по заявлению — повторно не импортируется.':'Этот пост уже есть в архиве.'};
+    }else if(row.sourceUrl&&seenUrl.has(row.sourceUrl)){row.duplicate={id:null,title:'',status:'batch',reason:`Повтор записи со строки ${seenUrl.get(row.sourceUrl)}.`};}
+    else if(seenBody.has(bodyKey)){row.duplicate={id:null,title:'',status:'batch',reason:`Тот же текст, что в записи со строки ${seenBody.get(bodyKey)}.`};}
+    else{
+      const same=await db.execute({sql:'SELECT id,title,status FROM articles WHERE body=? LIMIT 1',args:[row.body]});
+      const a=same.rows[0];
+      if(a)row.duplicate={id:String(a.id),title:String(a.title),status:String(a.status),reason:String(a.status)==='removed'?'Такой текст удалён по заявлению — повторно не импортируется.':'Такой текст уже есть в архиве.'};
+    }
+    if(row.duplicate)row.action='skip';
+    else{if(row.sourceUrl)seenUrl.set(row.sourceUrl,row.line);seenBody.set(bodyKey,row.line);}
+  }
+}
+
+export async function previewImport(db:Reader,actorId:string,text:unknown):Promise<ImportPreview>{
+  await requireImporter(db,actorId);
+  if(typeof text!=='string'||!text.trim())throw new ImportError(400,'Вставь текст с записями.');
+  if(new TextEncoder().encode(text).byteLength>IMPORT_MAX_BYTES)throw new ImportError(413,'Слишком большой объём. Раздели на части до 2 МБ.');
+  const parsed=parseImportText(text);
+  if(!parsed.items.length)throw new ImportError(400,'Не нашёл ни одной записи { … }. Нужен формат JSON Lines.');
+  if(parsed.items.length>IMPORT_MAX_ITEMS)throw new ImportError(413,`За раз можно не больше ${IMPORT_MAX_ITEMS} записей, а здесь ${parsed.items.length}.`);
+  const rubrics=new Map((await db.execute('SELECT slug,label FROM rubrics')).rows.map(r=>[String(r.slug),String(r.label)] as const));
+  const rows=parsed.items.map(item=>{
+    if(item.error){const row=checkRecord(null,item.line,rubrics);row.errors.splice(0,row.errors.length,item.error);return row;}
+    return checkRecord(item.value,item.line,rubrics);
+  });
+  await markDuplicates(db,rows);
+  const counts={create:0,skip:0,error:0};for(const r of rows)counts[r.action]++;
+  return {rows,ignored:parsed.ignored,counts};
+}
+
+function importDescription(row:ImportRow):string{
+  const parts=['Импорт из выгрузки, сверить с оригиналом.'];
+  if(row.titleGenerated)parts.push('Заголовок взят из первой фразы.');
+  if(row.complete===false)parts.push('Текст неполный.');
+  if(row.media)parts.push('Вложения в оригинале: '+row.media+'.');
+  if(row.images.length)parts.push(`Фото по выгрузке: ${row.images.length}, не скачано: ${row.images.filter(x=>!x.file).length}.`);
+  if(!row.sourceUrl)parts.push('Нет ссылки на оригинал.');
+  if(row.note)parts.push('Пометка: '+row.note);
+  return parts.join(' ').slice(0,1000);
+}
+
+export interface ImportResult{created:{id:string;title:string;postId:string|null}[];preview:ImportPreview}
+/**
+ * Creates private drafts owned by the importer, all or nothing. The client sends the number of drafts it
+ * showed; if the server now counts differently (another import ran, data changed), nothing is written.
+ */
+export async function commitImport(db:Writer,actorId:string,input:{text:unknown;rightsStatus:unknown;expectedCreate:unknown}):Promise<ImportResult>{
+  if(typeof input.rightsStatus!=='string'||!RIGHTS.has(input.rightsStatus))throw new ImportError(400,'Выбери основание для публикации.');
+  const tx=await db.transaction('write');
+  try{
+    const preview=await previewImport(tx,actorId,input.text);
+    if(preview.counts.create!==input.expectedCreate)throw new ImportError(409,'Состав изменился с момента проверки. Проверь записи ещё раз.');
+    if(!preview.counts.create)throw new ImportError(400,'Нечего импортировать: все записи с ошибками или уже есть.');
+    const created:ImportResult['created']=[];
+    for(const row of preview.rows){
+      if(row.action!=='create')continue;
+      const id=randomUUID();
+      await tx.execute({sql:`INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,source_url,source_published_at,rights_status,rubric_slug)
+        VALUES(?,?,?,?,?,?,?,?,?)`,args:[id,actorId,row.title,row.author,row.body,row.sourceUrl,row.publishedAt,input.rightsStatus,row.rubricSlug]});
+      await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'article.imported','article',?,?)",
+        args:[randomUUID(),actorId,id,importDescription(row)]});
+      created.push({id,title:row.title,postId:postIdFromUrl(row.sourceUrl)});
+    }
+    await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'import.batch','import',?,?)",
+      args:[randomUUID(),actorId,randomUUID(),`Создано черновиков: ${created.length}, пропущено: ${preview.counts.skip}, с ошибками: ${preview.counts.error}.`]});
+    await tx.commit();
+    return {created,preview};
+  }catch(e){await tx.rollback().catch(()=>{});throw e;}
+}
+
+export interface ImagePlanFile{name:string;articleId:string|null;title:string|null;postId:string|null;order:number;problem:string|null}
+/**
+ * Matches photo file names to the importer's own drafts by the post id in their source link.
+ * Only drafts the importer may still edit receive photos; anything else is explained, never guessed.
+ */
+export async function planImportImages(db:Reader,actorId:string,names:unknown):Promise<ImagePlanFile[]>{
+  await requireImporter(db,actorId);
+  if(!Array.isArray(names)||!names.length)throw new ImportError(400,'Не выбраны файлы.');
+  if(names.length>IMPORT_IMAGES_MAX_NAMES)throw new ImportError(413,`За раз не больше ${IMPORT_IMAGES_MAX_NAMES} файлов.`);
+  const mine=await db.execute({sql:'SELECT id,title,status,source_url FROM articles WHERE submitter_id=? AND source_url IS NOT NULL',args:[actorId]});
+  const byPost=new Map<string,{id:string;title:string;status:string}[]>();
+  for(const a of mine.rows){const id=postIdFromUrl(sameUrlKey(a.source_url));if(!id)continue;const list=byPost.get(id)??[];list.push({id:String(a.id),title:String(a.title),status:String(a.status)});byPost.set(id,list);}
+  const seen=new Set<string>();
+  return names.map(raw=>{
+    const name=typeof raw==='string'?raw.slice(0,200):'';
+    const key=imageKey(name);
+    const file:ImagePlanFile={name,articleId:null,title:null,postId:key?.postId??null,order:key?.order??0,problem:null};
+    if(!key){file.problem='Имя не по образцу <номер поста>_<порядок>.jpg.';return file;}
+    const stem=(key.postId+'_'+key.order).toLowerCase();
+    if(seen.has(stem)){file.problem='Второй файл с тем же номером поста и порядком — пропущен.';return file;}
+    seen.add(stem);
+    const list=byPost.get(key.postId)??[];
+    const editable=list.filter(a=>['draft','changes_requested'].includes(a.status));
+    if(!list.length)file.problem='Нет твоего материала с таким номером поста в ссылке.';
+    else if(editable.length>1)file.problem='Номер поста есть в нескольких черновиках — добавь вручную.';
+    else if(!editable.length){file.problem='Материал уже отправлен или опубликован — фото добавляй через правку.';file.title=list[0].title;}
+    else{file.articleId=editable[0].id;file.title=editable[0].title;}
+    return file;
+  }).sort((a,b)=>Number(!a.postId)-Number(!b.postId)||(a.postId??'').localeCompare(b.postId??'')||a.order-b.order||a.name.localeCompare(b.name));
+}
+
+/**
+ * Stores one compressed photo in a draft and puts its mark at the end of the text unless the text
+ * already refers to it. Safe to repeat: the same file is recognised by its hash and not added twice.
+ */
+export async function attachImportImage(db:Writer,actorId:string,articleId:string,bytes:Uint8Array,caption:unknown):Promise<{seq:number;duplicate:boolean;markAdded:boolean}>{
+  await requireImporter(db,actorId);
+  const text=typeof caption==='string'?caption.normalize('NFC').replace(/\s+/g,' ').trim():'';
+  if(text.length>IMAGE_CAPTION_MAX||text.includes('\0'))throw new MediaError(400,'Подпись: не более 300 символов.');
+  const {item,duplicate}=await uploadMedia(db,actorId,articleId,bytes);
+  const tx=await db.transaction('write');
+  try{
+    if(text&&!item.caption)await tx.execute({sql:'UPDATE media_files SET caption=? WHERE id=? AND article_id=?',args:[text,item.id,articleId]});
+    const a=(await tx.execute({sql:"SELECT body,version,title,rubric_slug FROM articles WHERE id=? AND submitter_id=? AND status IN ('draft','changes_requested')",args:[articleId,actorId]})).rows[0];
+    if(!a)throw new MediaError(409,'Материал сейчас нельзя редактировать.');
+    const body=String(a.body),refs=referencedMedia(body);
+    let markAdded=false;
+    if(!refs.includes('#'+item.seq)&&!refs.includes(item.id)){
+      const last=body.split('\n').pop()??'';
+      const next=body+(tokenId(last.trim())?'\n':'\n\n')+mediaToken(item.seq);
+      const version=Number(a.version);
+      const r=await tx.execute({sql:"UPDATE articles SET body=?,version=version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND version=?",args:[next,articleId,version]});
+      if(r.rowsAffected!==1)throw new MediaError(409,'Материал изменился. Повтори загрузку.');
+      await tx.execute({sql:'INSERT INTO article_revisions(id,article_id,version,editor_id,title,body,rubric_slug) VALUES(?,?,?,?,?,?,?)',args:[randomUUID(),articleId,version+1,actorId,a.title,next,a.rubric_slug]});
+      markAdded=true;
+    }
+    await tx.commit();
+    return {seq:item.seq,duplicate,markAdded};
+  }catch(e){await tx.rollback().catch(()=>{});throw e;}
+}

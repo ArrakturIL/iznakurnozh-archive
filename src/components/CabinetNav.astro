@@ -10,8 +10,9 @@ const {account,currentPath} = Astro.props;
 const editor = !!account && can(account.role,'article:review');
 const admin = !!account && can(account.role,'user:manage');
 const pages = !!account && can(account.role,'pages:edit');
+const importer = !!account && can(account.role,'article:import');
 const sections = [
-  {id:'mine',heading:'Моё дело',links:[{url:'/cabinet/profile',text:'Профиль'},{url:'/cabinet',text:'Мои материалы'},{url:'/cabinet/new',text:'Новый материал'}]},
+  {id:'mine',heading:'Моё дело',links:[{url:'/cabinet/profile',text:'Профиль'},{url:'/cabinet',text:'Мои материалы'},{url:'/cabinet/new',text:'Новый материал'},...(importer?[{url:'/cabinet/import',text:'Импорт'}]:[])]},
   ...(editor ? [{id:'editorial',heading:'Редакция',links:[
     {url:'/cabinet/admin',text:'Сводка'},{url:'/cabinet/moderation',text:'На проверке'},{url:'/cabinet/removals',text:'Изъятия'},
     ...(admin ? [{url:'/cabinet/appeals',text:'Обжалования'}] : [])
