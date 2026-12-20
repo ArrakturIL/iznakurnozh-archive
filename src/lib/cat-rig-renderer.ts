@@ -108,41 +108,22 @@ function mesh(gl:WebGLRenderingContext,art:HTMLImageElement,flow:HTMLImageElemen
   };
 }
 
-function canvas2D(canvas:HTMLCanvasElement,art:HTMLImageElement):CatRenderer|undefined {
-  const ctx=canvas.getContext('2d');
-  if(!ctx)return;
-  const pose=(key:string,alpha:number)=>{
-    const i=POSE_INDEX[key], n=canvas.width;
-    ctx.globalAlpha=alpha;
-    ctx.drawImage(art,(i%ART_COLUMNS)*SIZE,Math.floor(i/ART_COLUMNS)*SIZE,SIZE,SIZE,0,0,n,n);
-  };
-  return {kind:'canvas',draw(p,edge){
-    const n=canvas.width;
-    ctx.clearRect(0,0,n,n);ctx.globalCompositeOperation='lighter';
-    pose(p.from,1-p.mix);pose(p.to,p.mix);
-    ctx.globalCompositeOperation='source-over';
-    if(p.blink)pose('eyes',p.blink);
-    ctx.globalAlpha=1;
-    if(edge!==null){
-      const fade=ctx.createLinearGradient(edge/SIZE*n,0,(edge+100)/SIZE*n,0);
-      fade.addColorStop(0,'transparent');fade.addColorStop(1,'black');
-      ctx.globalCompositeOperation='destination-in';ctx.fillStyle=fade;ctx.fillRect(0,0,n,n);
-      ctx.globalCompositeOperation='source-over';
-    }
-  },dispose(){}};
-}
 export async function makeCatRenderer(canvas:HTMLCanvasElement,abort:AbortSignal):Promise<CatRenderer|undefined> {
   if(abort.aborted)return;
   const [art,flow]=await Promise.all([load('art.webp'),load('motion.png')]);
   if(abort.aborted)return;
   const gl=canvas.getContext('webgl',{alpha:true,premultipliedAlpha:false,antialias:false});
+  const software = async (target:HTMLCanvasElement) => {
+    const {catSoftware}=await import('./cat-rig-software');
+    return abort.aborted ? undefined : catSoftware(target,art,flow);
+  };
   if(gl) {
     try {return mesh(gl,art,flow);} catch {
       gl.getExtension('WEBGL_lose_context')?.loseContext();
       const fallback=canvas.cloneNode(false) as HTMLCanvasElement;
       canvas.replaceWith(fallback);
-      return canvas2D(fallback,art);
+      return software(fallback);
     }
   }
-  return canvas2D(canvas,art);
+  return software(canvas);
 }

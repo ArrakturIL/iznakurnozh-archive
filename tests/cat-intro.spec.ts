@@ -112,3 +112,19 @@ for (const width of [375,1280]) {
     }
   });
 }
+
+test('without WebGL the software mesh still advances through the turn and speaks',async({page})=>{
+  await page.setViewportSize({width:375,height:840});
+  await page.addInitScript(()=>{
+    const context=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type:string,...args:unknown[]){
+      if(type==='webgl'||type==='webgl2'||type==='experimental-webgl')return null;
+      return Reflect.apply(context,this,[type,...args]);
+    } as typeof context;
+  });
+  await page.goto('/');
+  await expect(overlay(page)).toHaveAttribute('data-cat-renderer','canvas',{timeout:15_000});
+  await expect(overlay(page)).toHaveAttribute('data-cat-phase','turn',{timeout:20_000});
+  await expect(bubble(page)).toHaveClass(/cat-intro__bubble--on/,{timeout:20_000});
+  await expect(overlay(page)).toHaveCount(0,{timeout:35_000});
+});
