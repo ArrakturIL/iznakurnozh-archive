@@ -5,7 +5,7 @@
 ## Production
 
 - [Рабочий сайт](https://iznakurnozh-archive.vercel.app): `main` = `73542a8` ([PR #67](https://github.com/ArrakturIL/iznakurnozh-archive/pull/67)); импорт одним потоком ([PR #63](https://github.com/ArrakturIL/iznakurnozh-archive/pull/63)) в production (деплой READY 20.12).
-- Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих последняя — `0015_contact_messages` (20.12, workflow «Turso migration», [Production](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50610253215)). `/archive/r/sociology` отдаёт 200.
+- Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих последняя — `0016_visit_counter` (20.12, workflow «Turso migration», [Production](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50610253215)). `/archive/r/sociology` отдаёт 200.
 - Production-база: 20.12 тестовый импорт удалён по просьбе владельца ([запуск](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50564174936)); потом владелец импортировал 9 постов заново (черновики; на проверку — кнопкой на странице импорта, PR #63). Автоматического доступа к Facebook нет.
 - Работают каталог с девятью рубриками, авторские досье, статьи, регистрация и кабинет. Иллюстрации, правка «О проекте», правки и отзыв статей выпущены ранее. Детали миграций и приёмки: [рубрики, иллюстрации и страницы](docs/qa/2026-12-rubrics-media-pages.md), [редактор и показ иллюстраций](docs/qa/2026-12-article-view-polish.md), [редактирование материалов](docs/qa/2026-12-edits-and-fixes.md).
 - [QA #42](https://github.com/ArrakturIL/iznakurnozh-archive/pull/42): даты, пустая выдача, доступность, гостевой вход и иллюстрации. [Экономия CI и Vercel #23](docs/qa/2026-12-ci-economy.md) и [финальный этап прежнего дизайн-аудита #44](https://github.com/ArrakturIL/iznakurnozh-archive/pull/44) в production. Аудит 30.11: [доказательства](docs/qa/2026-12-design-qa.md).
@@ -26,7 +26,7 @@
 
 ## 20.12: счётчик посетителей ([PR #70](https://github.com/ArrakturIL/iznakurnozh-archive/pull/70))
 
-- Подвал: «Учёт посетителей: сегодня N · всего M», в «Технике» — 14 суток. Без cookie и сторонних сервисов ([docs/visit-counter.md](docs/visit-counter.md)). Merge и миграция `0016_visit_counter` (Preview → Production) — с «да» владельца 20.12; пока миграции нет, сайт работает без счётчика.
+- В production с 20.12: подвал «Учёт посетителей: сегодня N · всего M», в «Технике» — 14 суток. Без cookie и сторонних сервисов ([docs/visit-counter.md](docs/visit-counter.md)). `0016_visit_counter` применена через Actions на [Preview](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50618972514) и [Production](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50619053806); строка в подвале на рабочем сайте видна.
 
 ## 20.12: импорт материалов (production)
 
