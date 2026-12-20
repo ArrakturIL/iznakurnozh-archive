@@ -158,6 +158,12 @@ test('editor compresses JPEG, uploads, inserts two figures and publishes through
       await expect.poll(async()=>publicPage.locator('figure img').evaluateAll(imgs=>imgs.every(img=>(img as HTMLImageElement).naturalWidth>0))).toBe(true);
       await capture(publicPage.locator('article.case'),'test-results/screenshots/media-public-'+width+'-'+theme+'.jpg');
     }
+    await publicPage.goto('/archive');
+    const card=publicPage.locator('.post-card').filter({has:publicPage.locator('.post-card__photo')}).first();
+    await expect(card.locator('.post-card__photo img')).toHaveAttribute('src',/^\/media\/[0-9a-f]{64}\.webp$/);
+    await expect(card.locator('.post-card__photos')).toHaveText('2 фото');
+    await expect.poll(async()=>card.locator('.post-card__photo img').evaluate(img=>(img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(publicPage.locator('.post-card__excerpt').filter({hasText:'[[рис'})).toHaveCount(0);
     const response=await guest.request.get(imageUrl);
     expect(response.status()).toBe(200);expect(response.headers()['cache-control']).toBe('public, max-age=3600');
     const article=(await (await page.request.get('/api/articles/'+id)).json()).article;

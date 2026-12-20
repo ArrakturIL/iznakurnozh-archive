@@ -1,5 +1,6 @@
 /** Public article queries; author signatures follow explicitly linked profiles only. */
 import type { Client } from '@libsql/client';
+import { referencedMedia, resolveMediaRef } from '../lib/media.ts';
 
 export interface PublishedArticle {
   rubricSlug: string | null;
@@ -11,7 +12,11 @@ export interface PublishedArticle {
   sourceUrl: string | null;
   sourcePublishedAt: string | null;
   publishedAt: string;
+  /** Lists only: the first photo the text shows, and how many photos it shows. */
+  cover?: ArticleCover | null;
+  photoCount?: number;
 }
+export interface ArticleCover { sha: string; width: number; height: number; alt: string }
 const authorName = "CASE WHEN au.linked_user_id IS NOT NULL AND u.status='active' " +
   "AND p.hidden_by_staff_at IS NULL THEN coalesce(nullif(p.display_name,''),u.login) " +
   "ELSE a.attributed_author_name END";
@@ -33,6 +38,34 @@ function project(row: Record<string, unknown>): PublishedArticle {
     sourcePublishedAt: row.source_published_at === null ? null : String(row.source_published_at),
     publishedAt: String(row.published_at),
   };
+}
+/**
+ * Cover = the first photo the published text actually shows (same rule as public media serving:
+ * live, not part of a pending edit, referenced by a mark). Pictures never become visible by being listed.
+ */
+export async function withCovers(db: Pick<Client,'execute'>, articles: PublishedArticle[]): Promise<PublishedArticle[]> {
+  if (!articles.length) return articles;
+  const res = await db.execute({
+    sql: `SELECT id,article_id,seq,sha256,width,height,alt FROM media_files
+      WHERE deleted_at IS NULL AND pending_edit_id IS NULL AND article_id IN (${articles.map(() => '?').join(',')})`,
+    args: articles.map(a => a.id),
+  });
+  const byArticle = new Map<string, {id:string;seq:number;sha:string;width:number;height:number;alt:string}[]>();
+  for (const row of res.rows) {
+    const list = byArticle.get(String(row.article_id)) ?? [];
+    list.push({id:String(row.id),seq:Number(row.seq),sha:String(row.sha256),width:Number(row.width),height:Number(row.height),alt:String(row.alt ?? '')});
+    byArticle.set(String(row.article_id), list);
+  }
+  return articles.map(article => {
+    const items = byArticle.get(article.id) ?? [];
+    const shown: typeof items = [];
+    for (const ref of referencedMedia(article.body)) {
+      const item = resolveMediaRef(ref, items);
+      if (item && !shown.includes(item)) shown.push(item);
+    }
+    const first = shown[0];
+    return {...article, photoCount: shown.length, cover: first ? {sha:first.sha,width:first.width,height:first.height,alt:first.alt} : null};
+  });
 }
 export async function listPublishedArticles(
   db: Pick<Client,'execute'>, limit = 100,

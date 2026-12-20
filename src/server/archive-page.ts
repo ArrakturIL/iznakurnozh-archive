@@ -1,5 +1,5 @@
 import {database} from './db.ts';
-import {listRubrics,publicArchiveEnabled,searchPublishedArticles} from './public-articles.ts';
+import {listRubrics,publicArchiveEnabled,searchPublishedArticles,withCovers} from './public-articles.ts';
 
 export async function loadArchive(url: URL, canonicalSlug?: string) {
   const enabled = publicArchiveEnabled();
@@ -22,7 +22,7 @@ export async function loadArchive(url: URL, canonicalSlug?: string) {
         query,
         year,
         order: url.searchParams.get('sort') === 'old' ? 'old' : 'new',
-      });
+      }).then(list => withCovers(database(), list));
     } catch { unavailable = true; }
   }
   const current = rubrics.find(r => r.slug === selected);

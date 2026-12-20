@@ -73,6 +73,8 @@ jobs:
         run: node --experimental-strip-types --test tests/backend/article-view-polish.test.mjs
       - name: Test editable site pages, escaping and revision audit
         run: node --experimental-strip-types --test tests/backend/site-pages.test.mjs
+      - name: Test card excerpts and photo covers on fresh SQLite
+        run: node --experimental-strip-types --test tests/backend/previews.test.mjs
       - name: Test bulk import of drafts on fresh SQLite
         run: node --experimental-strip-types --test tests/backend/import.test.mjs
       - name: Test matching of import photos to records

@@ -6,7 +6,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import HutMark from '../components/HutMark/HutMark.astro';
 import '../styles/home.css';
 import { database } from '../server/db';
-import { countPublishedArchive, listPublishedArticles, publicArchiveEnabled } from '../server/public-articles';
+import { countPublishedArchive, listPublishedArticles, publicArchiveEnabled, withCovers } from '../server/public-articles';
 import { publicSitePage } from '../server/site-page-service';
 import { getActiveAccount } from '../server/account-service';
 import { sessionCookieValue } from '../server/http';
@@ -24,7 +24,7 @@ let totals = { documents: 0, authors: 0 };
 if (enabled) {
   try {
     const db = database();
-    [articles, totals] = await Promise.all([listPublishedArticles(db, 12), countPublishedArchive(db)]);
+    [articles, totals] = await Promise.all([listPublishedArticles(db, 12).then(list => withCovers(db, list)), countPublishedArchive(db)]);
   }
   catch { unavailable = true; }
 }
