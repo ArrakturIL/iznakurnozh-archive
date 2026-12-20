@@ -30,7 +30,7 @@
 
 .import-summary-line{margin:0;font:13px/1.4 var(--f-mono);color:var(--muted)}
 .import-filters{display:flex;flex-wrap:wrap;gap:8px}
-.import-filter{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font:600 14px/1 var(--f-body);cursor:pointer}
+.import-filter{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font:600 14px/1 var(--f-body);cursor:pointer}
 .import-filter span{font:12px/1 var(--f-mono);color:var(--muted)}
 .import-filter[aria-pressed='true']{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .import-filter[aria-pressed='true'] span{color:inherit}
@@ -59,6 +59,7 @@
 .import-row__links{display:flex;flex-wrap:wrap;gap:4px 16px;margin:8px 0 0;font-size:14px}
 .import-row__text{white-space:pre-wrap;margin-top:8px;max-height:320px;overflow-y:auto;font-size:15px;line-height:1.55;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px}
 .import-ignored-box summary{cursor:pointer;font:13px/1.4 var(--f-mono);color:var(--muted)}
+.import summary{box-sizing:border-box;min-height:44px;max-width:100%;align-content:center}
 .import-ignored{font:13px/1.5 var(--f-mono);color:var(--muted);overflow-wrap:anywhere}
 
 .import-commit{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px;margin:0 -24px -24px;padding:16px 24px;background:var(--surface);border-top:1px solid var(--line);border-radius:0 0 8px 8px;box-shadow:0 -8px 16px -12px rgb(0 0 0 / .25)}
@@ -78,8 +79,6 @@
   .import-row__main{grid-column:1/-1;grid-row:2}
   .import-commit{position:static;box-shadow:none;margin:0 -16px -18px;padding:14px 16px}
   .import-commit__actions,.import-commit__actions .ui-button,.import-source__foot>.ui-button{width:100%}
-  .import-file{grid-template-columns:auto minmax(0,1fr) auto}
-  .import-file__note{grid-column:2;grid-row:2}
   .import-pending .ui-button{width:100%}
 }
 .import-commit__actions{align-items:center;flex-wrap:wrap;justify-content:flex-end}
@@ -87,12 +86,13 @@
 
 /* Selected files: one row per source, removable. */
 .import-files{list-style:none;margin:0;padding:0;display:grid;gap:8px}
-.import-file{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:4px 12px;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-width:0}
-.import-file__kind{font:600 11px/1 var(--f-mono);letter-spacing:.08em;padding:5px 6px;border-radius:3px;background:var(--ink);color:var(--surface)}
-.import-file__name{font:14px/1.4 var(--f-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.import-file__note{font:12px/1.4 var(--f-mono);color:var(--muted);white-space:nowrap}
-.import-file__remove{grid-row:1/span 2;grid-column:-2}
-.import-paste summary,.import-paste>summary{cursor:pointer;font:13px/1.4 var(--f-mono);color:var(--muted);width:max-content;max-width:100%}
+/* File notes may contain arbitrary archive paths; never let them determine a column's width. */
+.import-file{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"kind name remove" ". note remove";align-items:center;gap:4px 12px;padding:8px 8px 8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);min-width:0}
+.import-file__kind{grid-area:kind;font:600 11px/1 var(--f-mono);letter-spacing:.08em;padding:5px 6px;border-radius:3px;background:var(--ink);color:var(--surface)}
+.import-file__name{grid-area:name;min-width:0;font:14px/1.4 var(--f-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.import-file__note{grid-area:note;min-width:0;font:12px/1.4 var(--f-mono);color:var(--muted);overflow-wrap:anywhere}
+.import-file__remove{grid-area:remove}
+.import-paste summary{cursor:pointer;font:13px/1.4 var(--f-mono);color:var(--muted);width:max-content;max-width:100%}
 .import-paste[open]{display:grid;gap:10px}
 .import-source__foot>.ui-button{min-width:200px}
 
@@ -101,6 +101,12 @@
 .import-thumb{display:grid;place-items:center;width:52px;height:52px;border-radius:4px;overflow:hidden;border:1px solid var(--line);background:var(--bg);font:12px/1 var(--f-mono);color:var(--muted)}
 .import-thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .import-thumb--more{font-weight:700;color:var(--ink)}
+@media(max-width:640px){
+  .import-file{gap:4px 8px}
+  /* Seven items fill 4 + 3 slots rather than leaving “+N” on its own row. */
+  .import-row__photos:has(> .import-thumb--more){display:grid;grid-template-columns:repeat(4,minmax(0,52px))}
+  .import-row__photos .import-thumb{max-width:100%}
+}
 .import-note--ok{color:var(--ink)}
 
 /* Run log: the ЭВМ «Алдан» terminal, one line per draft, a text meter for photos. */
