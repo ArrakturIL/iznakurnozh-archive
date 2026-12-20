@@ -4,8 +4,8 @@
 
 ## Production
 
-- [Рабочий сайт](https://iznakurnozh-archive.vercel.app): `main` = `63f20eb` ([PR #64](https://github.com/ArrakturIL/iznakurnozh-archive/pull/64)); импорт одним потоком ([PR #63](https://github.com/ArrakturIL/iznakurnozh-archive/pull/63)) в production (деплой READY 20.12).
-- Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих последняя — `0014_facebook_authors` (20.12, workflow «Turso migration»); `0015` ждёт «да» владельца. `/archive/r/sociology` отдаёт 200.
+- [Рабочий сайт](https://iznakurnozh-archive.vercel.app): `main` = `73542a8` ([PR #67](https://github.com/ArrakturIL/iznakurnozh-archive/pull/67)); импорт одним потоком ([PR #63](https://github.com/ArrakturIL/iznakurnozh-archive/pull/63)) в production (деплой READY 20.12).
+- Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих последняя — `0015_contact_messages` (20.12, workflow «Turso migration», [Production](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50610253215)). `/archive/r/sociology` отдаёт 200.
 - Production-база: 20.12 тестовый импорт удалён по просьбе владельца ([запуск](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50564174936)); потом владелец импортировал 9 постов заново (черновики; на проверку — кнопкой на странице импорта, PR #63). Автоматического доступа к Facebook нет.
 - Работают каталог с девятью рубриками, авторские досье, статьи, регистрация и кабинет. Иллюстрации, правка «О проекте», правки и отзыв статей выпущены ранее. Детали миграций и приёмки: [рубрики, иллюстрации и страницы](docs/qa/2026-12-rubrics-media-pages.md), [редактор и показ иллюстраций](docs/qa/2026-12-article-view-polish.md), [редактирование материалов](docs/qa/2026-12-edits-and-fixes.md).
 - [QA #42](https://github.com/ArrakturIL/iznakurnozh-archive/pull/42): даты, пустая выдача, доступность, гостевой вход и иллюстрации. [Экономия CI и Vercel #23](docs/qa/2026-12-ci-economy.md) и [финальный этап прежнего дизайн-аудита #44](https://github.com/ArrakturIL/iznakurnozh-archive/pull/44) в production. Аудит 30.11: [доказательства](docs/qa/2026-12-design-qa.md).
@@ -22,7 +22,7 @@
 
 - [PR #64](https://github.com/ArrakturIL/iznakurnozh-archive/pull/64) в `main`: «Управление → Страницы» — карточки с «где на сайте» и кнопкой, на телефоне без поломки.
 - [PR #65](https://github.com/ArrakturIL/iznakurnozh-archive/pull/65): обложка карточки — первое показанное фото, «N фото», отрывки без `[[рис. N]]`.
-- «Связь с нами» ([PR #66](https://github.com/ArrakturIL/iznakurnozh-archive/pull/66)): форма `/contact` (ссылка в подвале), сообщения в базе, читают admin и superuser в «Управление → Сообщения», удаление насовсем. Нужна миграция `0015_contact_messages`; без неё форма пишет «не подключена». На Preview/Production не применена — ждёт «да» владельца. [docs/contact.md](docs/contact.md).
+- «Связь с нами» ([PR #66](https://github.com/ArrakturIL/iznakurnozh-archive/pull/66)): форма `/contact` (ссылка в подвале), сообщения в базе, читают admin и superuser в «Управление → Сообщения», удаление насовсем. Миграция `0015_contact_messages` применена на Preview и Production 20.12 (с «да» владельца); форма на рабочем сайте включена. [docs/contact.md](docs/contact.md).
 
 ## 20.12: импорт материалов (production)
 
