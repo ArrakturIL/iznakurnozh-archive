@@ -41,7 +41,7 @@ test('the owner sees actual aggregate data and no account data or synthetic prov
   assert.equal(snapshot.checkedAt,now.toISOString());
   assert.deepEqual(snapshot.release,{environment:'preview',sha:'a'.repeat(40)});
   assert.ok(snapshot.database.logicalBytes>=4096);
-  assert.equal(snapshot.migration.version,'0012_server_errors');
+  assert.equal(snapshot.migration.version,readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort().pop().replace(/\.sql$/,''),'latest applied migration');
   assert.equal(snapshot.tableCounts.find(x=>x.table==='users').count,4);
   assert.equal(snapshot.tableCounts.length,23);
   assert.deepEqual(snapshot.media,{activeBytes:3,activeFiles:1,removedBytes:3,removedFiles:1,limitBytes:4000000000});

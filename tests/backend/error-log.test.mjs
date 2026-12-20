@@ -106,5 +106,5 @@ test('the owner dashboard reports today, last 7 days and the latest distinct fai
   assert.equal(snapshot.errors.today, 3);
   assert.equal(snapshot.errors.week, 5);
   assert.deepEqual(snapshot.errors.recent.map(r => [r.route, r.count]), [['/a', 3], ['/b', 2]]);
-  assert.equal(snapshot.migration.version, '0012_server_errors');
+  assert.equal(snapshot.migration.version, readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort().pop().replace(/\.sql$/,''), 'latest applied migration');
 });

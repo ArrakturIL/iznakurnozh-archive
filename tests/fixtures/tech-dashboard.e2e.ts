@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { readdirSync } from 'node:fs';
+// The fixture applies every migration; the dashboard shows the newest one.
+const latestMigration=readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort().pop()!.replace(/\.sql$/,'');
 
 const site='https://localhost:4322';
 
@@ -25,7 +28,7 @@ test('only the owner can open the technical dashboard; figures are legible on mo
         await expect(overview.getByRole('link',{name:'Ошибки сегодня (UTC)'})).toHaveAttribute('href','#tech-errors');
         await expect(overview.getByText('Нет данных',{exact:true})).toHaveCount(2);
         await expect(snapshot.getByRole('heading',{name:'База данных'})).toBeVisible();
-        await expect(snapshot.getByText('0012_server_errors',{exact:true})).toBeVisible();
+        await expect(snapshot.getByText(latestMigration,{exact:true})).toBeVisible();
         await expect(snapshot.getByText('Тестовый сайт',{exact:true})).toBeVisible();
         await expect(snapshot.getByRole('link',{name:'a'.repeat(40)})).toBeVisible();
         const vercel=snapshot.getByRole('region',{name:'Vercel',exact:true});
