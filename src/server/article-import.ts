@@ -185,7 +185,8 @@ function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):Impor
   row.publishedAt=parseDate(r.source_published_at,warnings);
   if(!row.publishedAt&&(r.source_published_at==null||r.source_published_at===''))warnings.push('Нет даты публикации.');
   const rubric=str(r.rubric_slug)?.trim()??'';
-  if(rubric&&rubrics.has(rubric)){row.rubricSlug=rubric;row.rubricLabel=rubrics.get(rubric)!;}
+  const byLabel=rubric?[...rubrics].find(([,label])=>label.toLowerCase()===rubric.toLowerCase())?.[0]:undefined;
+  if(rubric&&(rubrics.has(rubric.toLowerCase())||byLabel)){row.rubricSlug=rubrics.has(rubric.toLowerCase())?rubric.toLowerCase():byLabel!;row.rubricLabel=rubrics.get(row.rubricSlug)!;}
   else if(rubric)warnings.push(`Рубрики «${rubric.slice(0,40)}» нет — выберешь при отправке.`);
   if(!row.rubricSlug){const guess=rubricFromTags(tags,rubrics);if(guess){row.rubricSlug=guess;row.rubricLabel=rubrics.get(guess)!;warnings.push(`Рубрика «${row.rubricLabel}» — по хэштегу, проверь.`);}}
   const media=str(r.media)?.trim()??'';
@@ -383,34 +384,46 @@ export async function attachImportImage(db:Writer,actorId:string,articleId:strin
   }catch(e){await tx.rollback().catch(()=>{});throw e;}
 }
 
-export interface ImportSubmitResult{id:string;title:string;ok:boolean;error:string|null}
+export interface ImportSubmitResult{id:string;title:string;ok:boolean;status:'published'|'submitted'|null;error:string|null}
+const PUBLISH_NOTE='Опубликовано при импорте.';
 /**
- * Sends the importer's own imported drafts to the review queue. Unlike an author's submission the rubric may be
- * empty: the reviewer sets it (as hashtags in the group were optional). Photo marks are still checked. A draft that
- * fails stays a draft and says why; nothing else is rolled back.
+ * Publishes the importer's own imported drafts at once (owner's decision 20.12: imports skip the review queue).
+ * The importer already checked them on the import page and confirmed the rights; a record imported with
+ * «нужно уточнить права» goes to the review queue instead. The rubric may be empty. Photo marks are still checked.
+ * A draft that fails stays a draft and says why; nothing else is rolled back.
  */
-export async function submitImported(db:Writer,actorId:string,ids:unknown):Promise<ImportSubmitResult[]>{
+export async function publishImported(db:Writer,actorId:string,ids:unknown):Promise<ImportSubmitResult[]>{
   await requireImporter(db,actorId);
   if(!Array.isArray(ids)||!ids.length||ids.length>IMPORT_MAX_ITEMS||!ids.every(x=>typeof x==='string'&&/^[a-f0-9-]{36}$/i.test(x)))throw new ImportError(400,'Неверный список материалов.');
   const out:ImportSubmitResult[]=[];
   for(const id of new Set(ids as string[])){
     const tx=await db.transaction('write');
     try{
-      const a=(await tx.execute({sql:`SELECT title,body,status,version,rubric_slug FROM articles WHERE id=? AND submitter_id=? AND ${IMPORTED_ARTICLE}`,args:[id,actorId]})).rows[0];
+      const a=(await tx.execute({sql:`SELECT title,body,status,version,rubric_slug,rights_status FROM articles WHERE id=? AND submitter_id=? AND ${IMPORTED_ARTICLE}`,args:[id,actorId]})).rows[0];
       if(!a)throw new ImportError(404,'Нет среди твоих импортированных материалов.');
-      if(!['draft','changes_requested'].includes(String(a.status)))throw new ImportError(409,'Уже на проверке или опубликован.');
+      if(!['draft','changes_requested'].includes(String(a.status)))throw new ImportError(409,'Уже опубликован или на проверке.');
       await validateRubric(tx,a.rubric_slug);
       const problem=await validateMediaReferences(tx,id,String(a.body));
       if(problem)throw new ArticleValidationError(problem);
-      const r=await tx.execute({sql:`UPDATE articles SET status='submitted',submitted_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1
-        WHERE id=? AND submitter_id=? AND version=? AND status IN ('draft','changes_requested')`,args:[id,actorId,Number(a.version)]});
+      const publish=['own','permission'].includes(String(a.rights_status));
+      const r=await tx.execute({sql:publish
+        ?`UPDATE articles SET status='published',submitted_at=coalesce(submitted_at,strftime('%Y-%m-%dT%H:%M:%fZ','now')),published_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),
+          rights_verified_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),rights_verified_by=?,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1
+          WHERE id=? AND submitter_id=? AND version=? AND status IN ('draft','changes_requested')`
+        :`UPDATE articles SET status='submitted',submitted_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),version=version+1
+          WHERE id=? AND submitter_id=? AND version=? AND status IN ('draft','changes_requested')`,
+        args:publish?[actorId,id,actorId,Number(a.version)]:[id,actorId,Number(a.version)]});
       if(r.rowsAffected!==1)throw new ImportError(409,'Материал изменился. Повтори.');
+      if(publish){
+        await tx.execute({sql:"INSERT INTO reviews(id,article_id,moderator_id,decision,reason) VALUES(?,?,?,'approved',?)",args:[randomUUID(),id,actorId,PUBLISH_NOTE]});
+        await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'article.approved','article',?,?)",args:[randomUUID(),actorId,id,PUBLISH_NOTE]});
+      }
       await tx.commit();
-      out.push({id,title:String(a.title),ok:true,error:null});
+      out.push({id,title:String(a.title),ok:true,status:publish?'published':'submitted',error:null});
     }catch(e){
       await tx.rollback().catch(()=>{});
       const title=String((await db.execute({sql:`SELECT title FROM articles WHERE id=? AND submitter_id=? AND ${IMPORTED_ARTICLE}`,args:[id,actorId]})).rows[0]?.title??'');
-      out.push({id,title,ok:false,error:e instanceof ImportError||e instanceof ArticleValidationError?e.message:'Не удалось отправить.'});
+      out.push({id,title,ok:false,status:null,error:e instanceof ImportError||e instanceof ArticleValidationError?e.message:'Не удалось опубликовать.'});
     }
   }
   return out;

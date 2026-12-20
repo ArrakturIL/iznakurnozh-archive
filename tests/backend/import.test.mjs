@@ -220,23 +220,40 @@ test('group hashtag lines are stripped; a hashtag suggests the rubric; «Соц�
  assert.equal(c.action,'error');assert.ok(c.errors.some(e=>/Кроме хэштегов/.test(e)));
 });
 
-import {submitImported} from '../../src/server/article-import.ts';
+import {publishImported} from '../../src/server/article-import.ts';
 import {listReviewQueue} from '../../src/server/moderation-service.ts';
-test('imported drafts go to review in one call, with or without a rubric; others are refused',async t=>{
+import {getPublishedArticle} from '../../src/server/public-articles.ts';
+test('imported drafts are published in one call, with or without a rubric; unclear rights go to review; others are refused',async t=>{
  const {s,db}=fresh(t);
  const text=[rec(1,{rubric_slug:'history'}),rec(2,{rubric_slug:'physics'}),rec(3)].join('\n');
  const {created}=await commitImport(db,'owner',{text,rightsStatus:'permission',expectedCreate:3});
  s.exec("INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status) VALUES('00000000-0000-4000-8000-000000000001','owner','Свой текст','Немо','Текст.','own')");
  s.exec(`UPDATE articles SET body=body||'\n\n[[рис. 5]]' WHERE id='${created[1].id}'`);
- await assert.rejects(submitImported(db,'adm',created.map(c=>c.id)),{status:403});
- await assert.rejects(submitImported(db,'owner',[]),{status:400});
- await assert.rejects(submitImported(db,'owner',['not-an-id']),{status:400});
- const r=await submitImported(db,'owner',[...created.map(c=>c.id),created[0].id,'00000000-0000-4000-8000-000000000001']);
- assert.deepEqual(r.map(x=>[x.title,x.ok]),[['Пост 1',true],['Пост 2',false],['Пост 3',true],['',false]]);
+ await assert.rejects(publishImported(db,'adm',created.map(c=>c.id)),{status:403});
+ await assert.rejects(publishImported(db,'owner',[]),{status:400});
+ await assert.rejects(publishImported(db,'owner',['not-an-id']),{status:400});
+ const r=await publishImported(db,'owner',[...created.map(c=>c.id),created[0].id,'00000000-0000-4000-8000-000000000001']);
+ assert.deepEqual(r.map(x=>[x.title,x.ok,x.status]),[['Пост 1',true,'published'],['Пост 2',false,null],['Пост 3',true,'published'],['',false,null]]);
  assert.match(r[1].error,/иллюстрац/,'a broken photo mark keeps it a draft');assert.match(r[3].error,/Нет среди/);
- assert.deepEqual(s.prepare('SELECT title,status,rubric_slug FROM articles ORDER BY title').all().map(a=>[a.title,a.status,a.rubric_slug]),[['Пост 1','submitted','history'],['Пост 2','draft','physics'],['Пост 3','submitted',null],['Свой текст','draft',null]]);
- const queue=await listReviewQueue(db,{id:'owner',role:'superuser'});
- assert.deepEqual(queue.map(q=>q.title).sort(),['Пост 1','Пост 3'],'the importer (superuser) sees them in the review queue');
- const again=await submitImported(db,'owner',[created[0].id]);
- assert.equal(again[0].ok,false);assert.match(again[0].error,/Уже на проверке/);
+ assert.deepEqual(s.prepare('SELECT title,status,rubric_slug FROM articles ORDER BY title').all().map(a=>[a.title,a.status,a.rubric_slug]),[['Пост 1','published','history'],['Пост 2','draft','physics'],['Пост 3','published',null],['Свой текст','draft',null]]);
+ const pub=s.prepare('SELECT published_at,rights_verified_at,rights_verified_by FROM articles WHERE id=?').get(created[0].id);
+ assert.ok(pub.published_at);assert.ok(pub.rights_verified_at);assert.equal(pub.rights_verified_by,'owner');
+ assert.equal((await getPublishedArticle(db,created[2].id))?.title,'Пост 3','visible in the public archive without a rubric');
+ assert.equal(s.prepare("SELECT count(*) n FROM audit_events WHERE event_type='article.approved' AND actor_id='owner'").get().n,2);
+ assert.equal(s.prepare("SELECT count(*) n FROM reviews WHERE decision='approved' AND moderator_id='owner'").get().n,2);
+ assert.deepEqual(await listReviewQueue(db,{id:'owner',role:'superuser'}),[],'nothing waits in the review queue');
+ const again=await publishImported(db,'owner',[created[0].id]);
+ assert.equal(again[0].ok,false);assert.match(again[0].error,/Уже опубликован/);
+
+ const unclear=(await commitImport(db,'owner',{text:rec(4),rightsStatus:'review',expectedCreate:1})).created;
+ const q=await publishImported(db,'owner',unclear.map(c=>c.id));
+ assert.deepEqual(q.map(x=>[x.ok,x.status]),[[true,'submitted']],'unclear rights: to the review queue, not public');
+ assert.deepEqual((await listReviewQueue(db,{id:'owner',role:'superuser'})).map(x=>x.title),['Пост 4']);
+});
+
+test('rubric is recognised by its Russian name too',async t=>{
+ const {db}=fresh(t);
+ const p=await previewImport(db,'owner',[rec(1,{rubric_slug:'Социология'}),rec(2,{rubric_slug:'HISTORY'}),rec(3,{rubric_slug:'Кулинария'})].join('\n'));
+ assert.deepEqual(p.rows.map(r=>r.rubricSlug),['sociology','history',null]);
+ assert.match(p.rows[2].warnings.join(' '),/Рубрики «Кулинария» нет/);
 });
