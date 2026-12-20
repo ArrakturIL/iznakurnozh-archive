@@ -1,0 +1,20 @@
+---
+import Button from '../Button/Button.astro';
+import {pagerItems} from '../../lib/pager';
+import './Pager.css';
+interface Props { page:number; pages:number; href:(page:number)=>string; label:string }
+const {page,pages,href,label}=Astro.props;
+const items=pagerItems(page,pages);
+---
+{pages>1&&<nav class="pager" aria-label={label}>
+  {page>1&&<Button class="pager__step" href={href(page-1)} variant="secondary" size="sm" rel="prev">← Назад</Button>}
+  <ol class="pager__pages">
+    {items.map(item=>(
+      <li class:list={[item==='gap'&&'pager__gap']} aria-hidden={item==='gap'?'true':undefined}>
+        {item==='gap'&&'…'}
+        {item!=='gap'&&<Button href={href(item)} variant={item===page?'primary':'secondary'} size="sm" aria-current={item===page?'page':undefined} aria-label={'Страница '+item}>{String(item)}</Button>}
+      </li>
+    ))}
+  </ol>
+  {pages>page&&<Button class="pager__step" href={href(page+1)} variant="secondary" size="sm" rel="next">Дальше →</Button>}
+</nav>}

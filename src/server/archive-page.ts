@@ -1,9 +1,11 @@
 import {database} from './db.ts';
-import {listRubrics,publicArchiveEnabled,searchPublishedArticles,withCovers} from './public-articles.ts';
+import {listRubrics,publicArchiveEnabled,searchPublishedArchivePage,withCovers,type PublishedArticle} from './public-articles.ts';
+import {pageParam} from '../lib/pager.ts';
 
 export async function loadArchive(url: URL, canonicalSlug?: string) {
   const enabled = publicArchiveEnabled();
-  let articles = [] as Awaited<ReturnType<typeof searchPublishedArticles>>;
+  let articles: PublishedArticle[] = [];
+  let total = 0, page = 1, pages = 1;
   // An unconfigured environment renders an empty public archive, never fiction.
 
   const selected = canonicalSlug ?? url.searchParams.get('rubric') ?? '';
@@ -17,16 +19,21 @@ export async function loadArchive(url: URL, canonicalSlug?: string) {
   if (enabled) {
     try {
       rubrics = await listRubrics(database());
-      if (!invalidYear && (!selected || rubrics.some(r => r.slug === selected))) articles = await searchPublishedArticles(database(), {
-        rubric: selected,
-        query,
-        year,
-        order: url.searchParams.get('sort') === 'old' ? 'old' : 'new',
-      }).then(list => withCovers(database(), list));
+      if (!invalidYear && (!selected || rubrics.some(r => r.slug === selected))) {
+        const found = await searchPublishedArchivePage(database(), {
+          rubric: selected,
+          query,
+          year,
+          order: url.searchParams.get('sort') === 'old' ? 'old' : 'new',
+          page: pageParam(url.searchParams.get('page')),
+        });
+        ({total, page, pages} = found);
+        articles = await withCovers(database(), found.articles);
+      }
     } catch { unavailable = true; }
   }
   const current = rubrics.find(r => r.slug === selected);
   const missing = !!canonicalSlug && !current;
   const invalidRubric = enabled && !unavailable && !canonicalSlug && Boolean(selected) && !current;
-  return {canonicalSlug,current,missing,invalidRubric,invalidYear,selected,filtered,articles,rubrics,unavailable,status:unavailable ? 503 : missing ? 404 : 200};
+  return {canonicalSlug,current,missing,invalidRubric,invalidYear,selected,filtered,articles,total,page,pages,rubrics,unavailable,status:unavailable ? 503 : missing ? 404 : 200};
 }

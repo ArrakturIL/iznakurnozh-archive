@@ -1,0 +1,9 @@
+.pager{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:var(--space-2) var(--space-3);margin-top:var(--space-6)}
+.pager__pages{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--space-2);margin:0;padding:0;list-style:none}
+.pager__pages .ui-button{min-width:44px;font-variant-numeric:tabular-nums}
+.pager__gap{display:inline-flex;align-items:center;min-height:40px;padding:0 var(--space-1);font-family:var(--f-mono);color:var(--muted)}
+@media(max-width:640px){
+  .pager{gap:var(--space-2)}
+  .pager__step{flex:1 1 40%}
+  .pager__pages{order:-1;flex:1 0 100%}
+}

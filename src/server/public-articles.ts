@@ -88,10 +88,8 @@ export async function getPublishedArticle(
   });
   return res.rows[0] ? project(res.rows[0]) : null;
 }
-export async function searchPublishedArticles(
-  db: Pick<Client,'execute'>,
-  options: {rubric?: string; query?: string; year?: string; order?: 'new' | 'old'},
-): Promise<PublishedArticle[]> {
+type SearchOptions = {rubric?: string; query?: string; year?: string; order?: 'new' | 'old'};
+function searchWhere(options: SearchOptions): {where: string; args: string[]} {
   const query = options.query?.trim().slice(0,100) ?? '';
   const year = options.year && /^\d{4}$/.test(options.year) ? options.year : '';
   const args: string[] = [];
@@ -115,13 +113,45 @@ export async function searchPublishedArticles(
     where += ' AND substr(coalesce(a.source_published_at,a.published_at),1,4)=?';
     args.push(year);
   }
+  return {where, args};
+}
+async function searchRows(db: Pick<Client,'execute'>, options: SearchOptions, limit: number, offset: number) {
+  const {where, args} = searchWhere(options);
   const order = options.order === 'old' ? 'ASC' : 'DESC';
   const res = await db.execute({
     sql: 'SELECT ' + columns + source + ' WHERE ' + where +
-      ' ORDER BY a.published_at ' + order + ', a.id ' + order + ' LIMIT 100',
-    args,
+      ' ORDER BY a.published_at ' + order + ', a.id ' + order + ' LIMIT ? OFFSET ?',
+    args: [...args, limit, offset],
   });
   return res.rows.map(project);
+}
+export async function searchPublishedArticles(
+  db: Pick<Client,'execute'>,
+  options: SearchOptions,
+): Promise<PublishedArticle[]> {
+  return searchRows(db, options, 100, 0);
+}
+
+/** Cards per catalogue page: divides evenly into the 1-, 2-, 3- and 4-column grids. */
+export const ARCHIVE_PAGE_SIZE = 24;
+export interface ArchivePage { articles: PublishedArticle[]; total: number; page: number; pages: number }
+/**
+ * One catalogue page of the filtered public archive. Every matching article is reachable:
+ * the total is counted, not capped. A page past the end shows the last page.
+ */
+export async function searchPublishedArchivePage(
+  db: Pick<Client,'execute'>,
+  options: SearchOptions & {page?: number},
+  perPage = ARCHIVE_PAGE_SIZE,
+): Promise<ArchivePage> {
+  const {where, args} = searchWhere(options);
+  const counted = await db.execute({sql: 'SELECT COUNT(*) AS total' + source + ' WHERE ' + where, args});
+  const total = Number(counted.rows[0]?.total ?? 0);
+  const pages = Math.max(1, Math.ceil(total / perPage));
+  const requested = Number.isSafeInteger(options.page) && options.page! > 0 ? options.page! : 1;
+  const page = Math.min(requested, pages);
+  const articles = total ? await searchRows(db, options, perPage, (page - 1) * perPage) : [];
+  return {articles, total, page, pages};
 }
 export function publicArchiveEnabled(): boolean {
   return process.env.PUBLIC_ARCHIVE_ENABLED === 'true' &&

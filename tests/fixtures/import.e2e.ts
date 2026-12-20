@@ -158,3 +158,27 @@ test('import: one pick of export + ZIP; photos matched in the check; new posts a
  await expect(page.locator('[data-import-status]')).toHaveText('Опубликовано: 1.');
  await expect(page.locator('.import-pending')).toHaveCount(0);
 });
+test('import: one ZIP with the export and photos inside is enough',async({page,context,browserName})=>{
+ test.skip(browserName!=='chromium');test.setTimeout(60000);
+ await context.addCookies([auth(process.env.PRESENCE_TEST_OWNER_SESSION!)]);
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==','base64');
+ const post=line(4,{source_url:G+'804',images:[{file:'804_1.png',caption:null}]});
+ await page.goto('/cabinet/import');
+ const input=page.locator('[data-import-files]'),check=page.getByRole('button',{name:'Проверить'});
+ // Two exports in one archive: nothing is guessed, the owner is told to keep one.
+ await input.setInputFiles([{name:'two.zip',mimeType:'application/zip',buffer:zip([{name:'a.jsonl',data:Buffer.from(post)},{name:'b.json',data:Buffer.from(post)}])}]);
+ await expect(page.locator('[data-import-status]')).toContainText('two.zip: в архиве несколько выгрузок (a.jsonl, b.json)');
+ await expect(check).toBeDisabled();
+ await expect(page.locator('.import-file')).toHaveCount(0);
+ await input.setInputFiles([{name:'muse-export.zip',mimeType:'application/zip',buffer:zip([{name:'выгрузка/posts.jsonl',data:Buffer.from(post)},{name:'фото/804_1.png',data:png},{name:'readme.txt',data:Buffer.from('x')}])}]);
+ await expect(page.locator('.import-file')).toHaveCount(1);
+ await expect(page.locator('.import-file')).toContainText('выгрузка posts.jsonl (записей: 1) · 1 фото');
+ await expect(page.locator('[data-import-status]')).toHaveText('Готово к проверке.');
+ await check.click();
+ await expect(page.locator('[data-action=create] .import-thumb img')).toHaveCount(1);
+ await expect(page.locator('[data-import-summary]')).toContainText('фото к загрузке: 1 из 1');
+ // Removing the archive takes its export away too.
+ await page.locator('.import-file').getByRole('button',{name:'Убрать muse-export.zip'}).click();
+ await expect(page.locator('.import-file')).toHaveCount(0);
+ await expect(check).toBeDisabled();
+});

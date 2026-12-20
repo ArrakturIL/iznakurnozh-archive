@@ -59,6 +59,10 @@ try{
     await db.execute("INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at) VALUES('plural-profile-third','stamp-user','stamp-author','Третья публикация профиля','Штамп тест','Локальный тест','own','published','2026-01-01','media-staff','2026-01-02')");
     for(const n of [1,3,5])for(let i=0;i<n;i++)await db.execute({sql:"INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at) VALUES(?,'stamp-user',?,?,'Только локальный тест','own','published','2026-01-01','media-staff','2026-01-02')",args:['plural-'+n+'-'+i,'Проверка склонений '+n+'-'+i,'Автор склонений '+n]});
   }
+  if(!baseline && !process.env.DESIGN_FOUNDATION_ONLY){
+    // Enough older posts for a second catalogue page (archive-pages.e2e.ts); dated 2025 so 2026 filters stay unchanged.
+    for(let i=1;i<=30;i++)await db.execute({sql:"INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at) VALUES(?,'stamp-user',?,'Автор листания','Пост для проверки страниц каталога','own','published','2025-01-01','media-staff',?)",args:['page-post-'+String(i).padStart(2,'0'),'Лист каталога '+i,'2025-06-'+String(i).padStart(2,'0')]});
+  }
   const claimer=issueSessionToken();
   // Base-branch «before» runs reuse this file without migration 0014.
   if(!baseline && !process.env.DESIGN_FOUNDATION_ONLY && migrations.includes('0014_facebook_authors')){
