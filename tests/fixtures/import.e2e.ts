@@ -237,5 +237,12 @@ test('published import replaces matched photos in place without editing the publ
  await expect(publicPage.locator('article figure img').first()).not.toHaveAttribute('src',oldUrl!);
  await expect(publicPage.locator('article figcaption').filter({hasText:'Правильное фото'})).toBeVisible();
  await expect(publicPage.locator('article figcaption').filter({hasText:'Старое фото'})).toHaveCount(0);
+ await page.goto('/cabinet/import');
+ await form.setInputFiles([uploaded(fixed,'Правильное фото')]);
+ await check.click();
+ await expect(page.locator('[data-import-summary]')).toContainText('фото к загрузке: 0 из 1');
+ await expect(page.locator('[data-action=skip]')).toContainText('Такие же фото уже опубликованы');
+ await expect(commit).toHaveText('Отправлять нечего');
+ await expect(commit).toBeDisabled();
  await publicPage.close();
 });

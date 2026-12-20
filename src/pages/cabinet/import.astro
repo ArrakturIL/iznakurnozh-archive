@@ -97,7 +97,7 @@ import type {ImportPreview,ImportRow} from '../../server/article-import';
 import {countLabel} from '../../lib/plural.ru';
 import {readZip} from '../../lib/zip-read';
 import {compressMedia} from '../../lib/compress-media';
-import {IMPORT_GALLERY_MAX_BYTES,matchPhotos,photoStem,type PhotoMatch,type RowPhotos} from '../../lib/import-photos';
+import {IMPORT_GALLERY_MAX_BYTES,markUnchangedGallery,matchPhotos,photoStem,type PhotoMatch,type RowPhotos} from '../../lib/import-photos';
 const IMAGE_TYPES:Record<string,string>={jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',gif:'image/gif',avif:'image/avif',heic:'image/heic',heif:'image/heif'};
 const EXPORT_FILE=/\.(jsonl|json|txt)$/i,ZIP_EXPORT=/\.(jsonl|json)$/i,ZIP_FILE=/\.zip$/i,THUMBS=6,METER=20;
 const ext=(name:string)=>name.split('.').pop()?.toLowerCase()??'';
@@ -198,6 +198,16 @@ function bind(){
  text.addEventListener('input',()=>{if(exportName){exportName=null;sources=sources.filter(s=>s.kind!=='export').map(s=>s.hasExport?{...s,hasExport:false,note:photoWord(s.photos.length)}:s);drawFiles();}invalidate('Текст изменился — проверь ещё раз.');});
  const applyFilter=()=>{for(const b of filters)b.setAttribute('aria-pressed',String(b.dataset.filter===filter));for(const li of rows.querySelectorAll<HTMLElement>('[data-action]'))li.hidden=filter!=='all'&&li.dataset.action!==filter;};
  for(const b of filters)b.addEventListener('click',()=>{filter=b.dataset.filter??'all';applyFilter();});
+ const galleryBlobs=async(pictures:RowPhotos['photos'],pool:Map<string,File>)=>{
+  const picked=pictures.map(p=>{const f=pool.get(photoStem(p.name));if(!f)throw Error('Файл пропал из выбора.');return f;});
+  const blobs:Blob[]=[];
+  for(const f of picked)blobs.push(await compressMedia(f));
+  if(blobs.reduce((total,b)=>total+b.size,0)>IMPORT_GALLERY_MAX_BYTES){
+    const share=Math.floor(IMPORT_GALLERY_MAX_BYTES/picked.length);
+    for(let i=0;i<blobs.length;i++)if(blobs[i].size>share)blobs[i]=await compressMedia(picked[i],share);
+  }
+  return blobs;
+ };
  const verdict={create:'Будет создан',update:'Обновится',skip:'Пропуск',error:'Ошибка'} as const;
  const thumb=(f:File)=>{let u=thumbs.get(f);if(!u){u=URL.createObjectURL(f);thumbs.set(f,u);}return u;};
  const drawPhotos=(rp:RowPhotos,pool:Map<string,File>)=>{
@@ -230,10 +240,11 @@ function bind(){
   if(r.duplicate){const item=el('li',replacing?'Пост уже опубликован. Новый набор заменит старую галерею.':r.duplicate.reason,'import-note import-note--skip');if(r.duplicate.id){item.append(' ');const a=el('a','Открыть: '+r.duplicate.title);a.href='/cabinet/articles/'+encodeURIComponent(r.duplicate.id);item.append(a);}notes.append(item);}
   for(const c of r.changes??[])notes.append(el('li',c,'import-note import-note--ok'));
   for(const e of r.errors)notes.append(el('li',e,'import-note import-note--error'));
+  if(rp?.unchanged)notes.append(el('li','Такие же фото уже опубликованы: порядок и подписи совпадают.','import-note import-note--ok'));
   if(rp?.photos.length){
    if(rp.target==='existing')notes.append(el('li','Фото уйдут в уже созданный черновик.','import-note import-note--ok'));
    else if(rp.problem)notes.append(el('li','Фото не загрузятся: '+rp.problem,'import-note import-note--error'));
-   else if(!rp.target&&r.action==='skip')notes.append(el('li','Фото не загрузятся: черновика для них нет.','import-note import-note--error'));
+   else if(!rp.target&&!rp.unchanged&&r.action==='skip')notes.append(el('li','Фото не загрузятся: черновика для них нет.','import-note import-note--error'));
   }
   if(rp?.missing.length)notes.append(el('li','Нет в ZIP: '+rp.missing.join(', ')+'.','import-note import-note--error'));
   const hasZip=pool.size>0;
@@ -275,8 +286,26 @@ function bind(){
   event.preventDefault();if(check.disabled)return;
   busy=true;checked=null;run.hidden=true;sync();status.textContent='Проверяем…';
   try{
-   const snapshot=text.value,{preview}=await call<{preview:ImportPreview}>({mode:'preview',text:snapshot});
-   const match=matchPhotos(preview.rows,[...photos().values()].map(f=>f.name));
+   const snapshot=text.value,pool=photos(),{preview}=await call<{preview:ImportPreview}>({mode:'preview',text:snapshot,withGalleries:pool.size>0});
+   const match=matchPhotos(preview.rows,[...pool.values()].map(f=>f.name));
+   for(const r of preview.rows){
+    const rp=match.rows.get(r.line);
+    if(rp?.target!=='replace'||!r.publishedGallery?.length||rp.photos.length>20)continue;
+    status.textContent='Сверяем фото с опубликованными…';
+    try{
+     const blobs=await galleryBlobs(rp.photos,pool),incoming=[];
+     for(let i=0;i<blobs.length;i++){
+      const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',await blobs[i].arrayBuffer()));
+      const sha=[...digest].map(b=>b.toString(16).padStart(2,'0')).join('');
+      incoming.push({sha,caption:rp.photos[i].caption});
+     }
+     markUnchangedGallery(match,r.line,r.publishedGallery,incoming);
+    }catch{/* Keep uncomparable files in the existing validation path; never mark them identical. */}
+   }
+   const now=photos();
+   if(snapshot!==text.value||now.size!==pool.size||[...pool].some(([k,f])=>now.get(k)!==f)){
+    result.hidden=true;status.textContent='Выбор изменился — проверь ещё раз.';return;
+   }
    checked={text:snapshot,preview,match};draw(checked);
    status.textContent=preview.counts.create||preview.counts.update||match.uploads?'Проверено. Посмотри записи ниже.':'Отправлять нечего: исправь ошибки или убери повторы.';
   }catch(e){status.textContent=e instanceof Error?e.message:'Проверка не удалась.';}
@@ -346,13 +375,7 @@ function bind(){
    if(j.replace){
     j.phase='photos';mark(j);focusRow(j);runNow.textContent='› заменяю фото к «'+j.title+'»';
     try{
-     const picked=j.photos.map(p=>{const f=pool.get(photoStem(p.name));if(!f)throw Error('файл пропал из выбора');return f;});
-     let blobs=await Promise.all(picked.map(f=>compressMedia(f)));
-     if(blobs.reduce((total,b)=>total+b.size,0)>IMPORT_GALLERY_MAX_BYTES){
-      // Only downsize large files when necessary, without degrading the smaller ones.
-      const share=Math.floor(IMPORT_GALLERY_MAX_BYTES/picked.length);
-      blobs=await Promise.all(blobs.map((b,i)=>b.size<=share?b:compressMedia(picked[i],share)));
-     }
+     const blobs=await galleryBlobs(j.photos,pool);
      const body=new FormData();
      body.set('sourceUrl',j.replace.sourceUrl);body.set('version',String(j.replace.version));
      for(let i=0;i<blobs.length;i++){body.append('photos',blobs[i],j.photos[i].name);body.append('captions',j.photos[i].caption);}

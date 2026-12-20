@@ -1,6 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 import type {Client} from '@libsql/client';
-import {IMPORT_GALLERY_MAX_BYTES} from '../lib/import-photos.ts';
+import {galleryCaption,IMPORT_GALLERY_MAX_BYTES} from '../lib/import-photos.ts';
 import {MEDIA_MAX_ACTIVE,MEDIA_TOTAL_CAP,mediaToken,tokenId} from '../lib/media.ts';
 import {ImportError,IMAGE_CAPTION_MAX,requireGalleryReplacement} from './article-import.ts';
 import {listPublishedMedia,mediaUsage,validateMediaReferences} from './media-service.ts';
@@ -28,7 +28,7 @@ export async function replaceImportedGallery(db:Writer,actorId:string,articleId:
  if(input.photos.reduce((n,p)=>n+p.bytes.byteLength,0)>IMPORT_GALLERY_MAX_BYTES)throw new MediaError(413,'Фото одной публикации слишком велики для замены.');
  const unique=new Map<string,GalleryPhoto&{width:number;height:number}>();
  for(const p of input.photos){
-  const caption=p.caption.normalize('NFC').replace(/\s+/g,' ').trim();
+  const caption=galleryCaption(p.caption);
   if(caption.length>IMAGE_CAPTION_MAX||caption.includes('\0'))throw new MediaError(400,'Подпись: не более 300 символов.');
   const dims=inspectWebP(p.bytes),sha=createHash('sha256').update(p.bytes).digest('hex');
   if(!unique.has(sha))unique.set(sha,{...p,...dims,caption});

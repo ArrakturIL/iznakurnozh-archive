@@ -15,9 +15,11 @@ export function imageKey(name:string):{postId:string;order:number}|null{
 export const photoStem=(name:string)=>(name.split(/[\\/]/).pop()??'').replace(/\.[^.]+$/,'').toLowerCase();
 
 export interface PhotoRow{line:number;action:'create'|'update'|'skip'|'error';sourceUrl:string|null;photoReplaceVersion?:number;images:{file:string|null;caption:string|null}[];duplicate:{id:string|null;title:string;status:string}|null}
+export interface GalleryFingerprint{sha:string;caption:string}
+export const galleryCaption=(value:string)=>value.normalize('NFC').replace(/\s+/g,' ').trim();
 export interface MatchedPhoto{name:string;order:number;caption:string}
 /** Where a record's photos go: `create` = the draft this import creates, `existing` = an earlier draft of the same post. */
-export interface RowPhotos{line:number;target:'create'|'existing'|'replace'|null;existingId:string|null;existingTitle:string|null;photos:MatchedPhoto[];missing:string[];problem:string|null}
+export interface RowPhotos{line:number;target:'create'|'existing'|'replace'|null;existingId:string|null;existingTitle:string|null;photos:MatchedPhoto[];missing:string[];problem:string|null;unchanged?:boolean}
 export interface PhotoMatch{rows:Map<number,RowPhotos>;unmatched:{name:string;reason:string}[];uploads:number}
 
 /**
@@ -66,4 +68,15 @@ export function matchPhotos(records:PhotoRow[],names:string[]):PhotoMatch{
     if(e.target)uploads+=e.photos.length;
   }
   return {rows,unmatched,uploads};
+}
+
+/** Mark identical ordered galleries before import: the publication retains its photos and version. */
+export function markUnchangedGallery(match:PhotoMatch,line:number,current:readonly GalleryFingerprint[],incoming:readonly GalleryFingerprint[]):boolean{
+ const row=match.rows.get(line);
+ if(row?.target!=='replace'||!incoming.length)return false;
+ const unique=new Map<string,string>();
+ for(const p of incoming)if(!unique.has(p.sha))unique.set(p.sha,galleryCaption(p.caption));
+ if(unique.size!==current.length||![...unique].every(([sha,caption],i)=>sha===current[i].sha&&caption===current[i].caption))return false;
+ row.target=null;row.unchanged=true;match.uploads-=row.photos.length;
+ return true;
 }

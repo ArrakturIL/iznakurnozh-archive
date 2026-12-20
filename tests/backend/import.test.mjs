@@ -331,6 +331,12 @@ test('published import can atomically replace only its gallery, including a phot
  const {rows:[row]}=await previewImport(db,'owner',text);
  assert.equal(row.action,'skip');
  assert.equal(row.photoReplaceVersion,before.version);
+ const {rows:[withGallery]}=await previewImport(db,'owner',text,true);
+ const oldMedia=s.prepare('SELECT sha256 AS sha,caption FROM media_files WHERE article_id=? ORDER BY seq').all(one.id).map(x=>({...x}));
+ assert.deepEqual(withGallery.publishedGallery,oldMedia);
+ s.prepare('UPDATE articles SET body=? WHERE id=?').run(before.body.replace('[[рис. 1]]\n[[рис. 2]]','[[рис. 2]]\n[[рис. 1]]'),one.id);
+ assert.deepEqual((await previewImport(db,'owner',text,true)).rows[0].publishedGallery,[...oldMedia].reverse());
+ s.prepare('UPDATE articles SET body=? WHERE id=?').run(before.body,one.id);
  const payload={sourceUrl:rootSource(),version:before.version,photos:[{bytes:webp(3),caption:'Новая'}]};
  function rootSource(){return G+'1001';}
  await assert.rejects(replaceImportedGallery(db,'adm',one.id,payload),{status:403});
