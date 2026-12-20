@@ -17,13 +17,16 @@
 ## Главная и CI
 
 - 20.12, PR не в `main`: главная — 6 карточек + «Весь архив»; каталог по 24 (`?page=N`), а не до 100.
-- [PR #54](https://github.com/ArrakturIL/iznakurnozh-archive/pull/54): блок «О проекте» на главной правится из «Страниц». [PR #53](https://github.com/ArrakturIL/iznakurnozh-archive/pull/53): CI на `main` зелёный (фокус форм изъятия в WebKit).
 
 ## 20.12: «Страницы», превью, «Связь с нами»
 
 - [PR #64](https://github.com/ArrakturIL/iznakurnozh-archive/pull/64) в `main`: «Управление → Страницы» — карточки с «где на сайте» и кнопкой, на телефоне без поломки.
 - [PR #65](https://github.com/ArrakturIL/iznakurnozh-archive/pull/65): обложка карточки — первое показанное фото, «N фото», отрывки без `[[рис. N]]`.
 - «Связь с нами» ([PR #66](https://github.com/ArrakturIL/iznakurnozh-archive/pull/66)): форма `/contact` (ссылка в подвале), сообщения в базе, читают admin и superuser в «Управление → Сообщения», удаление насовсем. Миграция `0015_contact_messages` применена на Preview и Production 20.12 (с «да» владельца); форма на рабочем сайте включена. [docs/contact.md](docs/contact.md).
+
+## 20.12: счётчик посетителей ([PR #70](https://github.com/ArrakturIL/iznakurnozh-archive/pull/70))
+
+- Подвал: «Учёт посетителей: сегодня N · всего M», в «Технике» — 14 суток. Без cookie и сторонних сервисов ([docs/visit-counter.md](docs/visit-counter.md)). Merge и миграция `0016_visit_counter` (Preview → Production) — с «да» владельца 20.12; пока миграции нет, сайт работает без счётчика.
 
 ## 20.12: импорт материалов (production)
 
@@ -35,10 +38,6 @@
 ## Production: посты из группы → авторы ([PR #61](https://github.com/ArrakturIL/iznakurnozh-archive/pull/61), 20.12)
 
 - Импорт по `author_url` заводит карточку автора, в кабинете «Посты из группы» со ссылкой на профиль Facebook и «Моё / Не моё» ([docs/import.md](docs/import.md)). `0014_facebook_authors` [применена](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50566199134) на Preview и Production. Вживую владельцем не принято.
-
-## QA 04.12
-
-- [PR #50](https://github.com/ArrakturIL/iznakurnozh-archive/pull/50) в production, [матрица](docs/qa/2026-12-04-ux-fixes.md). Живые сценарии с записью на production не прогонялись.
 
 ## Открытые ограничения
 
