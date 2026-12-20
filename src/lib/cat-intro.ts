@@ -1,6 +1,7 @@
 // Welcome animation of the cat Vasily: frame schedule.
 // Frames: public/cat-vasily/*.webp, 512×512, floor anchor (256, 445).
-// Walk (A01–A32), departure (L01–L07) and far cheek: GPT «шаг вправо», 20.12.2026 (meta.json).
+// Walk (A01–A32), departure (L01–L07) and far cheek: GPT «ходьба v2», 20.12.2026 (meta.json).
+// The last walk-in drawing is the stop pose (stop/A32.png, identical to B01), then B02 follows.
 // Sitting, turning and greeting (B02–B08, C, D, E01–E06): GPT «раскадровка 02», 24 fps.
 // The walk is drawn on the spot with planted paws sliding back exactly WALK_DX per drawing,
 // so moving the cat by WALK_DX per drawing keeps the paws still on the floor. Never speed it up.
@@ -45,7 +46,7 @@ export const CHEEK_OFFSETS: ReadonlyArray<readonly [number, number]> = [
 ];
 export const CHEEK_FILE = 'far-cheek';
 
-// Exposures in ticks of 1/24 s. B01 duplicates A32, so sitting starts at B02.
+// Exposures in ticks of 1/24 s. B01 is the last walk drawing (stop pose), so sitting starts at B02.
 const SIT: ReadonlyArray<number> = [2, 2, 2, 2, 2, 3, 4]; // B02–B08: sit down
 const TURN: ReadonlyArray<number> = [2, 2, 2, 2, 2, 2, 4]; // C01–C07: turn to the viewer
 const LOOK: ReadonlyArray<number> = [6, 5, 2, 3, 6, 4, 3, 6]; // D01–D08: peer, blink, recognise
@@ -70,7 +71,7 @@ const seq = (letter: string, from: number, count: number) => Array.from({ length
 
 /** All file stems, for preloading. */
 export const CAT_FRAMES = [
-  ...seq('A', 1, WALK_DRAWINGS), ...seq('B', 2, SIT.length), ...seq('C', 1, TURN.length), ...seq('D', 1, LOOK.length),
+  ...seq('A', 1, WALK_DRAWINGS), ...seq('B', 1, SIT.length + 1), ...seq('C', 1, TURN.length), ...seq('D', 1, LOOK.length),
   ...seq('E', 1, RISE.length), ...seq('L', 1, DEPARTURE_DX.length), CHEEK_FILE,
 ];
 
@@ -142,7 +143,9 @@ export function catPoseAt(timeline: CatTimeline, ms: number): CatFrame | null {
   const { walkInMs, walkInDrawings: inDrawings, poses } = timeline;
   if (ms < walkInMs) {
     const n = Math.floor(ms / WALK_MS);
-    return { frame: name('A', (n % WALK_DRAWINGS) + 1), mirror: false, speech: false, x: (n - (inDrawings - 1)) * WALK_DX };
+    // The final A32 is replaced by the stop pose, which is B01.
+    const frame = n === inDrawings - 1 ? name('B', 1) : name('A', (n % WALK_DRAWINGS) + 1);
+    return { frame, mirror: false, speech: false, x: (n - (inDrawings - 1)) * WALK_DX };
   }
   const sitMs = ms - walkInMs;
   const tick = Math.floor(sitMs / (1000 / CAT_FPS));

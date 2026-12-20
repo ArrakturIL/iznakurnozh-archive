@@ -17,10 +17,13 @@ for(const [vw,size] of [[375,240],[768,300],[1280,368],[1920,400]]){
   assert.ok(screenX(first,vw,size)+HALF*size/PX<=0,'starts fully outside the left edge');
   assert.ok(last.mirror&&last.frame.startsWith('A'),'ends walking left');
   assert.ok(screenX(last,vw,size)+HALF*size/PX<=0,'ends fully outside the left edge');
-  const sitting=s.findIndex(p=>p.frame.startsWith('B'));
-  assert.equal(s[sitting-1].frame,'A32','walk in ends on A32, which matches B01');
-  assert.equal(s[sitting-1].x,0,'and lands in the centre');
-  assert.equal(s[sitting].frame,'B02','B01 (= A32) is not shown twice');
+  const sitting=s.findIndex(p=>p.frame==='B01');
+  assert.equal(s[sitting].frame,'B01','walk in ends on the stop pose (stop/A32 = B01)');
+  assert.equal(s[sitting-1].frame,'A31');
+  assert.equal(s[sitting].x,0,'and lands in the centre');
+  const b02=s.findIndex(p=>p.frame==='B02');
+  assert.ok(s.slice(sitting,b02).every(p=>p.frame==='B01'),'then straight to B02');
+  assert.ok((b02-sitting)/HZ<=0.05,'stop pose is not held longer than one walk drawing');
   const leave=s.findIndex(p=>p.frame==='L01');
   assert.equal(s[leave-1].frame,'E06','E07 is replaced by L01');
   const speech=s.filter(e=>e.speech);
@@ -31,7 +34,7 @@ for(const [vw,size] of [[375,240],[768,300],[1280,368],[1920,400]]){
  test(`walk keeps paws on the floor: one drawing per 45 ms, ${WALK_DX} px per drawing, nothing skipped (${vw}px)`,()=>{
   const s=play(catTimeline({viewportWidth:vw,spriteSize:size,line:CAT_LINE}));
   for(const mirror of [false,true]){
-   const walk=s.filter(p=>p.mirror===mirror&&p.frame.startsWith('A'));
+   const walk=s.filter(p=>p.mirror===mirror&&p.frame.startsWith('A')).concat(mirror?[]:s.filter(p=>p.frame==='B01'&&p.x===0).map(p=>({...p,frame:'A32'})));
    for(let i=1;i<walk.length;i++){
     const a=walk[i-1],b=walk[i];
     if(a.frame===b.frame){assert.equal(b.x,a.x,'position changes only together with the drawing');continue;}
