@@ -44,19 +44,20 @@ export function hashedRateSubject(secret: string | undefined, subject: string): 
 export async function consumeRateLimit(
   db: RateStore, scope: RateScope, subjectHash: string, now = new Date(),
   policy: RatePolicy = RATE_POLICIES[scope],
+  cost = 1,
 ): Promise<RateDecision> {
   if (!/^[0-9a-f]{64}$/.test(subjectHash) || !Number.isSafeInteger(policy.limit) ||
       policy.limit < 1 || !Number.isSafeInteger(policy.windowSeconds) ||
-      policy.windowSeconds < 1 || !Number.isFinite(now.getTime())) throw new RateLimitConfigurationError();
+      policy.windowSeconds < 1 || !Number.isSafeInteger(cost) || cost < 1 || cost > policy.limit || !Number.isFinite(now.getTime())) throw new RateLimitConfigurationError();
   const instant = Math.floor(now.getTime() / 1000);
   const windowStart = Math.floor(instant / policy.windowSeconds) * policy.windowSeconds;
   const resetAt = windowStart + policy.windowSeconds;
   const bucket = scope + ':' + windowStart + ':' + subjectHash;
   const result = await db.execute({
-    sql: `INSERT INTO rate_limit_buckets(bucket_key,hits,expires_at) VALUES(?,1,?)
-      ON CONFLICT(bucket_key) DO UPDATE SET hits=hits+1
+    sql: `INSERT INTO rate_limit_buckets(bucket_key,hits,expires_at) VALUES(?,?,?)
+      ON CONFLICT(bucket_key) DO UPDATE SET hits=hits+excluded.hits
       RETURNING hits`,
-    args: [bucket, resetAt],
+    args: [bucket, cost, resetAt],
   });
   const hits = Number(result.rows[0]?.hits);
   if (!Number.isSafeInteger(hits) || hits < 1) throw new RateLimitConfigurationError();
