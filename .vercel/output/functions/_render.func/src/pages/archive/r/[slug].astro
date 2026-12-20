@@ -1,0 +1,10 @@
+---
+import ArchiveCatalogue from '../../../components/ArchiveCatalogue.astro';
+import {loadArchive} from '../../../server/archive-page';
+export const prerender = false;
+const page = await loadArchive(Astro.url, Astro.params.slug);
+Astro.response.status = page.status;
+Astro.response.headers.set('Cache-Control','no-store');
+if (page.missing) Astro.response.headers.set('X-Robots-Tag','noindex');
+---
+<ArchiveCatalogue {...page} />

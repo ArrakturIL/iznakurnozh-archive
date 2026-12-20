@@ -1,0 +1,102 @@
+---
+import Field from '../components/Field/Field.astro';
+import Button from '../components/Button/Button.astro';
+import TextLink from '../components/TextLink/TextLink.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {authEnabled,database} from '../server/db';
+import {contactReady,CONTACT_BODY_MAX,CONTACT_BODY_MIN,CONTACT_CONTACT_MAX,CONTACT_NAME_MAX} from '../server/contact-service';
+import '../styles/about.css';
+export const prerender=false;
+Astro.response.headers.set('Cache-Control','no-store');
+let enabled=false;
+if(authEnabled()){try{enabled=await contactReady(database());}catch{enabled=false;}}
+---
+<BaseLayout title="Связь с нами — Изнакурнож" description="Написать администраторам архива «Изнакурнож».">
+  <div class="crumbs"><a href="/">Главная</a> / <a href="/about">О проекте</a> / Связь с нами</div>
+  <div class="kicker" style="margin-top:18px">Форма № 3-С · канцелярия</div>
+  <h1 class="page-title">Связь с нами</h1>
+  <div class="memo">
+    <div>
+      <section class="clause">
+        <div class="clause__num">§ 1</div>
+        <h2 class="clause__title">О чём писать</h2>
+        <p>Вопросы об архиве, ошибки на сайте, предложения, найденный пост из группы, которого здесь нет. Аккаунт не нужен.</p>
+      </section>
+      <section class="clause">
+        <div class="clause__num">§ 2</div>
+        <h2 class="clause__title">Кто прочтёт</h2>
+        <p>Только администраторы архива. Сообщение не публикуется. Если хотите ответа, оставьте почту или имя в Facebook.</p>
+      </section>
+      <section class="clause">
+        <div class="clause__num">§ 3</div>
+        <h2 class="clause__title">Если нужно убрать текст</h2>
+        <p>Для изъятия своего текста есть отдельная <TextLink href="/removal">форма изъятия</TextLink>: по ней заявление проходит проверку и получает номер.</p>
+      </section>
+    </div>
+    <form class="request" method="post" action="/api/contact" data-contact-form data-form-enabled={String(enabled)} aria-labelledby="contact-h" novalidate>
+      <div class="request__head"><span>Форма № 3-С</span><span>Канцелярия</span></div>
+      <h2 class="request__title" id="contact-h" tabindex="-1">Написать администраторам</h2>
+      <fieldset data-contact-controls class="form-controls" disabled>
+        <Field label="Сообщение" id="c-body" name="body" multiline rows={6} required minlength={CONTACT_BODY_MIN} maxlength={CONTACT_BODY_MAX}/>
+        <Field label="Как вам ответить" optional id="c-contact" name="contact" type="text" maxlength={CONTACT_CONTACT_MAX} placeholder="Почта или имя в Facebook" hint="Видят только администраторы."/>
+        <Field label="Как к вам обращаться" optional id="c-name" name="name" type="text" maxlength={CONTACT_NAME_MAX} autocomplete="name"/>
+        <div style="position:absolute;left:-10000px" aria-hidden="true">
+          <label for="c-website">Не заполнять</label>
+          <input id="c-website" name="website" type="text" tabindex="-1" autocomplete="off"/>
+        </div>
+        <Button class="request__btn" type="submit">Отправить сообщение</Button>
+      </fieldset>
+      <p class="request__note" data-contact-message role="status" aria-live="polite">
+        {enabled ? 'Сообщение получат только администраторы архива.' : 'Форма пока не подключена. Данные не отправляются и не сохраняются.'}
+      </p>
+      <section data-contact-done hidden>
+        <h3 tabindex="-1" data-contact-done-title>Сообщение отправлено</h3>
+        <p>Спасибо. Если вы оставили контакт, администраторы ответят, когда прочтут.</p>
+        <Button variant="secondary" type="button" data-contact-again>Написать ещё</Button>
+      </section>
+    </form>
+  </div>
+</BaseLayout>
+<style>
+  .form-controls{border:0;margin:0;padding:0;min-inline-size:0;display:grid;gap:14px}
+  [data-contact-done]{border-top:1px solid var(--line);margin-block-start:20px}
+  [data-contact-done][hidden]{display:none}
+</style>
+<script>
+  const form=document.querySelector<HTMLFormElement>('[data-contact-form]');
+  const controls=form?.querySelector<HTMLFieldSetElement>('[data-contact-controls]');
+  const message=form?.querySelector<HTMLElement>('[data-contact-message]');
+  const done=form?.querySelector<HTMLElement>('[data-contact-done]');
+  const body=form?.querySelector<HTMLTextAreaElement>('#c-body');
+  const bodyError=form?.querySelector<HTMLElement>('#c-body-error');
+  const showError=(text:string)=>{if(bodyError){bodyError.textContent=text;bodyError.hidden=false;}body?.setAttribute('aria-invalid','true');};
+  const clearError=()=>{if(bodyError){bodyError.hidden=true;bodyError.textContent='';}body?.removeAttribute('aria-invalid');};
+  if(form&&controls&&form.dataset.formEnabled==='true'){
+    controls.disabled=false;
+    body?.addEventListener('input',clearError);
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();
+      const text=(body?.value??'').trim();
+      if(text.length<Number(body?.minLength||10)){showError('Напишите хотя бы пару слов (от '+(body?.minLength||10)+' знаков).');body?.focus();return;}
+      clearError();
+      const data=Object.fromEntries(new FormData(form).entries());
+      controls.disabled=true;if(message){message.textContent='Отправляю…';message.removeAttribute('data-error');}
+      try{
+        const r=await fetch('/api/contact',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+        const res=await r.json().catch(()=>({}));
+        if(!r.ok){
+          const error=typeof res.error==='string'?res.error:r.status===429?'Слишком много сообщений подряд. Попробуйте через час.':'Не удалось отправить. Попробуйте позже.';
+          if(res.field==='body'){showError(error);body?.focus();if(message)message.textContent='';}
+          else if(message){message.textContent=error;message.setAttribute('data-error','');}
+          controls.disabled=false;return;
+        }
+        form.reset();controls.hidden=true;if(message)message.textContent='';
+        if(done){done.hidden=false;done.querySelector<HTMLElement>('[data-contact-done-title]')?.focus();}
+      }catch{
+        if(message){message.textContent='Нет связи с сайтом. Проверьте интернет и попробуйте ещё раз.';message.setAttribute('data-error','');}
+        controls.disabled=false;
+      }
+    });
+    form.querySelector('[data-contact-again]')?.addEventListener('click',()=>{if(done)done.hidden=true;controls.hidden=false;controls.disabled=false;body?.focus();});
+  }
+</script>

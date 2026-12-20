@@ -1,0 +1,3 @@
+const s=15e5,u=e=>"/media/"+e+".webp",a=(e,r="")=>"[[рис. "+e+(r.trim()?" — "+r.trim().replace(/[\r\n\[\]]/gu," ").replace(/\s+/gu," ").trim():"")+"]]";function t(e){const r=/^\[\[рис\. ?([1-9][0-9]{0,3})(?: — [^\r\n\[\]]*)?\]\]$/u.exec(e);if(r)return"#"+Number(r[1]);const n=/^\[\[рис:([^\]\r\n]*)\]\]$/u.exec(e);return n?n[1]:null}function c(e){return e.split(/\r?\n/u).map(t).filter(r=>r!==null)}function i(e,r){return e.startsWith("#")?r.find(n=>n.seq===Number(e.slice(1))):r.find(n=>n.id===e)}function o(e){return e.split(`
+`).map(r=>{const n=t(r.replace(/\r$/u,""));return n?.startsWith("#")?a(Number(n.slice(1)))+(r.endsWith("\r")?"\r":""):r}).join(`
+`)}export{s as M,u as a,c as b,o as c,a as m,i as r,t};
