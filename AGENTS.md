@@ -44,7 +44,7 @@ An OK given in one chat or to one agent does not carry over. Branches, PRs, CI, 
 - Files `db/migrations/NNNN_name.sql`, additive, each ends with `INSERT INTO schema_migrations(version)`.
 - Test on a fresh DB and on a seeded copy. Add the migration to the e2e fixture list in `tests/fixtures/run-stamp-e2e.mjs`.
 - Apply Preview → Production only with owner OK. Code must tolerate the table missing until the migration is applied.
-- Claude has no Turso access. Migrations are applied by GPT on owner request (0011, 0012; 0013 task: project file `knowledge/claude/gpt-task-migration-0013-v1.md`). Claude writes the self-contained GPT task and verifies the evidence; never extract credentials from Vercel or elsewhere.
+- Apply via GitHub Actions workflow «Turso migration» (`.github/workflows/turso-migrate.yml`, manual dispatch: migration, target preview|production, mode check|apply). It mints a 10-minute DB token from the `TURSO_API_TOKEN` Actions secret, prints before/after markers, table/article counts and rubrics; refuses unknown files; re-runs are no-ops. Order: check preview → apply preview → apply production, each only with the owner's OK for that migration. Claude never sees DB credentials and never extracts them from Vercel or elsewhere. 0011/0012 were applied by GPT by hand.
 
 ## Quotas
 - Vercel Hobby: 100 deployments / rolling 24 h, team-wide. Batch commits. Docs-only changes skip builds via `vercel.json` `ignoreCommand` (`scripts/check-change-scope.mjs`).

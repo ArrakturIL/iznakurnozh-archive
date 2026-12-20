@@ -1,0 +1,70 @@
+name: Turso migration
+
+# Manual only. Each run is one owner-approved action: check or apply one migration on one database.
+on:
+  workflow_dispatch:
+    inputs:
+      migration:
+        description: 'Migration file name without .sql, e.g. 0013_rubric_sociology'
+        required: true
+        type: string
+      target:
+        description: 'Database'
+        required: true
+        type: choice
+        options: [preview, production]
+      mode:
+        description: 'check = read only, apply = run the file'
+        required: true
+        type: choice
+        default: check
+        options: [check, apply]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: turso-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund --no-save "@libsql/client@$(node -p "require('./package.json').dependencies['@libsql/client']")"
+      - name: Mint a 10-minute token for the chosen database
+        env:
+          TURSO_API_TOKEN: ${{ secrets.TURSO_API_TOKEN }}
+          TARGET: ${{ inputs.target }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$TARGET" in
+            preview) DB=iznakurnozh-preview-test ;;
+            production) DB=iznakurnozh-archive ;;
+            *) echo "::error::bad target"; exit 1 ;;
+          esac
+          api() { curl --fail --silent --show-error --retry 2 --max-time 30 -H "Authorization: Bearer ${TURSO_API_TOKEN}" "$@"; }
+          ORGS=$(api https://api.turso.tech/v1/organizations | jq -r '.[].slug')
+          ORG=""
+          for o in $ORGS; do
+            if api "https://api.turso.tech/v1/organizations/$o/databases/$DB" > /tmp/db.json 2>/dev/null; then ORG=$o; break; fi
+          done
+          [ -n "$ORG" ] || { echo "::error::database $DB not found"; exit 1; }
+          HOST=$(jq -r '.database.Hostname' /tmp/db.json)
+          TOKEN=$(api -X POST "https://api.turso.tech/v1/organizations/$ORG/databases/$DB/auth/tokens?expiration=10m&authorization=full-access" | jq -r '.jwt')
+          [ -n "$TOKEN" ] && [ "$TOKEN" != null ] || { echo "::error::token not issued"; exit 1; }
+          echo "::add-mask::$TOKEN"
+          echo "MIGRATE_DB_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          echo "MIGRATE_DB_URL=libsql://$HOST" >> "$GITHUB_ENV"
+          echo "Database: $DB"
+      - name: ${{ inputs.mode }} ${{ inputs.migration }} on ${{ inputs.target }}
+        env:
+          MIGRATION: ${{ inputs.migration }}
+          MODE: ${{ inputs.mode }}
+        run: node scripts/apply-migration.mjs "$MIGRATION" "$MODE"
