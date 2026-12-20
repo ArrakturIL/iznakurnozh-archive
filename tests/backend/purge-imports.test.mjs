@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {previewImport,commitImport} from '../../src/server/article-import.ts';
 import {purgeImportedDrafts} from '../../scripts/purge-imported-drafts.mjs';
+import {listOwnArticles} from '../../src/server/article-service.ts';
 
 function fresh(t,upTo){
  const s=new DatabaseSync(':memory:');t.after(()=>s.close());
@@ -51,4 +52,12 @@ test('purge refuses to touch an imported post that is already published',async t
  s.prepare("UPDATE articles SET status='published' WHERE id=?").run(created[1].id);
  await assert.rejects(purgeImportedDrafts(db,{apply:true}),/Refusing/);
  assert.equal(s.prepare('SELECT count(*) n FROM articles').get().n,3);
+});
+
+test('imported drafts are not the importer’s own materials: listed separately',async t=>{
+ const {s,db}=fresh(t);
+ const {created}=await importDrafts(s,db,3);
+ assert.deepEqual((await listOwnArticles(db,'owner')).map(a=>a.id),['demo']);
+ assert.deepEqual((await listOwnArticles(db,'owner','imported')).map(a=>a.id).sort(),created.map(c=>c.id).sort());
+ assert.equal((await listOwnArticles(db,'owner','all')).length,4);
 });

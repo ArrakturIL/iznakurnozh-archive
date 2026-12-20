@@ -12,51 +12,88 @@ import {sessionCookieValue} from '../../server/http';
 import {can} from '../../server/roles';
 import {IMPORT_MAX_ITEMS} from '../../server/article-import';
 import {listRubrics} from '../../server/public-articles';
+import {listOwnArticles} from '../../server/article-service';
+import StatusChip from '../../components/StatusChip.astro';
+import TextLink from '../../components/TextLink/TextLink.astro';
+import {formatRuDate} from '../../lib/ru-date';
 import '../../styles/import.css';
 export const prerender=false;
 Astro.response.headers.set('Cache-Control','private, no-store');
 Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
 let account=null,unavailable=false,rubrics:{slug:string}[]=[];
-try{if(authEnabled()){account=await getActiveAccount(database(),sessionCookieValue(Astro.request));if(account&&can(account.role,'article:import'))rubrics=await listRubrics(database());}}catch{unavailable=true;}
+let imported=[] as Awaited<ReturnType<typeof listOwnArticles>>;
+try{if(authEnabled()){account=await getActiveAccount(database(),sessionCookieValue(Astro.request));if(account&&can(account.role,'article:import')){rubrics=await listRubrics(database());imported=await listOwnArticles(database(),account.id,'imported',200);}}}catch{unavailable=true;}
 const allowed=!!account&&can(account.role,'article:import');
 if(unavailable)Astro.response.status=503;else if(!allowed)Astro.response.status=403;
 const example='{"n": 1, "title": "Заголовок", "title_generated": false, "author": "Имя Фамилия", "author_url": "https://www.facebook.com/…", "body": "Первый абзац.\\n\\nВторой абзац.", "source_url": "https://www.facebook.com/groups/…/posts/…", "source_published_at": "2017-03-14", "rubric_slug": null, "media": "нет", "complete": true, "note": null}';
 ---
 <CabinetLayout account={account} clientNavigation={!allowed} title="Импорт — Изнакурнож">
 <div class="account-shell account-shell--stack">
-<h1 class="account-title">Импорт материалов</h1>
-{allowed?<div data-import>
-<section class="account-panel">
- <p>Вставь выгрузку в формате JSON Lines: одна запись <code>{'{ … }'}</code> на пост. Можно вставлять несколько порций подряд вместе с текстом между ними: лишние строки сайт покажет и пропустит. За раз до {IMPORT_MAX_ITEMS} записей.</p>
- <p>Каждая запись станет твоим <strong>черновиком</strong>. На сайте ничего не появится, пока ты не сверишь текст с оригиналом, не выберешь рубрику и не отправишь материал на проверку. Посты, которые уже есть в архиве или были изъяты по заявлению, пропускаются.</p>
- <details class="import-format"><summary>Формат записи</summary><pre><code>{example}</code></pre>
-  <p>Фото: <code>"images": [{'{'}"file": "1234567890_1.jpg", "caption": null{'}'}]</code>, не скачалось — <code>"file": null</code>. Обязательны <code>author</code> и <code>body</code>. Без <code>title</code> заголовок возьмётся из первой фразы. Дата — <code>ГГГГ-ММ-ДД</code>. Рубрики: {rubrics.map(r=>r.slug).join(', ')}. Строки из одних хэштегов группы снимаются; хэштег вида <code>#изнакурнож_история</code> подскажет рубрику, если её нет в записи. <code>author_url</code> — ссылка на профиль автора в Facebook: по ней пост найдёт участник сайта, указавший тот же профиль, и подтвердит «Моё» или «Не моё».</p></details>
-</section>
-<section class="account-panel">
- <form class="account-fields" data-import-form novalidate>
-  <label class="import-file">Файл (.jsonl, .json, .txt) <input type="file" accept=".jsonl,.json,.txt,application/json,text/plain" data-import-file/></label>
-  <Field id="import-text" label="Выгрузка" name="text" multiline rows={14} required spellcheck="false" placeholder='{"title": "…", "author": "…", "body": "…"}'/>
-  <label class="import-file">Фото: ZIP-архив или файлы (необязательно) <input type="file" multiple accept=".zip,application/zip,image/jpeg,image/png,image/webp,image/gif,image/avif,.heic,.heif" data-import-photos/></label>
-  <p class="account-field__hint">Имя каждого фото — <code>&lt;номер поста из ссылки&gt;_&lt;порядок&gt;.jpg</code>, например <code>1234567890_1.jpg</code>. Фото встанут в конец текста своего черновика, подписи берутся из поля <code>images</code>. Можно приложить фото и позже, к уже созданным черновикам.</p>
-  <p class="account-field__hint" data-import-photos-info hidden></p>
-  <SegmentedControl id="import-rights" label="Основание для публикации" name="rights_status" required stacked value="" options={[{value:'permission',label:'Есть разрешение автора / правообладателя'},{value:'review',label:'Нужно уточнить права'},{value:'own',label:'Я автор этих текстов'}]}/>
-  <EditorToolbar><Button type="submit" variant="secondary" data-import-check>Проверить</Button><Button type="button" data-import-commit disabled>Создать черновики</Button><Button type="button" variant="secondary" data-import-photos-only hidden>Привязать фото к черновикам</Button><FormStatus data-import-status/></EditorToolbar>
- </form>
-</section>
-<section class="account-panel" data-import-result hidden>
- <h2 class="account-panel__title" data-import-summary></h2>
+<header class="import-head">
+ <h1 class="account-title">Импорт</h1>
+ <p class="account-intro">Выгрузка постов из группы → проверка → черновики. На сайте ничего не появится, пока черновик не пройдёт обычную проверку.</p>
+</header>
+{allowed?<div data-import class="import">
+<ol class="import-steps" aria-label="Шаги импорта">
+ <li class="import-step" data-step="1" aria-current="step"><span class="import-step__num">1</span>Выгрузка и фото</li>
+ <li class="import-step" data-step="2"><span class="import-step__num">2</span>Проверка</li>
+ <li class="import-step" data-step="3"><span class="import-step__num">3</span>Черновики</li>
+</ol>
+<form class="import-card import-source" data-import-form novalidate>
+ <Field id="import-text" label="Выгрузка" name="text" multiline rows={7} spellcheck="false" fieldClass="import-text" placeholder='Вставь сюда ответ Muse целиком: записи {"title": "…", "author": "…", "author_url": "…", "body": "…"} и текст между ними.'/>
+ <div class="import-drops">
+  <label class="import-drop" data-drop="text">
+   <input class="import-drop__input" type="file" accept=".jsonl,.json,.txt,application/json,text/plain" data-import-file/>
+   <span class="import-drop__icon" aria-hidden="true">{'{ }'}</span>
+   <span class="import-drop__text"><span class="import-drop__title">…или файл выгрузки</span><span class="import-drop__hint" data-import-file-info>.jsonl, .json, .txt до 2 МБ</span></span>
+  </label>
+  <label class="import-drop" data-drop="photos">
+   <input class="import-drop__input" type="file" multiple accept=".zip,application/zip,image/jpeg,image/png,image/webp,image/gif,image/avif,.heic,.heif" data-import-photos/>
+   <span class="import-drop__icon" aria-hidden="true">▣</span>
+   <span class="import-drop__text"><span class="import-drop__title">Фото, если есть</span><span class="import-drop__hint" data-import-photos-info>ZIP или файлы вида 1234567890_1.jpg</span></span>
+  </label>
+ </div>
+ <div class="import-source__foot">
+  <Button type="submit" data-import-check>Проверить</Button>
+  <Button type="button" variant="secondary" data-import-photos-only hidden>Привязать фото к черновикам</Button>
+  <FormStatus data-import-status/>
+  <details class="import-format"><summary>Формат записи</summary><pre><code>{example}</code></pre>
+   <p>Обязательны <code>author</code> и <code>body</code>. <code>author_url</code> — профиль автора в Facebook: по нему участник сайта найдёт свои посты. Фото: <code>"images": [{'{'}"file": "1234567890_1.jpg", "caption": null{'}'}]</code>, имя файла — номер поста из ссылки и порядок. Дата — <code>ГГГГ-ММ-ДД</code>. Рубрики: {rubrics.map(r=>r.slug).join(', ')}. Строки из одних хэштегов снимаются. До {IMPORT_MAX_ITEMS} записей за раз; повторы и изъятые тексты пропускаются.</p></details>
+ </div>
+</form>
+<section class="import-card" data-import-result hidden aria-labelledby="import-summary-heading">
+ <h2 class="visually-hidden" id="import-summary-heading">Результат проверки</h2>
+ <p class="import-summary-line" id="import-summary" data-import-summary></p>
+ <div class="import-filters" role="group" aria-label="Показать записи" data-import-filters>
+  <button type="button" class="import-filter" data-filter="all" aria-pressed="true">Все <span data-count="all"></span></button>
+  <button type="button" class="import-filter import-filter--create" data-filter="create" aria-pressed="false">Будут созданы <span data-count="create"></span></button>
+  <button type="button" class="import-filter import-filter--skip" data-filter="skip" aria-pressed="false">Пропуск <span data-count="skip"></span></button>
+  <button type="button" class="import-filter import-filter--error" data-filter="error" aria-pressed="false">Ошибки <span data-count="error"></span></button>
+ </div>
  <ol class="import-rows" data-import-rows></ol>
- <div data-import-ignored hidden><h3>Пропущенный текст между записями</h3><ul class="import-ignored" data-import-ignored-list></ul></div>
+ <details class="import-ignored-box" data-import-ignored hidden><summary>Пропущенный текст между записями</summary><ul class="import-ignored" data-import-ignored-list></ul></details>
+ <div class="import-commit" data-import-commit-bar>
+  <SegmentedControl id="import-rights" label="Основание для публикации" name="rights_status" required value="" options={[{value:'permission',label:'Есть разрешение автора / правообладателя'},{value:'review',label:'Нужно уточнить права'},{value:'own',label:'Я автор этих текстов'}]}/>
+  <div class="import-commit__actions"><FormStatus data-import-commit-status/><Button type="button" data-import-commit disabled>Создать черновики</Button></div>
+ </div>
 </section>
-<section class="account-panel" data-import-done hidden>
- <h2 class="account-panel__title" data-import-done-title></h2>
- <p>Черновики лежат в «Моих материалах». Открой каждый, сверь с оригиналом по ссылке, поправь заголовок, выбери рубрику и отправь на проверку.</p>
+<section class="import-card import-done" data-import-done hidden>
+ <h2 class="import-card__title" data-import-done-title></h2>
+ <p>Черновики — в списке «Черновики из импорта» ниже. Открой каждый, сверь с оригиналом, поправь заголовок, выбери рубрику и отправь на проверку.</p>
  <ul class="import-created" data-import-created></ul>
 </section>
-<section class="account-panel" data-import-photos-panel hidden>
- <h2 class="account-panel__title">Фото</h2>
+<section class="import-card" data-import-photos-panel hidden>
+ <h2 class="import-card__title">Фото</h2>
  <FormStatus data-import-photos-status/>
  <ol class="import-photos" data-import-photos-list></ol>
+</section>
+<section class="import-card" aria-labelledby="import-drafts-heading" data-import-drafts>
+ <h2 class="import-card__title" id="import-drafts-heading">Черновики из импорта <span class="import-card__count">{imported.length}</span></h2>
+ {imported.length?<ul class="import-drafts">{imported.map(item=><li class="import-draft">
+  <div class="import-draft__main"><TextLink class="ui-text-link--target" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>{item.title}</TextLink><span class="import-draft__meta">{item.attributedAuthor} · изменён {formatRuDate(item.updatedAt)}</span></div>
+  <StatusChip status={item.status}/>
+  {['draft','changes_requested'].includes(item.status)&&<Button variant="secondary" size="sm" href={'/cabinet/new?id='+encodeURIComponent(item.id)}>Редактировать</Button>}
+ </li>)}</ul>:<p class="account-field__hint">Пока пусто. Созданные импортом черновики появятся здесь, а не в «Моих материалах»: это не твои тексты.</p>}
 </section>
 </div>:<AccessState type={unavailable?'unavailable':'restricted'} title={unavailable?'Раздел недоступен':'Доступ ограничен'} description={unavailable?'Сервис временно недоступен.':'Импорт доступен только суперпользователю.'}/>}
 </div>
@@ -83,33 +120,56 @@ function bind(){
  let photos=new Map<string,File>(),captions=new Map<string,string>(),lastPreview:ImportPreview|null=null;
  const warn=editorNavigationWarning();
  let checked:{text:string;create:number}|null=null,busy=false;
- const rights=()=>form.querySelector<HTMLInputElement>('[name=rights_status]:checked')?.value??'';
+ const rights=()=>root.querySelector<HTMLInputElement>('[name=rights_status]:checked')?.value??'';
  const sync=()=>{commit.disabled=busy||!checked||checked.text!==text.value||checked.create<1;check.disabled=busy;photosOnly.hidden=!photos.size;photosOnly.disabled=busy;warn(busy||!!text.value.trim()&&done.hidden);};
  const drafts=(n:number)=>countLabel(n,['черновик','черновика','черновиков']);
+ const fileInfo=root.querySelector<HTMLElement>('[data-import-file-info]')!,commitStatus=root.querySelector<HTMLElement>('[data-import-commit-status]')!;
+ const steps=[...root.querySelectorAll<HTMLElement>('[data-step]')];
+ const step=(n:number)=>{for(const st of steps){const k=Number(st.dataset.step);st.toggleAttribute('data-done',k<n);if(k===n)st.setAttribute('aria-current','step');else st.removeAttribute('aria-current');}};
+ const filters=[...root.querySelectorAll<HTMLButtonElement>('[data-filter]')];
+ let filter='all';
+ const applyFilter=()=>{for(const b of filters)b.setAttribute('aria-pressed',String(b.dataset.filter===filter));for(const li of rows.querySelectorAll<HTMLElement>('[data-action]'))li.hidden=filter!=='all'&&li.dataset.action!==filter;};
+ for(const b of filters)b.addEventListener('click',()=>{filter=b.dataset.filter??'all';applyFilter();});
+ const verdict={create:'Будет создан',skip:'Пропуск',error:'Ошибка'} as const;
  const drawRow=(r:ImportRow)=>{
   const li=el('li',undefined,'import-row import-row--'+r.action);li.dataset.action=r.action;
-  const head=el('p',undefined,'import-row__head');
-  head.append(el('span',r.action==='create'?'Будет создан':r.action==='skip'?'Пропуск':'Ошибка','import-row__verdict'),el('span',' · строка '+r.line+(r.n!==null?' · № '+r.n:'')));
-  li.append(head);
-  if(r.title)li.append(el('strong',r.title,'import-row__title'));
-  const meta=[r.author+(r.authorUrl?' (профиль: '+r.authorUrl.replace('https://www.facebook.com/','')+')':''),r.publishedAt??'без даты',r.rubricLabel??'без рубрики'].filter(Boolean).join(' · ');
-  if(r.body)li.append(el('p',meta,'import-row__meta'));
-  if(r.sourceUrl){const a=el('a',r.sourceUrl,'import-row__link');a.href=r.sourceUrl;a.target='_blank';a.rel='noopener noreferrer';li.append(a);}
+  const top=el('div',undefined,'import-row__top');
+  top.append(el('span',verdict[r.action],'import-row__verdict'));
+  const main=el('div',undefined,'import-row__main');
+  main.append(el('strong',r.title||'Без заголовка','import-row__title'));
+  const meta=[r.author||'автор не указан',r.publishedAt??'без даты',r.rubricLabel??'без рубрики'];
+  if(r.images.length)meta.push('фото: '+r.images.length);
+  main.append(el('span',meta.join(' · '),'import-row__meta'));
+  top.append(main,el('span','строка '+r.line,'import-row__line'));
+  li.append(top);
   const notes=el('ul',undefined,'import-row__notes');
   if(r.duplicate){const item=el('li',r.duplicate.reason,'import-note import-note--skip');if(r.duplicate.id){item.append(' ');const a=el('a','Открыть: '+r.duplicate.title);a.href='/cabinet/articles/'+encodeURIComponent(r.duplicate.id);item.append(a);}notes.append(item);}
   for(const e of r.errors)notes.append(el('li',e,'import-note import-note--error'));
-  for(const w of r.warnings)notes.append(el('li',w,'import-note'));
   if(photos.size){const missing=r.images.filter(i=>i.file&&!photos.has(stem(i.file))).map(i=>i.file);if(missing.length)notes.append(el('li','Нет среди выбранных фото: '+missing.join(', ')+'.','import-note import-note--error'));}
+  for(const w of r.warnings)notes.append(el('li',w,'import-note'));
   if(notes.children.length)li.append(notes);
-  if(r.body){const d=el('details',undefined,'import-row__body');d.append(el('summary','Текст · '+r.body.length.toLocaleString('ru-RU')+' знаков'),el('div',r.body,'import-row__text'));li.append(d);}
+  if(r.body||r.sourceUrl||r.authorUrl){
+   const d=el('details',undefined,'import-row__body');
+   d.append(el('summary','Текст и ссылки'+(r.body?' · '+r.body.length.toLocaleString('ru-RU')+' знаков':'')));
+   const links=el('p',undefined,'import-row__links');
+   if(r.sourceUrl){const a=el('a','Оригинал поста','import-row__link');a.href=r.sourceUrl;a.target='_blank';a.rel='noopener noreferrer';links.append(a);}
+   if(r.authorUrl){const a=el('a','Профиль автора','import-row__link');a.href=r.authorUrl;a.target='_blank';a.rel='noopener noreferrer';links.append(a);}
+   if(links.children.length)d.append(links);
+   if(r.body)d.append(el('div',r.body,'import-row__text'));
+   li.append(d);
+  }
   return li;
  };
  const draw=(p:ImportPreview)=>{
   lastPreview=p;captions=new Map();for(const r of p.rows)for(const i of r.images)if(i.file&&i.caption)captions.set(stem(i.file),i.caption);
   summary.textContent='Будет создано: '+p.counts.create+' · пропуск: '+p.counts.skip+' · ошибки: '+p.counts.error;
-  rows.replaceChildren(...p.rows.map(drawRow));
+  const n={all:p.rows.length,...p.counts} as Record<string,number>;
+  for(const b of filters){const k=b.dataset.filter??'all';b.querySelector('[data-count]')!.textContent=String(n[k]);b.hidden=k!=='all'&&!n[k];}
+  if(filter!=='all'&&!n[filter])filter='all';
+  rows.replaceChildren(...p.rows.map(drawRow));applyFilter();
   ignoredList.replaceChildren(...p.ignored.map(x=>el('li','строка '+x.line+': '+x.text)));ignoredBox.hidden=!p.ignored.length;
-  result.hidden=false;
+  commit.textContent=p.counts.create?'Создать '+drafts(p.counts.create):'Создать черновики';
+  result.hidden=false;step(2);
  };
  const call=async<T extends object>(payload:Record<string,unknown>,url='/api/admin/import',override?:Record<string,unknown>)=>{
   if(override)payload=override;
@@ -119,7 +179,7 @@ function bind(){
  };
  const loadPhotos=async()=>{
   const picked=[...(photosInput.files??[])],next=new Map<string,File>(),skipped:string[]=[];
-  photosInfo.hidden=false;photosInfo.textContent='Читаем фото…';
+  photosInfo.textContent='Читаем фото…';
   for(const f of picked){
    if(/\.zip$/i.test(f.name)||f.type==='application/zip'){
     try{const z=await readZip(new Uint8Array(await f.arrayBuffer()));skipped.push(...z.skipped);
@@ -157,11 +217,15 @@ function bind(){
   photosStatus.textContent='Фото загружено: '+ok+(failed?', с ошибкой: '+failed:'')+(plan.length>todo.length?', без пары: '+(plan.length-todo.length):'')+'.';
  };
  photosInput.addEventListener('change',()=>{void loadPhotos();});
+ for(const zone of root.querySelectorAll<HTMLElement>('[data-drop]')){
+  for(const t of ['dragenter','dragover'])zone.addEventListener(t,()=>zone.classList.add('import-drop--over'));
+  for(const t of ['dragleave','drop'])zone.addEventListener(t,()=>zone.classList.remove('import-drop--over'));
+ }
  photosOnly.addEventListener('click',async()=>{if(busy)return;busy=true;sync();try{await runPhotos();}finally{busy=false;sync();}});
  file.addEventListener('change',async()=>{
   const f=file.files?.[0];if(!f)return;
   if(f.size>2_000_000){status.textContent='Файл больше 2 МБ — раздели его на части.';file.value='';return;}
-  text.value=await f.text();checked=null;status.textContent='Файл загружен: '+f.name+'. Нажми «Проверить».';sync();
+  text.value=await f.text();checked=null;fileInfo.textContent=f.name;status.textContent='Файл загружен. Нажми «Проверить».';sync();
  });
  text.addEventListener('input',()=>{if(checked&&checked.text!==text.value)status.textContent='Текст изменился — проверь ещё раз.';sync();});
  form.addEventListener('submit',async event=>{
@@ -177,16 +241,16 @@ function bind(){
  });
  commit.addEventListener('click',async()=>{
   if(busy||!checked||checked.text!==text.value)return;
-  if(!rights()){status.textContent='Выбери основание для публикации.';form.querySelector<HTMLInputElement>('[name=rights_status]')?.focus();return;}
-  busy=true;sync();status.textContent='Создаём черновики…';
+  if(!rights()){commitStatus.textContent='Выбери основание для публикации.';root.querySelector<HTMLInputElement>('[name=rights_status]')?.focus();return;}
+  busy=true;sync();commitStatus.textContent='Создаём черновики…';
   try{
    const r=await call<{created:{id:string;title:string}[];preview:ImportPreview}>({mode:'commit',text:checked.text,rightsStatus:rights(),expectedCreate:checked.create});
    created.replaceChildren(...r.created.map(c=>{const li=el('li');const a=el('a',c.title);a.href='/cabinet/articles/'+encodeURIComponent(c.id);li.append(a);return li;}));
-   doneTitle.textContent='Создано: '+drafts(r.created.length);done.hidden=false;result.hidden=true;
-   text.value='';file.value='';checked=null;status.textContent='Готово: '+drafts(r.created.length)+'.';
+   doneTitle.textContent='Создано: '+drafts(r.created.length);done.hidden=false;result.hidden=true;step(3);
+   commitStatus.textContent='';text.value='';file.value='';fileInfo.textContent='.jsonl, .json, .txt до 2 МБ';checked=null;status.textContent='Готово: '+drafts(r.created.length)+'.';
    done.scrollIntoView({block:'start'});
    if(photos.size)await runPhotos();
-  }catch(e){status.textContent=e instanceof Error?e.message:'Импорт не выполнен.';if(e instanceof Error&&/изменился/.test(e.message))checked=null;}
+  }catch(e){commitStatus.textContent=e instanceof Error?e.message:'Импорт не выполнен.';if(e instanceof Error&&/изменился/.test(e.message))checked=null;}
   finally{busy=false;sync();}
  });
  sync();

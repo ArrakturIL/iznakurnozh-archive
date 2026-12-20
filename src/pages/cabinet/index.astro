@@ -27,6 +27,7 @@ let ownArticles = [] as Awaited<ReturnType<typeof listOwnArticles>>;
 const edits=new Map<string,ArticleEdit|null>();
 let queueCount: number | null = null;
 let claimCount = 0;
+let importedCount = 0;
 let unavailable = false;
 const enabled = authEnabled();
 if(enabled){
@@ -35,6 +36,7 @@ if(enabled){
     if(account) {
       ownArticles = await listOwnArticles(database(),account.id);
       try { claimCount = await countPendingClaims(database(),account.id); } catch { /* Group-post hint is optional. */ }
+      if(can(account.role,'article:import'))importedCount=(await listOwnArticles(database(),account.id,'imported',500)).length;
       for(const item of ownArticles)if(['published','hidden','removed'].includes(item.status))edits.set(item.id,await getLatestEdit(database(),item.id));
       if(can(account.role,'article:review')){
         try {const overview=await loadStaffOverview(database(),account.id);queueCount=overview.awaitingReview+overview.inReview;}
@@ -69,6 +71,7 @@ const visibleCategories = counted.filter(category=>category.key==='all'||categor
       <div><h1 class="account-title">Мои материалы</h1><p class="account-intro">Черновики, проверка и опубликованные статьи.</p></div>
     </header>
     {unavailable ? <AccessState title="Материалы временно недоступны" type="unavailable" description="Обнови страницу чуть позже."/> : <>
+      {importedCount > 0 && <p class="account-note" data-imported-hint>Черновики из импорта ({importedCount}) лежат отдельно, в разделе <a href="/cabinet/import">«Импорт»</a>.</p>}
       {claimCount > 0 && <p class="account-note account-note--important" role="status" data-claim-note>Нашлись посты из группы с твоим профилем Facebook: {countLabel(claimCount,['пост ждёт','поста ждут','постов ждут'])} ответа «Моё» или «Не моё». <a href="/cabinet/group-posts">Посмотреть</a></p>}
       {queueCount !== null && queueCount > 0 && <p class="account-note" role="status">На проверке {countLabel(queueCount,['материал','материала','материалов'])}. <a href="/cabinet/moderation">Открыть очередь</a></p>}
       <FolderSheet label="Фильтр материалов" tabsClass="cabinet-tabs" sheetClass="cabinet-materials-sheet">

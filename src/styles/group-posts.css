@@ -14,3 +14,8 @@
   .group-posts__buttons .ui-button{flex:1}
   .group-posts__actions .ui-button{width:100%}
 }
+.group-posts__bulk{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:14px 18px;border:1px solid var(--line);border-left:4px solid var(--signal);border-radius:6px;background:var(--surface)}
+.group-posts__bulk p{margin:0}
+.group-posts__bulk[hidden],.group-posts__group[hidden]{display:none}
+.group-posts__buttons .ui-button[hidden]{display:none}
+@media (max-width:640px){.group-posts__bulk .ui-button{width:100%}}

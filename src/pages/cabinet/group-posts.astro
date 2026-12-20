@@ -57,8 +57,9 @@ const groups:{key:'pending'|'mine'|'notMine';title:string;lead:string;items:Clai
     </section>
     {overview.facebookUrl&&!overview.pending.length&&!overview.mine.length&&!overview.notMine.length&&
       <EmptyState title="Постов с этим профилем пока нет" description="Если твои посты из группы появятся в архиве, они будут здесь. Проверь, что ссылка ведёт на твой личный профиль."/>}
-    {groups.filter(g=>g.items.length).map(g=><section class="account-panel group-posts__group" aria-labelledby={'group-'+g.key} data-group={g.key}>
-      <h2 class="group-posts__heading" id={'group-'+g.key}>{g.title} <span class="group-posts__count">{g.items.length}</span></h2>
+    {overview.pending.length>1&&<div class="group-posts__bulk"><p>{overview.pending.length} постов ждут ответа. Если все они твои, отметь разом.</p><Button variant="secondary" data-claim-all>Все мои</Button></div>}
+    {groups.map(g=><section class="account-panel group-posts__group" aria-labelledby={'group-'+g.key} data-group={g.key} hidden={!g.items.length}>
+      <h2 class="group-posts__heading" id={'group-'+g.key}>{g.title} <span class="group-posts__count" data-group-count>{g.items.length}</span></h2>
       <p class="account-field__hint">{g.lead}</p>
       <ul class="group-posts__list">{g.items.map(item=><li class="group-posts__item" data-claim-item={item.id}>
         <div class="group-posts__text">
@@ -66,13 +67,13 @@ const groups:{key:'pending'|'mine'|'notMine';title:string;lead:string;items:Clai
           <p class="group-posts__meta">{item.signature} · {date(item)} · {item.rubricLabel}</p>
         </div>
         <div class="group-posts__buttons" role="group" aria-label={'Ответ про пост «'+item.title+'»'}>
-          {g.key!=='mine'&&<Button size="sm" data-claim={item.id} data-decision="mine">Моё</Button>}
-          {g.key!=='notMine'&&<Button size="sm" variant="secondary" data-claim={item.id} data-decision="not_mine">Не моё</Button>}
+          <Button size="sm" data-claim={item.id} data-decision="mine" hidden={g.key==='mine'}>Моё</Button>
+          <Button size="sm" variant="secondary" data-claim={item.id} data-decision="not_mine" hidden={g.key==='notMine'}>Не моё</Button>
         </div>
       </li>)}</ul>
     </section>)}
     <FormStatus data-claim-status/>
-    {(overview.pending.length>0||overview.mine.length>0)&&<p class="account-field__hint">«Моё» переносит пост в твоё личное дело и подписывает твоим именем. Ответ можно изменить. Чтобы убрать свой пост из архива, воспользуйся <TextLink href="/removal">формой изъятия</TextLink>.</p>}
+    {(overview.pending.length>0||overview.mine.length>0||overview.notMine.length>0)&&<p class="account-field__hint">«Моё» переносит пост в твоё личное дело и подписывает твоим именем. Ответ можно изменить. Чтобы убрать свой пост из архива, воспользуйся <TextLink href="/removal">формой изъятия</TextLink>.</p>}
     </>}
   </div>
 </CabinetLayout>
@@ -103,8 +104,31 @@ const groups:{key:'pending'|'mine'|'notMine';title:string;lead:string;items:Clai
   form?.addEventListener('submit',e=>{e.preventDefault();void save(input?.value??'');});
   document.querySelector('[data-group-link-clear]')?.addEventListener('click',()=>void save(''));
   const claimStatus=document.querySelector<HTMLElement>('[data-claim-status]');
+  const decide=async(id:string,decision:string)=>{
+    const r=await fetch('/api/profile/group-posts',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({articleId:id,decision})});
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(typeof data.error==='string'?data.error:'Не удалось сохранить. Попробуй ещё раз.');
+  };
+  const section=(key:string)=>document.querySelector<HTMLElement>(`[data-group="${key}"]`);
+  const recount=()=>{for(const sec of document.querySelectorAll<HTMLElement>('[data-group]')){const n=sec.querySelectorAll('[data-claim-item]').length;sec.querySelector('[data-group-count]')!.textContent=String(n);sec.hidden=!n;}
+    const pending=section('pending')?.querySelectorAll('[data-claim-item]').length??0;const bulk=document.querySelector<HTMLElement>('.group-posts__bulk');if(bulk&&pending<2)bulk.hidden=true;};
+  const move=(row:HTMLElement,decision:string)=>{
+    const target=section(decision==='mine'?'mine':'notMine');
+    target?.querySelector('ul')?.prepend(row);
+    for(const b of row.querySelectorAll<HTMLButtonElement>('[data-claim]')){b.hidden=b.dataset.decision===decision;b.disabled=false;}
+    recount();
+  };
   for(const button of document.querySelectorAll<HTMLButtonElement>('[data-claim]'))button.addEventListener('click',async()=>{
-    const row=button.closest('[data-claim-item]');const all=row?.querySelectorAll('button')??[];all.forEach(b=>b.disabled=true);
-    if(!await post({articleId:button.dataset.claim,decision:button.dataset.decision},claimStatus))all.forEach(b=>b.disabled=false);
+    const row=button.closest<HTMLElement>('[data-claim-item]')!;const all=row.querySelectorAll('button');all.forEach(b=>b.disabled=true);
+    if(claimStatus){claimStatus.textContent='Сохраняю…';claimStatus.removeAttribute('data-error');}
+    try{await decide(button.dataset.claim!,button.dataset.decision!);move(row,button.dataset.decision!);if(claimStatus)claimStatus.textContent=button.dataset.decision==='mine'?'Отмечено: моё.':'Отмечено: не моё.';}
+    catch(e){all.forEach(b=>b.disabled=false);if(claimStatus){claimStatus.textContent=e instanceof Error?e.message:'Не удалось сохранить.';claimStatus.setAttribute('data-error','');}}
+  });
+  document.querySelector<HTMLButtonElement>('[data-claim-all]')?.addEventListener('click',async event=>{
+    const bulk=event.currentTarget as HTMLButtonElement;bulk.disabled=true;
+    const rows=[...(section('pending')?.querySelectorAll<HTMLElement>('[data-claim-item]')??[])];let done=0;
+    try{for(const row of rows){if(claimStatus)claimStatus.textContent=`Отмечаю ${done+1} из ${rows.length}…`;await decide(row.dataset.claimItem!,'mine');move(row,'mine');done++;}
+      if(claimStatus)claimStatus.textContent=`Отмечено как моё: ${done}.`;}
+    catch(e){bulk.disabled=false;if(claimStatus){claimStatus.textContent=(e instanceof Error?e.message:'Не удалось сохранить.')+` Отмечено: ${done}.`;claimStatus.setAttribute('data-error','');}}
   });
 </script>

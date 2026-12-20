@@ -28,7 +28,7 @@ test('group posts: profile link finds imported posts, «Моё» moves the signa
  await expect(page.locator(`[data-group=mine] [data-claim-item="${first}"]`)).toBeVisible();
  await page.locator(`[data-claim-item="${second}"]`).getByRole('button',{name:'Не моё'}).click();
  await expect(page.locator(`[data-group=notMine] [data-claim-item="${second}"]`)).toBeVisible();
- await expect(page.locator('[data-group=pending]')).toHaveCount(0);
+ await expect(page.locator('[data-group=pending]')).toBeHidden();
  const guest=await browser.newContext({baseURL:origin,ignoreHTTPSErrors:true});
  try{
   const g=await guest.newPage();

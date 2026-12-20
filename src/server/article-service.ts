@@ -132,10 +132,15 @@ export async function getOwnArticle(db: Pick<Client, 'execute'>, userId: string,
   return result.rows[0] ? mapArticle(result.rows[0]) : null;
 }
 
-export async function listOwnArticles(db: Pick<Client, 'execute'>, userId: string): Promise<OwnArticle[]> {
+/** Texts created by the bulk import: the importer handles them, but they are not the importer's own writing. */
+export const IMPORTED_ARTICLE = "id IN (SELECT target_id FROM audit_events WHERE event_type='article.imported' AND target_type='article')";
+export async function listOwnArticles(
+  db: Pick<Client, 'execute'>, userId: string, origin: 'own' | 'imported' | 'all' = 'own', limit = 100,
+): Promise<OwnArticle[]> {
+  const filter = origin === 'own' ? ' AND NOT ' + IMPORTED_ARTICLE : origin === 'imported' ? ' AND ' + IMPORTED_ARTICLE : '';
   const result = await db.execute({
-    sql: `SELECT ${FIELDS} FROM articles WHERE submitter_id = ?
-      ORDER BY updated_at DESC, id DESC LIMIT 100`,
+    sql: `SELECT ${FIELDS} FROM articles WHERE submitter_id = ?${filter}
+      ORDER BY updated_at DESC, id DESC LIMIT ${Math.min(Math.max(Math.trunc(limit),1),500)}`,
     args: [userId],
   });
   return result.rows.map(mapArticle);
