@@ -4,22 +4,25 @@
 
 ## Production
 
-- [Рабочий сайт](https://iznakurnozh-archive.vercel.app): `main` = `efc34c7` ([PR #58](https://github.com/ArrakturIL/iznakurnozh-archive/pull/58)), импорт из [PR #56](https://github.com/ArrakturIL/iznakurnozh-archive/pull/56) в production (деплой READY 20.12, `/cabinet/import` гостю отдаёт 403).
-- Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих последняя — `0013_rubric_sociology` (20.12, через workflow «Turso migration»): 9 рубрик. `/archive/r/sociology` отдаёт 200.
-- Production-база: 20.12 тестовый импорт удалён по просьбе владельца ([запуск](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50564174936)); после этого владелец импортировал 9 постов заново; они черновики, на проверку — кнопкой на странице импорта. Автоматического доступа к Facebook нет.
+- [Рабочий сайт](https://iznakurnozh-archive.vercel.app): `main` = `63f20eb` ([PR #64](https://github.com/ArrakturIL/iznakurnozh-archive/pull/64)); импорт одним потоком ([PR #63](https://github.com/ArrakturIL/iznakurnozh-archive/pull/63)) в production (деплой READY 20.12).
+- Turso: раздельные Production (`iznakurnozh-archive`) и Preview (`iznakurnozh-preview-test`). В обеих последняя — `0014_facebook_authors` (20.12, workflow «Turso migration»); `0015` ждёт «да» владельца. `/archive/r/sociology` отдаёт 200.
+- Production-база: 20.12 тестовый импорт удалён по просьбе владельца ([запуск](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50564174936)); потом владелец импортировал 9 постов заново (черновики; на проверку — кнопкой на странице импорта, PR #63). Автоматического доступа к Facebook нет.
 - Работают каталог с девятью рубриками, авторские досье, статьи, регистрация и кабинет. Иллюстрации, правка «О проекте», правки и отзыв статей выпущены ранее. Детали миграций и приёмки: [рубрики, иллюстрации и страницы](docs/qa/2026-12-rubrics-media-pages.md), [редактор и показ иллюстраций](docs/qa/2026-12-article-view-polish.md), [редактирование материалов](docs/qa/2026-12-edits-and-fixes.md).
 - [QA #42](https://github.com/ArrakturIL/iznakurnozh-archive/pull/42): даты, пустая выдача, доступность, гостевой вход и иллюстрации. [Экономия CI и Vercel #23](docs/qa/2026-12-ci-economy.md) и [финальный этап прежнего дизайн-аудита #44](https://github.com/ArrakturIL/iznakurnozh-archive/pull/44) в production. Аудит 30.11: [доказательства](docs/qa/2026-12-design-qa.md).
 
 ## Кабинет и техническая панель
 
-- [Активность #43](docs/user-presence.md): суперадмин видит последнее действие в списке пользователей, без истории страниц, IP и фонового опроса. Миграция 0011 есть в обеих БД.
-- Закрытая панель [#45–#49](docs/technical-dashboard.md), только суперадмин. Владелец видел вживую 04.12. Трафик Vercel на Hobby по API недоступен (Observability → 402), в панели — ссылка на Usage.
-- [#49](https://github.com/ArrakturIL/iznakurnozh-archive/pull/49): ограниченный журнал серверных сбоев сайта (не полный журнал Vercel), ссылка на расход Vercel. Таблица и миграция проверены чтением; преднамеренные ошибки на production не вызывались.
+- [Активность #43](docs/user-presence.md) (миграция 0011 в обеих БД) и закрытая [техпанель #45–#49](docs/technical-dashboard.md) для суперадмина; трафик Vercel на Hobby по API недоступен, в панели — ссылка на Usage.
 
 ## 16.12: главная и CI
 
-- [PR #54](https://github.com/ArrakturIL/iznakurnozh-archive/pull/54): блок «О проекте» внизу главной правится из кабинета («Страницы»), с историей и откатом. Шапка главной — в коде, по решению владельца. Без миграции: до первого сохранения показывается встроенный текст. Живое сохранение на production не проверялось.
-- [PR #53](https://github.com/ArrakturIL/iznakurnozh-archive/pull/53): CI на `main` снова зелёный. Причина красного после #52 — формы изъятия в WebKit не возвращали фокус (WebKit держит скрытую кнопку в `activeElement`). Полная матрица Chromium/Firefox/WebKit прошла.
+- [PR #54](https://github.com/ArrakturIL/iznakurnozh-archive/pull/54): блок «О проекте» на главной правится из «Страниц». [PR #53](https://github.com/ArrakturIL/iznakurnozh-archive/pull/53): CI на `main` зелёный (фокус форм изъятия в WebKit).
+
+## 20.12: «Страницы», превью, «Связь с нами»
+
+- [PR #64](https://github.com/ArrakturIL/iznakurnozh-archive/pull/64) в `main`: «Управление → Страницы» — карточки с «где на сайте» и кнопкой, на телефоне без поломки.
+- [PR #65](https://github.com/ArrakturIL/iznakurnozh-archive/pull/65): обложка карточки — первое показанное фото, «N фото», отрывки без `[[рис. N]]`.
+- «Связь с нами» ([PR #66](https://github.com/ArrakturIL/iznakurnozh-archive/pull/66)): форма `/contact` (ссылка в подвале), сообщения в базе, читают admin и superuser в «Управление → Сообщения», удаление насовсем. Нужна миграция `0015_contact_messages`; без неё форма пишет «не подключена». На Preview/Production не применена — ждёт «да» владельца. [docs/contact.md](docs/contact.md).
 
 ## 20.12: импорт материалов (production)
 
@@ -31,9 +34,9 @@
 
 - Импорт по `author_url` заводит карточку автора, в кабинете «Посты из группы» со ссылкой на профиль Facebook и «Моё / Не моё» ([docs/import.md](docs/import.md)). `0014_facebook_authors` [применена](https://github.com/ArrakturIL/iznakurnozh-archive/actions/runs/50566199134) на Preview и Production. Вживую владельцем не принято.
 
-## QA 04.12: исправления
+## QA 04.12
 
-- [PR #50](https://github.com/ArrakturIL/iznakurnozh-archive/pull/50) в production: сохранность текста, формы без данных в URL, поиск, фильтры, навигация, мобильный кабинет. [Матрица приёмки](docs/qa/2026-12-04-ux-fixes.md). Живые сценарии с записью на production не прогонялись.
+- [PR #50](https://github.com/ArrakturIL/iznakurnozh-archive/pull/50) в production, [матрица](docs/qa/2026-12-04-ux-fixes.md). Живые сценарии с записью на production не прогонялись.
 
 ## Открытые ограничения
 
