@@ -27,6 +27,7 @@ export const ROLE_LABELS_UI = {
 export const EVENT_LABELS: Record<string,string> = {
   'page.updated':'изменил страницу сайта',
   'article.imported':'импортировал материал из выгрузки',
+  'article.import_updated':'обновил материал по исправленной выгрузке',
   'import.batch':'импортировал выгрузку',
   'page.reverted':'восстановил версию страницы',
   'article.withdrawn':'отозвал материал в черновики',
@@ -72,4 +73,4 @@ export const EVENT_LABELS: Record<string,string> = {
 };
 export const APPEAL_LABELS: Record<string,string> = {pending:'На рассмотрении',upheld:'Удовлетворено',denied:'Отклонено'};
 
-export const AUTHOR_DECISION_EVENTS:ReadonlySet<string>=new Set(['article.imported','article.withdrawn','article.edit.opened','article.edit.submit','article.edit.withdraw','article.edit.discard','article.edit.take','article.edit.approved','article.edit.rejected','article.edit.changes_requested','article.approved','article.published','article.changes_requested','article.rejected','article.hidden','article.restored','article.rubric_changed','removal.hide','removal.reject','appeal.upheld','appeal.denied','removal.appeal.upheld','removal.appeal.denied']);
+export const AUTHOR_DECISION_EVENTS:ReadonlySet<string>=new Set(['article.imported','article.import_updated','article.withdrawn','article.edit.opened','article.edit.submit','article.edit.withdraw','article.edit.discard','article.edit.take','article.edit.approved','article.edit.rejected','article.edit.changes_requested','article.approved','article.published','article.changes_requested','article.rejected','article.hidden','article.restored','article.rubric_changed','removal.hide','removal.reject','appeal.upheld','appeal.denied','removal.appeal.upheld','removal.appeal.denied']);

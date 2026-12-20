@@ -70,7 +70,7 @@ test('preview: errors, warnings, duplicates in batch, in archive, removed texts 
  ].join('\n');
  const p=await previewImport(db,'owner',lines);
  const by=n=>p.rows.find(r=>r.n===n);
- assert.deepEqual(p.counts,{create:5,skip:5,error:3});
+ assert.deepEqual(p.counts,{create:5,update:0,skip:5,error:3});
  assert.ok(by(13).warnings.some(w=>/повторяется первой строкой/.test(w)));
  assert.equal(by(1).action,'create');assert.equal(by(1).sourceUrl,G+'1001');
  assert.match(by(2).duplicate.reason,/уже есть/);assert.equal(by(2).duplicate.id,'a-pub');
@@ -108,7 +108,7 @@ test('commit creates private drafts owned by the importer, idempotent on repeat,
  assert.match(history[0].description,/Заголовок взят из первой фразы.*Текст неполный.*видео/);
  assert.equal(s.prepare("SELECT count(*) n FROM audit_events WHERE event_type='import.batch'").get().n,1);
  const again=await previewImport(db,'owner',text);
- assert.deepEqual(again.counts,{create:0,skip:2,error:1});
+ assert.deepEqual(again.counts,{create:0,update:0,skip:2,error:1});
  await assert.rejects(commitImport(db,'owner',{text,rightsStatus:'permission',expectedCreate:0}),{status:400});
  const draft=await getOwnArticle(db,'owner',r.created[0].id);
  const sent=await submitArticle(db,'owner',draft.id,draft.version);
@@ -257,3 +257,64 @@ test('rubric is recognised by its Russian name too',async t=>{
  assert.deepEqual(p.rows.map(r=>r.rubricSlug),['sociology','history',null]);
  assert.match(p.rows[2].warnings.join(' '),/Рубрики «Кулинария» нет/);
 });
+
+test('re-import of a corrected export updates already imported posts in place, keeps photos, never touches others',async t=>{
+ const {s,db}=fresh(t);
+ const first=[rec(1,{title:'',title_generated:false}),rec(2,{rubric_slug:'history'}),rec(3),rec(4),rec(5),rec(6)].join('\n');
+ const {created}=await commitImport(db,'owner',{text:first,rightsStatus:'permission',expectedCreate:6});
+ const id=n=>created[n-1].id;
+ await publishImported(db,'owner',created.map(c=>c.id));
+ attachImportImageForTest(s,id(3));
+ s.exec(`INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,source_url,rights_status,status) VALUES('mine','owner','Свой','X','Свой текст.','${G}5005','own','published')`);
+ s.exec(`UPDATE articles SET status='removed' WHERE id='${id(4)}'`);
+ s.exec(`INSERT INTO article_revisions(id,article_id,version,editor_id,title,body) VALUES('rv','${id(5)}',99,'adm','Правка','Правка админа')`);
+ const before=s.prepare('SELECT version,published_at FROM articles WHERE id=?').get(id(1));
+ const fixed=[
+  rec(1,{title:'Настоящий заголовок',title_generated:true}),
+  rec(2,{title:'Пост 2',rubric_slug:null,body:'Первый абзац 2.\n\nВторой абзац, исправленный.',source_published_at:'2017-04-02',author:'Ольга Палий-Шор'}),
+  rec(3,{title:'Пост 3 с фото'}),
+  rec(4,{title:'Изъятый, новый заголовок'}),
+  rec(5,{title:'Правленный, новый заголовок'}),
+  rec(6),
+  rec(7,{source_url:G+'5005',title:'Чужой новый заголовок'}),
+  rec(8,{title:''}),
+ ].join('\n');
+ const p=await previewImport(db,'owner',fixed);
+ const by=n=>p.rows.find(r=>r.n===n);
+ assert.deepEqual(p.counts,{create:1,update:3,skip:4,error:0});
+ assert.equal(by(1).action,'update');assert.equal(by(1).duplicate.id,id(1));
+ assert.deepEqual(by(1).changes,['заголовок: «Первый абзац 1» → «Настоящий заголовок»']);
+ assert.deepEqual(by(2).changes.map(c=>c.split(':')[0]),['текст','автор','дата']);
+ assert.ok(!by(2).changes.some(c=>/рубрик/.test(c)),'an empty rubric in the file does not erase the one set on the site');
+ assert.deepEqual(by(3).changes,['заголовок: «Пост 3» → «Пост 3 с фото»']);
+ assert.match(by(4).duplicate.reason,/удалён по заявлению/);
+ assert.match(by(5).duplicate.reason,/правили на сайте/);
+ assert.match(by(6).duplicate.reason,/без изменений/);
+ assert.match(by(7).duplicate.reason,/уже есть в архиве/,'a text written on the site is never overwritten by an import');
+ await assert.rejects(commitImport(db,'owner',{text:fixed,rightsStatus:'permission',expectedCreate:1,expectedUpdate:2}),{status:409});
+ const r=await commitImport(db,'owner',{text:fixed,rightsStatus:'permission',expectedCreate:1,expectedUpdate:3});
+ assert.equal(r.created.length,1);
+ assert.deepEqual(r.updated.map(u=>u.id).sort(),[id(1),id(2),id(3)].sort());
+ const a1=s.prepare('SELECT * FROM articles WHERE id=?').get(id(1));
+ assert.equal(a1.title,'Настоящий заголовок');assert.equal(a1.status,'published','stays public, no review');
+ assert.equal(a1.version,before.version+1);assert.equal(a1.published_at,before.published_at);
+ const a2=s.prepare('SELECT * FROM articles WHERE id=?').get(id(2));
+ assert.deepEqual([a2.body,a2.rubric_slug,a2.source_published_at,a2.attributed_author_name],['Первый абзац 2.\n\nВторой абзац, исправленный.','history','2017-04-02','Ольга Палий-Шор']);
+ assert.equal(s.prepare('SELECT body FROM articles WHERE id=?').get(id(3)).body,'Первый абзац 3.\n\nВторой абзац.\n\n[[рис. 1]]','photo marks survive');
+ assert.equal(s.prepare('SELECT title FROM articles WHERE id=?').get(id(5)).title,'Пост 5');
+ assert.equal(s.prepare("SELECT title FROM articles WHERE id='mine'").get().title,'Свой');
+ const rev=s.prepare('SELECT title,body,rubric_slug,editor_id FROM article_revisions WHERE article_id=? ORDER BY version DESC').get(id(2));
+ assert.deepEqual([rev.title,rev.editor_id,rev.rubric_slug],['Пост 2','owner','history']);
+ const ev=s.prepare("SELECT description FROM audit_events WHERE event_type='article.import_updated' AND target_id=?").get(id(1));
+ assert.match(ev.description,/Настоящий заголовок/);
+ assert.match(s.prepare("SELECT description FROM audit_events WHERE event_type='import.batch' ORDER BY rowid DESC").get().description,/обновлено: 3/);
+ assert.equal((await getPublishedArticle(db,id(1)))?.title,'Настоящий заголовок');
+ const again=await previewImport(db,'owner',fixed);
+ assert.deepEqual(again.counts,{create:0,update:0,skip:8,error:0},'repeating the corrected export changes nothing');
+ const only=await commitImport(db,'owner',{text:rec(6,{title:'Только обновление'}),rightsStatus:'',expectedCreate:0,expectedUpdate:1});
+ assert.deepEqual([only.created.length,only.updated.length],[0,1],'an update-only import needs no rights choice');
+});
+
+function attachImportImageForTest(s,articleId){
+ s.exec(`UPDATE articles SET body=body||'\n\n[[рис. 1]]' WHERE id='${articleId}'`);
+}

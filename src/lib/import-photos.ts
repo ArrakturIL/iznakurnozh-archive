@@ -13,7 +13,7 @@ export function imageKey(name:string):{postId:string;order:number}|null{
 }
 export const photoStem=(name:string)=>(name.split(/[\\/]/).pop()??'').replace(/\.[^.]+$/,'').toLowerCase();
 
-export interface PhotoRow{line:number;action:'create'|'skip'|'error';sourceUrl:string|null;images:{file:string|null;caption:string|null}[];duplicate:{id:string|null;title:string;status:string}|null}
+export interface PhotoRow{line:number;action:'create'|'update'|'skip'|'error';sourceUrl:string|null;images:{file:string|null;caption:string|null}[];duplicate:{id:string|null;title:string;status:string}|null}
 export interface MatchedPhoto{name:string;order:number;caption:string}
 /** Where a record's photos go: `create` = the draft this import creates, `existing` = an earlier draft of the same post. */
 export interface RowPhotos{line:number;target:'create'|'existing'|null;existingId:string|null;existingTitle:string|null;photos:MatchedPhoto[];missing:string[];problem:string|null}
@@ -34,7 +34,7 @@ export function matchPhotos(records:PhotoRow[],names:string[]):PhotoMatch{
   const row=(r:PhotoRow):RowPhotos=>{
     let entry=rows.get(r.line);
     if(!entry){
-      const existing=r.action==='skip'&&r.duplicate?.id?r.duplicate:null;
+      const existing=(r.action==='skip'||r.action==='update')&&r.duplicate?.id?r.duplicate:null;
       const problem=existing&&!EDITABLE.has(existing.status)?'Материал уже отправлен или опубликован — фото добавляй через правку.':null;
       entry={line:r.line,target:r.action==='create'?'create':existing&&!problem?'existing':null,existingId:existing?.id??null,existingTitle:existing?.title??null,photos:[],missing:[],problem};
       rows.set(r.line,entry);

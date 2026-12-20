@@ -53,6 +53,13 @@ jobs:
           key: npm-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package.json') }}
           restore-keys: npm-${{ runner.os }}-${{ runner.arch }}-node22-
       - run: npm install --no-audit --no-fund
+      - name: No build output in git
+        run: |
+          if [ -n "$(git ls-files .vercel dist)" ]; then
+            echo "::error::.vercel/ or dist/ is committed, Vercel would deploy it instead of building"
+            git ls-files .vercel dist | head
+            exit 1
+          fi
       - name: Test release change detection
         run: node --test tests/backend/build-scope.test.mjs
       - name: Test authentication primitives
