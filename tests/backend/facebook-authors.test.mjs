@@ -6,7 +6,7 @@ import {previewImport,commitImport} from '../../src/server/article-import.ts';
 import {submitArticle,getOwnArticle} from '../../src/server/article-service.ts';
 import {reviewArticle} from '../../src/server/moderation-service.ts';
 import {getPublishedArticle,countPublishedArchive} from '../../src/server/public-articles.ts';
-import {publicDossierForUser,listPublicAuthorCards} from '../../src/server/profile-service.ts';
+import {publicDossierForUser,listPublicAuthorCards,getArchiveAuthorRedirect,getArchiveOnlyDossier} from '../../src/server/profile-service.ts';
 import {permanentlyDeleteArticle} from '../../src/server/permanent-delete.ts';
 import {canonicalFacebookProfile,getClaimsOverview,countPendingClaims,setFacebookLink,decideClaim,ClaimError} from '../../src/server/facebook-authors.ts';
 
@@ -151,4 +151,102 @@ test('a claimed post can still be purged by the owner; its answers go with it',a
  await permanentlyDeleteArticle(db,'owner',p1,version,'УДАЛИТЬ','Удаление по просьбе автора.');
  assert.equal(s.prepare('SELECT count(*) n FROM author_claims').get().n,0);
  assert.deepEqual((await getClaimsOverview(db,'olga')).mine,[]);
+});
+
+test('verified profile aliases reuse an archive card without merging unrelated names or changing claims',async t=>{
+ const {s,db}=fresh(t);
+ const primary='https://www.facebook.com/fixtureperson';
+ const alternate='https://www.facebook.com/profile.php?id=999000111222333';
+ const [p1]=await importAndPublish(db,[rec(1,{author:'Автор Примера',author_url:primary})]);
+ const card=s.prepare('SELECT id FROM authors WHERE facebook_url=?').get(primary).id;
+ s.prepare('INSERT INTO archive_author_aliases(facebook_url,author_id,previous_slug) VALUES(?,?,?)')
+  .run(alternate,card,'archive-example-legacy');
+ const [p2,p3]=await importAndPublish(db,[
+  rec(2,{author:'А. Примера',author_url:'https://m.facebook.com/people/Example/999000111222333/'}),
+  rec(3,{author:'Автор Примера',author_url:'https://www.facebook.com/otherfixture'}),
+ ]);
+ assert.equal(s.prepare('SELECT author_id FROM articles WHERE id=?').get(p2).author_id,card);
+ assert.notEqual(s.prepare('SELECT author_id FROM articles WHERE id=?').get(p3).author_id,card);
+ const cards=await listPublicAuthorCards(db);
+ assert.deepEqual(cards.map(c=>c.count).sort(),[1,2]);
+ const merged=cards.find(c=>c.count===2);
+ assert.equal(await getArchiveAuthorRedirect(db,'archive-example-legacy'),merged.slug);
+ assert.equal((await getArchiveOnlyDossier(db,merged.slug)).articles.length,2);
+ assert.equal(await getArchiveAuthorRedirect(db,'archive-unknown'),null);
+
+ const linked=await setFacebookLink(db,'olga',alternate);
+ assert.deepEqual(linked.pending.map(a=>a.id).sort(),[p1,p2].sort());
+ await assert.rejects(setFacebookLink(db,'copycat',primary),e=>e.status===409);
+ await decideClaim(db,'olga',p2,'mine');
+ await setFacebookLink(db,'olga',primary);
+ assert.deepEqual((await getClaimsOverview(db,'olga')).mine.map(a=>a.id),[p2]);
+ await decideClaim(db,'olga',p2,'not_mine');
+ assert.equal(s.prepare('SELECT author_id FROM articles WHERE id=?').get(p2).author_id,card);
+ assert.deepEqual((await getClaimsOverview(db,'olga')).notMine.map(a=>a.id),[p2]);
+ s.prepare("UPDATE articles SET status='hidden' WHERE author_id=?").run(card);
+ assert.equal(await getArchiveAuthorRedirect(db,'archive-example-legacy'),null);
+});
+
+test('migration 0017 is additive on a seeded database and keeps old behavior before applying',async t=>{
+ const {s,db}=fresh(t,{upTo:'0016_visit_counter.sql'});
+ const primary='https://www.facebook.com/fixtureperson';
+ const alternate='https://www.facebook.com/profile.php?id=999000111222333';
+ const [p1]=await importAndPublish(db,[rec(1,{author_url:primary})]);
+ const [p2]=await importAndPublish(db,[rec(2,{author_url:alternate})]);
+ const canonical=s.prepare('SELECT author_id FROM articles WHERE id=?').get(p1).author_id;
+ const duplicate=s.prepare('SELECT author_id FROM articles WHERE id=?').get(p2).author_id;
+ assert.notEqual(canonical,duplicate);
+ assert.equal(await getArchiveAuthorRedirect(db,'archive-unknown'),null);
+ await setFacebookLink(db,'olga',primary);
+ assert.equal(await countPendingClaims(db,'olga'),1);
+ s.exec(readFileSync('db/migrations/0017_archive_author_aliases.sql','utf8'));
+ assert.equal(s.prepare('SELECT author_id FROM articles WHERE id=?').get(p2).author_id,duplicate);
+ assert.equal(s.prepare('SELECT count(*) n FROM archive_author_aliases').get().n,0);
+ assert.throws(()=>s.prepare('INSERT INTO archive_author_aliases(facebook_url,author_id) VALUES(?,?)').run(alternate,canonical),/primary profile/);
+ assert.throws(()=>s.prepare('INSERT INTO archive_author_aliases(facebook_url,author_id) VALUES(?,?)').run('https://www.facebook.com/unusedfixture','missing'),/archive author/);
+ assert.equal(await countPendingClaims(db,'olga'),1);
+});
+
+test('one explicit insert consolidates only the selected archive card and preserves article and source rows',async t=>{
+ const {s,db}=fresh(t);
+ const primary='https://www.facebook.com/fixtureone';
+ const alternate='https://www.facebook.com/profile.php?id=999000111222334';
+ const [keep,moved,unrelated]=await importAndPublish(db,[
+  rec(1,{author_url:primary}),rec(2,{author_url:alternate}),rec(3,{author_url:'https://www.facebook.com/fixtureother'}),
+ ]);
+ const snapshot=id=>({...s.prepare('SELECT * FROM articles WHERE id=?').get(id)});
+ const keepBefore=snapshot(keep),movedBefore=snapshot(moved),unrelatedBefore=snapshot(unrelated);
+ const origin=s.prepare('SELECT * FROM authors WHERE id=?').get(movedBefore.author_id);
+ const insert=s.prepare('INSERT INTO archive_author_aliases(facebook_url,author_id,previous_slug,retired_author_id) VALUES(?,?,?,?)');
+ insert.run(alternate,keepBefore.author_id,'archive-test-previous',movedBefore.author_id);
+ assert.deepEqual(snapshot(moved),{...movedBefore,author_id:keepBefore.author_id});
+ assert.deepEqual(snapshot(keep),keepBefore);
+ assert.deepEqual(snapshot(unrelated),unrelatedBefore);
+ assert.deepEqual({...s.prepare('SELECT * FROM authors WHERE id=?').get(movedBefore.author_id)},{...origin,facebook_url:null});
+ assert.equal(await getArchiveAuthorRedirect(db,'archive-test-previous'),(await listPublicAuthorCards(db)).find(x=>x.count===2).slug);
+ assert.throws(()=>s.prepare('UPDATE archive_author_aliases SET retired_author_id=NULL WHERE facebook_url=?').run(alternate),/immutable/);
+});
+
+test('unsafe and failed consolidation attempts leave both cards, rows, and alias table unchanged',async t=>{
+ const {s,db}=fresh(t);
+ const primary='https://www.facebook.com/fixtureone';
+ const alternate='https://www.facebook.com/profile.php?id=999000111222334';
+ const [keep,moved]=await importAndPublish(db,[rec(1,{author_url:primary}),rec(2,{author_url:alternate})]);
+ const article=s.prepare('SELECT author_id FROM articles WHERE id=?');
+ const canonical=article.get(keep).author_id,retired=article.get(moved).author_id;
+ const insert=s.prepare('INSERT INTO archive_author_aliases(facebook_url,author_id,previous_slug,retired_author_id) VALUES(?,?,?,?)');
+ const attempt=()=>insert.run(alternate,canonical,'archive-test-previous',retired);
+ const unchanged=()=>{
+  assert.equal(article.get(moved).author_id,retired);
+  assert.equal(s.prepare('SELECT facebook_url FROM authors WHERE id=?').get(retired).facebook_url,alternate);
+  assert.equal(s.prepare('SELECT count(*) n FROM archive_author_aliases').get().n,0);
+ };
+ s.prepare("INSERT INTO facebook_links(user_id,facebook_url) VALUES('olga',?)").run(primary);
+ assert.throws(attempt,/saved profile link/); unchanged();
+ s.exec('DELETE FROM facebook_links');
+ s.prepare("INSERT INTO author_claims(article_id,user_id,card_id,decision) VALUES(?,'olga',?,'not_mine')").run(moved,retired);
+ assert.throws(attempt,/author claims/); unchanged();
+ s.exec('DELETE FROM author_claims');
+ s.exec("CREATE TRIGGER test_block_update BEFORE UPDATE OF author_id ON articles BEGIN SELECT RAISE(ABORT,'simulated write failure'); END;");
+ assert.throws(attempt,/simulated write failure/); unchanged();
 });

@@ -5,7 +5,7 @@ import {can,isRole} from './roles.ts';
 import {ArticleValidationError,IMPORTED_ARTICLE,validateDraft,validateRubric} from './article-service.ts';
 import {listPublishedMedia,uploadMedia,validateMediaReferences} from './media-service.ts';
 import {MediaError} from './webp.ts';
-import {archiveCardForProfile,canonicalFacebookProfile,facebookAuthorsReady} from './facebook-authors.ts';
+import {archiveAuthorAliasesReady,archiveCardForProfile,canonicalFacebookProfile,facebookAuthorsReady} from './facebook-authors.ts';
 import {mediaToken,referencedMedia,resolveMediaRef,tokenId,MEDIA_MAX_ACTIVE} from '../lib/media.ts';
 import {imageKey,postIdFromUrl,type GalleryFingerprint} from '../lib/import-photos.ts';
 export {IMAGE_NAME,imageKey,postIdFromUrl} from '../lib/import-photos.ts';
@@ -427,11 +427,12 @@ export async function commitImport(db:Writer,actorId:string,input:{text:unknown;
         args:[randomUUID(),actorId,post.id,('По исправленной выгрузке: '+row.changes.join('; ')+'.').slice(0,1000)]});
       updated.push({id:post.id,title:set.title,version:post.version+1});
     }
+    const hasAliases=preview.rows.some(row=>row.action==='create'&&row.authorUrl)&&await archiveAuthorAliasesReady(tx);
     for(const row of preview.rows){
       if(row.action!=='create')continue;
       if(!rights)throw new ImportError(400,'Выбери основание для публикации.');
       const id=randomUUID();
-      const authorId=row.authorUrl?await archiveCardForProfile(tx,row.authorUrl,row.author):null;
+      const authorId=row.authorUrl?await archiveCardForProfile(tx,row.authorUrl,row.author,hasAliases):null;
       await tx.execute({sql:`INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,source_url,source_published_at,rights_status,rubric_slug)
         VALUES(?,?,?,?,?,?,?,?,?,?)`,args:[id,actorId,authorId,row.title,row.author,row.body,row.sourceUrl,row.publishedAt,rights,row.rubricSlug]});
       await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'article.imported','article',?,?)",
