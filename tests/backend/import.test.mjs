@@ -233,7 +233,7 @@ test('imported drafts go to review in one call, with or without a rubric; others
  await assert.rejects(submitImported(db,'owner',['not-an-id']),{status:400});
  const r=await submitImported(db,'owner',[...created.map(c=>c.id),created[0].id,'00000000-0000-4000-8000-000000000001']);
  assert.deepEqual(r.map(x=>[x.title,x.ok]),[['Пост 1',true],['Пост 2',false],['Пост 3',true],['',false]]);
- assert.match(r[1].error,/рис/i,'a broken photo mark keeps it a draft');assert.match(r[3].error,/Нет среди/);
+ assert.match(r[1].error,/иллюстрац/,'a broken photo mark keeps it a draft');assert.match(r[3].error,/Нет среди/);
  assert.deepEqual(s.prepare('SELECT title,status,rubric_slug FROM articles ORDER BY title').all().map(a=>[a.title,a.status,a.rubric_slug]),[['Пост 1','submitted','history'],['Пост 2','draft','physics'],['Пост 3','submitted',null],['Свой текст','draft',null]]);
  const queue=await listReviewQueue(db,{id:'owner',role:'superuser'});
  assert.deepEqual(queue.map(q=>q.title).sort(),['Пост 1','Пост 3'],'the importer (superuser) sees them in the review queue');

@@ -18,7 +18,7 @@
 .import-drop:hover,.import-drop--over{border-color:var(--ink);background:color-mix(in srgb,var(--kraft) 14%,var(--bg))}
 .import-drop:focus-within{outline:2px solid var(--color-focus,var(--accent));outline-offset:2px}
 .import-drop__input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.import-drop__icon{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:6px;background:var(--surface);border:1px solid var(--line);font:600 14px/1 var(--f-mono);color:var(--muted)}
+.import-drop__icon{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:6px;background:var(--surface);border:1px solid var(--line);font:600 22px/1 var(--f-mono);color:var(--ink)}
 .import-drop__text{display:grid;gap:2px;min-width:0}
 .import-drop__title{font:600 15px/1.3 var(--f-body);color:var(--ink)}
 .import-drop__hint{font:12px/1.4 var(--f-mono);color:var(--muted);overflow-wrap:anywhere}
@@ -69,10 +69,6 @@
 .import-photo--done .import-photo__state{color:var(--signal)}
 .import-photo--error .import-photo__state{color:var(--accent);font-weight:700}
 
-.import-drafts{list-style:none;margin:0;padding:0;display:grid;border-top:1px solid var(--line)}
-.import-draft{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);min-width:0}
-.import-draft__main{flex:1;display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
-.import-draft__meta{font:12px/1.5 var(--f-mono);color:var(--muted)}
 
 @media (max-width:640px){
   .import-card{padding:18px 16px}
@@ -82,9 +78,7 @@
   .import-commit__actions,.import-commit__actions .ui-button,.import-source__foot>.ui-button{width:100%}
   .import-file{grid-template-columns:auto minmax(0,1fr) auto}
   .import-file__note{grid-column:2;grid-row:2}
-  .import-draft{flex-wrap:wrap}
-  .import-drafts__head .ui-button{width:100%}
-  .import-draft__main{flex-basis:100%}
+  .import-pending .ui-button{width:100%}
 }
 .import-commit__actions{align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .import-commit__actions .ui-form-status{margin:0}
@@ -131,5 +125,12 @@
 .import-term__errors li::before{content:'✗ '}
 .import-term__note{margin:0;font-size:13px;line-height:1.5;color:var(--term-dim)}
 
-.import-drafts__head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.import-pending{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;border-color:var(--kraft)}
+.import-pending__text{margin:0;flex:1 1 320px}
+.import-pending .ui-form-status{flex-basis:100%}
 .import [hidden]{display:none}
+@media (max-width:640px){
+  .import-term{padding:16px}
+  .import-term__post{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px}
+  .import-term__state{grid-column:2;justify-self:start}
+}

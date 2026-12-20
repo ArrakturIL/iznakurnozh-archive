@@ -409,7 +409,7 @@ export async function submitImported(db:Writer,actorId:string,ids:unknown):Promi
       out.push({id,title:String(a.title),ok:true,error:null});
     }catch(e){
       await tx.rollback().catch(()=>{});
-      const title=String((await db.execute({sql:'SELECT title FROM articles WHERE id=? AND submitter_id=?',args:[id,actorId]})).rows[0]?.title??'');
+      const title=String((await db.execute({sql:`SELECT title FROM articles WHERE id=? AND submitter_id=? AND ${IMPORTED_ARTICLE}`,args:[id,actorId]})).rows[0]?.title??'');
       out.push({id,title,ok:false,error:e instanceof ImportError||e instanceof ArticleValidationError?e.message:'Не удалось отправить.'});
     }
   }

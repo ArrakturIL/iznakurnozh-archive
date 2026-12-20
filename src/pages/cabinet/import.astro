@@ -13,9 +13,6 @@ import {can} from '../../server/roles';
 import {IMPORT_MAX_ITEMS} from '../../server/article-import';
 import {listRubrics} from '../../server/public-articles';
 import {listOwnArticles} from '../../server/article-service';
-import StatusChip from '../../components/StatusChip.astro';
-import TextLink from '../../components/TextLink/TextLink.astro';
-import {formatRuDate} from '../../lib/ru-date';
 import '../../styles/import.css';
 export const prerender=false;
 Astro.response.headers.set('Cache-Control','private, no-store');
@@ -25,7 +22,6 @@ let imported=[] as Awaited<ReturnType<typeof listOwnArticles>>;
 try{if(authEnabled()){account=await getActiveAccount(database(),sessionCookieValue(Astro.request));if(account&&can(account.role,'article:import')){rubrics=await listRubrics(database());imported=await listOwnArticles(database(),account.id,'imported',200);}}}catch{unavailable=true;}
 const allowed=!!account&&can(account.role,'article:import');
 const waiting=imported.filter(a=>['draft','changes_requested'].includes(a.status)).map(a=>a.id);
-const rubricLabel=new Map(rubrics.map(r=>[r.slug,r.label]));
 if(unavailable)Astro.response.status=503;else if(!allowed)Astro.response.status=403;
 const example='{"n": 1, "title": "Заголовок", "title_generated": false, "author": "Имя Фамилия", "author_url": "https://www.facebook.com/…", "body": "Первый абзац.\\n\\nВторой абзац.", "source_url": "https://www.facebook.com/groups/…/posts/…", "source_published_at": "2017-03-14", "rubric_slug": null, "media": "нет", "complete": true, "note": null}';
 ---
@@ -33,13 +29,13 @@ const example='{"n": 1, "title": "Заголовок", "title_generated": false,
 <div class="account-shell account-shell--stack">
 <header class="import-head">
  <h1 class="account-title">Импорт</h1>
- <p class="account-intro">Выгрузка постов из группы → проверка → черновики. На сайте ничего не появится, пока черновик не пройдёт обычную проверку.</p>
+ <p class="account-intro">Выгрузка постов из группы → проверка здесь → «Редакция → На проверке». На сайте ничего не появится, пока редакция не одобрит пост.</p>
 </header>
 {allowed?<div data-import class="import">
 <ol class="import-steps" aria-label="Шаги импорта">
  <li class="import-step" data-step="1" aria-current="step"><span class="import-step__num">1</span>Выгрузка и фото</li>
  <li class="import-step" data-step="2"><span class="import-step__num">2</span>Проверка</li>
- <li class="import-step" data-step="3"><span class="import-step__num">3</span>Черновики</li>
+ <li class="import-step" data-step="3"><span class="import-step__num">3</span>На проверку</li>
 </ol>
 <form class="import-card import-source" data-import-form novalidate>
  <label class="import-drop" data-drop>
@@ -56,7 +52,7 @@ const example='{"n": 1, "title": "Заголовок", "title_generated": false,
   <Button type="submit" data-import-check disabled>Проверить</Button>
   <FormStatus data-import-status/>
   <details class="import-format"><summary>Формат записи</summary><pre><code>{example}</code></pre>
-   <p>Обязательны <code>author</code> и <code>body</code>. <code>author_url</code> — профиль автора в Facebook: по нему участник сайта найдёт свои посты. Фото — в ZIP, имя файла <code>&lt;номер поста из ссылки&gt;_&lt;порядок&gt;.jpg</code>; подписи — в <code>"images": [{'{'}"file": "1234567890_1.jpg", "caption": "…"{'}'}]</code>. Дата — <code>ГГГГ-ММ-ДД</code>. Рубрики: {rubrics.map(r=>r.slug).join(', ')}. Строки из одних хэштегов снимаются. До {IMPORT_MAX_ITEMS} записей за раз; повторы и изъятые тексты пропускаются, а их фото уходят в уже созданный черновик.</p></details>
+   <p>Обязательны <code>author</code> и <code>body</code>. <code>author_url</code> — профиль автора в Facebook: по нему участник сайта найдёт свои посты. Фото — в ZIP, имя файла <code>&lt;номер поста из ссылки&gt;_&lt;порядок&gt;.jpg</code>; подписи — в <code>"images": [{'{'}"file": "1234567890_1.jpg", "caption": "…"{'}'}]</code>. Дата — <code>ГГГГ-ММ-ДД</code>. Рубрики: {rubrics.map(r=>r.slug).join(', ')}. Строки из одних хэштегов снимаются. До {IMPORT_MAX_ITEMS} записей за раз; повторы и изъятые тексты пропускаются. Без рубрики можно — её поставит редакция.</p></details>
  </div>
 </form>
 <section class="import-card" data-import-result hidden aria-labelledby="import-summary-heading">
@@ -73,7 +69,7 @@ const example='{"n": 1, "title": "Заголовок", "title_generated": false,
  <details class="import-ignored-box" data-import-ignored hidden><summary>Пропущенный текст между записями</summary><ul class="import-ignored" data-import-ignored-list></ul></details>
  <div class="import-commit" data-import-commit-bar>
   <div class="import-commit__rights" data-import-rights><SegmentedControl id="import-rights" label="Основание для публикации" name="rights_status" required value="" options={[{value:'permission',label:'Есть разрешение автора / правообладателя'},{value:'review',label:'Нужно уточнить права'},{value:'own',label:'Я автор этих текстов'}]}/></div>
-  <div class="import-commit__actions"><FormStatus data-import-commit-status/><Button type="button" data-import-commit disabled>Создать черновики</Button></div>
+  <div class="import-commit__actions"><FormStatus data-import-commit-status/><Button type="button" data-import-commit disabled>Отправить на проверку</Button></div>
  </div>
 </section>
 <section class="import-card import-run" data-import-run hidden aria-labelledby="import-run-title">
@@ -86,19 +82,11 @@ const example='{"n": 1, "title": "Заголовок", "title_generated": false,
   <p class="import-term__note" data-run-note aria-live="polite"></p>
  </div>
 </section>
-<section class="import-card" aria-labelledby="import-drafts-heading" data-import-drafts>
- <div class="import-drafts__head">
-  <h2 class="import-card__title" id="import-drafts-heading">Импортированные материалы <span class="import-card__count">{imported.length}</span></h2>
-  {waiting.length>0&&<Button type="button" size="sm" data-import-submit-all data-ids={waiting.join(' ')}>{'Отправить на проверку: '+waiting.length}</Button>}
- </div>
- <p class="account-field__hint">Черновики видны только тебе. Отправленные ждут в «Редакция → <TextLink href="/cabinet/moderation">На проверке</TextLink>». Без рубрики отправить нельзя — открой черновик и выбери её.</p>
+<div data-import-drafts>{waiting.length>0&&<section class="import-card import-pending" aria-label="Не отправлены на проверку">
+ <p class="import-pending__text">Импортированные, но не отправленные на проверку: <strong>{waiting.length}</strong>. Без рубрики можно — её поставит редакция.</p>
+ <Button type="button" data-import-submit-all data-ids={waiting.join(' ')}>Отправить на проверку</Button>
  <FormStatus data-import-submit-status/>
- {imported.length?<ul class="import-drafts">{imported.map(item=><li class="import-draft">
-  <div class="import-draft__main"><TextLink class="ui-text-link--target" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>{item.title}</TextLink><span class="import-draft__meta">{item.attributedAuthor} · {item.rubricSlug?rubricLabel.get(item.rubricSlug)??item.rubricSlug:'без рубрики'} · изменён {formatRuDate(item.updatedAt)}</span></div>
-  <StatusChip status={item.status}/>
-  {['draft','changes_requested'].includes(item.status)&&<Button variant="secondary" size="sm" href={'/cabinet/new?id='+encodeURIComponent(item.id)}>Редактировать</Button>}
- </li>)}</ul>:<p class="account-field__hint">Пока пусто. Созданное импортом появится здесь, а не в «Моих материалах»: это не твои тексты.</p>}
-</section>
+</section>}</div>
 </div>:<AccessState type={unavailable?'unavailable':'restricted'} title={unavailable?'Раздел недоступен':'Доступ ограничен'} description={unavailable?'Сервис временно недоступен.':'Импорт доступен только суперпользователю.'}/>}
 </div>
 <script>
@@ -112,7 +100,7 @@ const IMAGE_TYPES:Record<string,string>={jpg:'image/jpeg',jpeg:'image/jpeg',png:
 const EXPORT_FILE=/\.(jsonl|json|txt)$/i,ZIP_FILE=/\.zip$/i,THUMBS=6,METER=20;
 const ext=(name:string)=>name.split('.').pop()?.toLowerCase()??'';
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
-const drafts=(n:number)=>countLabel(n,['черновик','черновика','черновиков']);
+const postsWord=(n:number)=>countLabel(n,['пост','поста','постов']);
 const photoWord=(n:number)=>countLabel(n,['фото','фото','фото']);
 interface Source{key:string;kind:'export'|'zip'|'image';name:string;photos:File[];note:string}
 interface Checked{text:string;preview:ImportPreview;match:PhotoMatch}
@@ -139,7 +127,7 @@ function bind(){
   const create=live?live.preview.counts.create:0,uploads=live?live.match.uploads:0;
   check.disabled=busy||reading>0||!text.value.trim();
   commit.disabled=busy||reading>0||!live||(create<1&&uploads<1);
-  commit.textContent=!live?'Создать черновики':create&&uploads?'Создать '+drafts(create)+' и загрузить '+photoWord(uploads):create?'Создать '+drafts(create):uploads?'Загрузить '+photoWord(uploads):'Создавать нечего';
+  commit.textContent=!live?'Отправить на проверку':create&&uploads?'Отправить на проверку: '+postsWord(create)+', '+photoWord(uploads):create?'Отправить на проверку: '+postsWord(create):uploads?'Загрузить '+photoWord(uploads):'Отправлять нечего';
   rightsBox.hidden=!!live&&create<1;
   warn(busy||!!text.value.trim()&&run.hidden);
  };
@@ -270,7 +258,7 @@ function bind(){
    const snapshot=text.value,{preview}=await call<{preview:ImportPreview}>({mode:'preview',text:snapshot});
    const match=matchPhotos(preview.rows,[...photos().values()].map(f=>f.name));
    checked={text:snapshot,preview,match};draw(checked);
-   status.textContent=preview.counts.create||match.uploads?'Проверено. Посмотри записи ниже.':'Создавать нечего: исправь ошибки или убери повторы.';
+   status.textContent=preview.counts.create||match.uploads?'Проверено. Посмотри записи ниже.':'Отправлять нечего: исправь ошибки или убери повторы.';
   }catch(e){status.textContent=e instanceof Error?e.message:'Проверка не удалась.';}
   finally{busy=false;sync();}
  });
@@ -292,7 +280,7 @@ function bind(){
    const r=await submitDrafts(ids),bad=r.filter(x=>!x.ok);
    await refreshDrafts();
    const st2=root.querySelector<HTMLElement>('[data-import-submit-status]');
-   if(st2)st2.textContent='На проверку отправлено: '+(r.length-bad.length)+(bad.length?'. Остались черновиками: '+bad.map(x=>'«'+x.title+'» — '+x.error).join('; '):'')+'.';
+   const msg='На проверку отправлено: '+(r.length-bad.length)+(bad.length?'. Не отправлены: '+bad.map(x=>'«'+x.title+'» — '+x.error).join('; '):'')+'.';if(st2)st2.textContent=msg;else status.textContent=msg;
   }catch(e){if(st)st.textContent=e instanceof Error?e.message:'Не удалось отправить.';b.disabled=false;}
   finally{busy=false;sync();}
  });
@@ -300,7 +288,7 @@ function bind(){
   const c=checked;if(busy||!c||stale())return;
   const create=c.preview.counts.create;
   if(create&&!rights()){commitStatus.textContent='Выбери основание для публикации.';root.querySelector<HTMLInputElement>('[name=rights_status]')?.focus();return;}
-  busy=true;sync();commitStatus.textContent=create?'Создаём черновики…':'';
+  busy=true;sync();commitStatus.textContent=create?'Создаём записи…':'';
   let created:{id:string;title:string}[]=[];
   try{if(create)created=(await call<{created:{id:string;title:string}[]}>({mode:'commit',text:c.text,rightsStatus:rights(),expectedCreate:create})).created;}
   catch(e){commitStatus.textContent=e instanceof Error?e.message:'Импорт не выполнен.';if(e instanceof Error&&/изменился/.test(e.message))invalidate();busy=false;sync();return;}
@@ -312,13 +300,13 @@ function bind(){
   }
   const total=jobs.reduce((n,j)=>n+j.photos.length,0);let done=0;
   commitStatus.textContent='';result.hidden=true;run.hidden=false;step(3);
-  runTitle.textContent=created.length?'Создано: '+drafts(created.length):'Загрузка фото';
+  runTitle.textContent=created.length?'Импорт: '+postsWord(created.length):'Загрузка фото';
   runProgress.hidden=!total;meter(0,total);runErrors.replaceChildren();runErrors.hidden=true;
   const mark=(j:Job)=>{
    const loading=j.done+j.failed<j.photos.length,parts:string[]=[];
    if(j.photos.length)parts.push('фото '+j.done+'/'+j.photos.length);
    if(j.review)parts.push(j.review);
-   const bad=j.failed>0||j.review==='черновик';
+   const bad=j.failed>0||j.review==='не отправлен';
    j.state.textContent=parts.join(' · ')+(loading?'':bad?' ✗':' ✓');
    j.state.className='import-term__state'+(bad?' import-term__state--error':loading?'':' import-term__state--done');
   };
@@ -346,13 +334,13 @@ function bind(){
    try{
     const results=new Map((await submitDrafts(toSubmit)).map(x=>[x.id,x]));
     for(const j of jobs){const x=j.articleId?results.get(j.articleId):undefined;if(!x)continue;
-     if(x.ok){sent++;j.review='на проверке';}else{kept++;j.review='черновик';runErrors.append(el('li','«'+j.title+'» остался черновиком: '+x.error));runErrors.hidden=false;}
+     if(x.ok){sent++;j.review='на проверке';}else{kept++;j.review='не отправлен';runErrors.append(el('li','«'+j.title+'» не отправлен: '+x.error));runErrors.hidden=false;}
      mark(j);}
-   }catch(e){runErrors.append(el('li','На проверку не отправлено: '+(e instanceof Error?e.message:'ошибка')+' Отправь из списка ниже.'));runErrors.hidden=false;}
+   }catch(e){runErrors.append(el('li','На проверку не отправлено: '+(e instanceof Error?e.message:'ошибка')+' Отправь кнопкой ниже.'));runErrors.hidden=false;}
   }
-  runNote.textContent=[total?'Фото: '+(total-failed)+' из '+total+'.':'',toSubmit.length?'На проверке: '+sent+(kept?', черновиками: '+kept+' — открой их, выбери рубрику и отправь из списка ниже':'')+'.':''].filter(Boolean).join(' ');
+  runNote.textContent=[total?'Фото: '+(total-failed)+' из '+total+'.':'',toSubmit.length?'На проверке: '+sent+(kept?', не отправлено: '+kept+' — причина выше, отправить можно кнопкой ниже':'')+'.':''].filter(Boolean).join(' ');
   text.value='';sources=[];exportName=null;for(const u of thumbs.values())URL.revokeObjectURL(u);thumbs.clear();drawFiles();checked=null;
-  status.textContent='Готово: '+(created.length?drafts(created.length):'фото загружены')+'.';
+  status.textContent='Готово: '+(created.length?postsWord(created.length):'фото загружены')+'.';
   busy=false;sync();await refreshDrafts();
  });
  if(input.files?.length){const list=[...input.files];input.value='';void addFiles(list);}
