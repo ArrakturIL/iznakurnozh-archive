@@ -1,1 +1,0 @@
-function i(t){const e=document.activeElement;return!e||e===document.body||e===t?!0:e instanceof HTMLElement?!e.isConnected||e.matches(":disabled")||e.closest("[hidden],[inert]")?!0:typeof e.checkVisibility=="function"&&!e.checkVisibility():!1}export{i as f};
