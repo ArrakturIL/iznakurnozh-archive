@@ -121,13 +121,23 @@ test('paper folders keep the compact mobile footprint and real menu hit targets'
    await expect(tabs).toHaveCount(3);
    await expect(active.getByRole('link')).toHaveCount(6);
    await expect(active.getByRole('link',{name:'Журнал действий',exact:true})).toHaveAttribute('aria-current','page');
-   await expect(active.locator('.cabinet-folders__index[aria-hidden=true]')).toHaveCount(6);
+   await expect(active.locator('.cabinet-folders__index[aria-hidden=true]')).toHaveCount(5);
+   const switchLink=active.getByRole('link',{name:'Включить Алдан',exact:true});
+   await expect(switchLink).toHaveAttribute('href','/cabinet/tech');
+   await expect(switchLink).not.toHaveAttribute('aria-current','page');
+   expect(await active.getByRole('link').last().getAttribute('href')).toBe('/cabinet/tech');
    const boxes=await Promise.all((await active.getByRole('link').all()).map(async link=>(await link.boundingBox())!));
    expect(new Set(boxes.map(b=>Math.round(b.y))).size).toBe(3);
    for(const box of boxes)expect(box.height).toBeGreaterThanOrEqual(44);
    for(const tab of await tabs.all())await atLeast44(tab);
    expect((await active.boundingBox())!.height).toBeLessThanOrEqual(155);
    await noOverflow(page);
+   await switchLink.focus();
+   await expect(switchLink).toBeFocused();
+   await switchLink.press('Enter');
+   await expect(page).toHaveURL(/\/cabinet\/tech$/);
+   await expect(active.getByRole('link',{name:'Алдан включён',exact:true})).toHaveAttribute('aria-current','page');
+   await page.goto('/cabinet/audit');
   }
  }
 });
