@@ -4,7 +4,7 @@ import type { Client } from '@libsql/client';
 import { can, isRole } from './roles.ts';
 
 export class RemovalValidationError extends Error {
-  constructor(message = 'Проверь ссылку и контакт для ответа.') { super(message); this.name='RemovalValidationError'; }
+  constructor(message = 'Проверьте ссылку и контакт для ответа.') { super(message); this.name='RemovalValidationError'; }
 }
 export class RemovalDeniedError extends Error {
   constructor() { super('Нет доступа к обработке заявлений.'); this.name='RemovalDeniedError'; }
@@ -20,11 +20,11 @@ function normalizeUrl(value: unknown): string {
     if (url.protocol !== 'https:' || url.username || url.password || url.hash) throw new Error('bad url');
     if (!url.hostname.includes('.')) throw new Error('bad host');
     return url.toString();
-  } catch { throw new RemovalValidationError('Укажи корректную ссылку HTTPS на текст.'); }
+  } catch { throw new RemovalValidationError('Укажите корректную ссылку HTTPS на текст.'); }
 }
 function validateContact(value: unknown): string {
   if (typeof value !== 'string' || value.trim().length < 3 || value.length > 254 || value.includes('\0'))
-    throw new RemovalValidationError('Укажи контакт для ответа (3–254 символа).');
+    throw new RemovalValidationError('Укажите контакт для ответа (3–254 символа).');
   return value.trim();
 }
 export interface RemovalInput { sourceUrl: string; contact: string; comment?: string; }

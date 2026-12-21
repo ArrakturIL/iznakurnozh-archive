@@ -1,5 +1,5 @@
 .terminal{background:var(--term-bg);color:var(--term-ink);border-radius:6px;padding:14px 16px 16px;font-family:var(--f-mono);box-shadow:inset 0 0 0 1px #2E3530}
-.terminal__bar{display:flex;align-items:center;gap:var(--space-2);font-size:11px;color:var(--term-dim);margin-bottom:10px;text-transform:uppercase;letter-spacing:.12em}
+.terminal__bar{display:flex;align-items:center;gap:var(--space-2);font-size:var(--text-xs);color:var(--term-dim);margin-bottom:10px;text-transform:uppercase;letter-spacing:.12em}
 .terminal__lamp{width:8px;height:8px;border-radius:50%;background:#E2B04A}
 .terminal__lamp--g{background:#5FB27F}
 .terminal__lamp--r{background:#E0705F}
@@ -9,6 +9,7 @@
 .terminal__input{flex:1;min-width:0;caret-color:var(--term-ink);background:transparent;border:0;border-bottom:1px solid var(--term-dim);color:var(--term-ink);font-family:var(--f-mono);font-size:var(--text-md);padding:10px 0;outline:none}
 .terminal__input::placeholder{color:var(--term-dim)}
 @media(max-width:640px){
+  .terminal__bar{letter-spacing:.02em}
   .terminal__prompt{display:none}
   .terminal__field{flex:1 1 105px}
   .terminal__field:has(.terminal__clear[hidden]) .terminal__input--enhanced{padding-inline-end:4px}

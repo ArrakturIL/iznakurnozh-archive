@@ -9,7 +9,7 @@ export const POST:APIRoute=async({request,clientAddress})=>{
  if(!removalIntakeEnabled())return jsonResult(503,{error:'Раздел временно недоступен.'});
  if(!validWriteOrigin(request))return jsonResult(403,{error:'Запрос отклонён.'});
  const data=await readJsonObject(request,8192);
- if(!data||typeof data.requestId!=='string'||typeof data.claimCode!=='string')return jsonResult(400,{error:'Проверь номер и код.'});
+ if(!data||typeof data.requestId!=='string'||typeof data.claimCode!=='string')return jsonResult(400,{error:'Проверьте номер и код.'});
  try{
    const rate=await guardPublicWrite(database(),'removal-appeal',clientAddress);
    if(!rate.allowed)return throttledResponse(rate.retryAfter);

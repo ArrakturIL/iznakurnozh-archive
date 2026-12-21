@@ -17,6 +17,7 @@ if(!allowed)Astro.response.status=403;
 ---
 <CabinetLayout account={account} title="Страницы — Изнакурнож">
 <div class="account-shell account-shell--stack">
+<div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Страницы</div>
 <header class="account-head"><h1 class="account-title">Страницы</h1><p class="account-intro">Тексты сайта, которые можно править без программиста. У каждой правки есть история и откат.</p></header>
 {allowed?<ul class="editable-pages">{Object.entries(EDITABLE_PAGES).map(([slug,item])=><li class="editable-page">
  <div class="editable-page__main"><h2 class="editable-page__title">{item.label}</h2><p class="editable-page__where">{item.where} · <TextLink href={item.path}>посмотреть на сайте</TextLink></p></div>

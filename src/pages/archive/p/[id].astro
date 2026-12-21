@@ -74,7 +74,7 @@ if (article || unavailable) Astro.response.headers.delete('X-Robots-Tag');
   ) : (
     <section class="case">
       <h1 class="post__title">{unavailable ? 'Материал временно недоступен' : 'Материал недоступен'}</h1>
-      {unavailable ? <p role="status">Не удалось загрузить публикацию. Попробуй обновить страницу позже.</p> : <p>Публикация не найдена либо была скрыта.</p>}
+      {unavailable ? <p role="status">Не удалось загрузить публикацию. Попробуйте обновить страницу позже.</p> : <p>Публикация не найдена либо была скрыта.</p>}
     </section>
   )}
 </BaseLayout>

@@ -39,7 +39,7 @@
 .site-header .brand__sub{
   display:block;
   font-family:var(--f-mono);
-  font-size:12px;
+  font-size:var(--text-xs);
   color:var(--muted);
   margin-top:4px;
 }
@@ -71,7 +71,7 @@
   .site-header .brand__hut{width:40px;min-width:40px;height:40px;flex-basis:40px}
   .site-header .brand__name{font-size:22px}
   .site-header .nav{gap:6px}
-  .site-header .nav__item{font-size:12px;padding:6px 10px}
+  .site-header .nav__item{font-size:13px;padding:6px 10px}
 }
 @media(prefers-reduced-motion:reduce){
   .site-header .brand:hover .brand__hut{transform:none}
@@ -97,11 +97,15 @@
  .site-header .brand__hut{width:32px;min-width:32px;height:32px;flex-basis:32px;margin-top:0;align-self:center}
 }
 
-/* The desktop header historically spans the full shell width. */
-@media (min-width:641px){.site-header .site-header__row{padding-inline:0}}
+/* The desktop header spans the full shell width; below that width the shell keeps its side padding. */
+@media (min-width:1184px){.site-header .site-header__row{padding-inline:0}}
 
 .site-header .nav__item--stacked{flex-direction:column;justify-content:center;text-align:center;line-height:1.15}
 .site-header .nav__item--stacked>span{white-space:nowrap}
 @media(max-width:640px){
   .site-header .nav{grid-template-columns:minmax(0,1fr) minmax(96px,1.3fr) repeat(2,minmax(0,1fr))}
 }
+/* The two-line item sets the row height; its neighbours stretch to it. */
+.site-header .nav{align-items:stretch}
+@media(max-width:640px){.site-header .nav__item{padding-inline:2px;letter-spacing:.03em}}
+@media(max-width:350px){.site-header .nav__item{font-size:12px;letter-spacing:0}}

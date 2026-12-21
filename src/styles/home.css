@@ -15,18 +15,18 @@ a:hover{color:inherit}
 .section__title{font-family:var(--f-sign);text-transform:uppercase;letter-spacing:.1em;font-weight:500;font-size:28px;margin:6px 0 0}
 .about{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:32px;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:32px 36px;margin-top:64px}
 .about p{font-size:17px;line-height:1.6;margin:0 0 12px}
-.about__link{font-family:var(--f-mono);font-size:14px;color:var(--accent)}
+.about__link{padding-block:12px;font-family:var(--f-mono);font-size:14px;color:var(--accent)}
 @media (max-width:900px){
   .hero{grid-template-columns:minmax(0,1fr);padding:24px 0 18px;gap:12px}
   .hero .hero__hut{width:min(100%,120px)}
-  .hero__stamp{font-size:12px;right:0;bottom:10%}
+  .hero__stamp{font-size:var(--text-xs);right:0;bottom:10%}
 }
 @media (max-width:640px){
   .hero__title{font-size:30px;margin:8px 0 12px}
   .hero__lead{font-size:16px;margin-bottom:14px}
   .funds{gap:4px 14px}
-  .funds__label{font-size:12px}
-  .funds__item{font-size:13px}
+  .funds__label{font-size:var(--text-xs)}
+  .funds__item{font-size:var(--text-xs)}
   .funds__num{font-size:24px;margin-right:4px}
   .section__head{gap:8px;margin-bottom:14px}
   .section__title{font-size:23px}

@@ -1,2 +1,4 @@
 .ui-form-status{font:var(--type-meta);color:var(--form-status-fg,var(--ink));margin:0;overflow-wrap:anywhere}
+/* An empty live region stays in the page but takes no gap in a row of buttons. */
+.ui-form-status:empty{position:absolute}
 .ui-form-status[role=alert]{color:var(--form-alert-fg,var(--accent))}

@@ -21,9 +21,9 @@ export async function contactReady(db:Reader):Promise<boolean>{
 }
 function text(value:unknown,max:number,field:string,label:string):string{
   if(value===undefined||value===null)return '';
-  if(typeof value!=='string')throw new ContactError(400,'Проверь поле «'+label+'».',field);
+  if(typeof value!=='string')throw new ContactError(400,'Проверьте поле «'+label+'».',field);
   const v=value.normalize('NFC').replace(/\r\n?/g,'\n').trim();
-  if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(v))throw new ContactError(400,'Проверь поле «'+label+'».',field);
+  if(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/u.test(v))throw new ContactError(400,'Проверьте поле «'+label+'».',field);
   if(v.length>max)throw new ContactError(400,'«'+label+'»: не больше '+max+' знаков.',field);
   return v;
 }
