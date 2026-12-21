@@ -39,6 +39,10 @@ try{
     await db.execute("INSERT INTO users(id,login,email,password_hash,role) VALUES('media-staff','media-staff','media-staff@example.invalid','testhash','admin')");
     await db.execute({sql:"INSERT INTO sessions(id,user_id,token_hash,expires_at) VALUES('media-staff-session','media-staff',?,?)",args:[staff.tokenHash,new Date(Date.now()+86400000).toISOString()]});
   }
+  if(!baseline && !process.env.DESIGN_FOUNDATION_ONLY){
+    await db.execute("INSERT INTO users(id,login,email,password_hash) VALUES('00000000-0000-4000-8000-000000000042','profile-modal-test','profile-modal@example.invalid','testhash')");
+    await db.execute("INSERT INTO profiles(user_id,slug,display_name) VALUES('00000000-0000-4000-8000-000000000042','profile-modal-test','Проверка личного дела')");
+  }
   const moderator=issueSessionToken();
   if(!baseline){
     await db.execute("INSERT INTO users(id,login,email,password_hash,role) VALUES('page-moderator','page-moderator','page-mod@example.invalid','testhash','moderator')");
