@@ -182,10 +182,17 @@ test('authors: searchable beyond the old cap with a side alphabet and place rest
   const target=page.getByRole('link',{name:/Артём Тестовый 075/});
   await target.evaluate(el=>el.scrollIntoView({block:'center'}));
   const y=await page.evaluate(()=>scrollY);
-  const anchorTop=(await target.boundingBox())!.y;
   expect(y).toBeGreaterThan(900);
   await expect(index).toBeInViewport();
+  // Playwright may scroll an element into view while preparing the click.
+  // The return contract preserves the position when the user actually opens the card.
+  await target.evaluate(link=>link.addEventListener('click',()=>{
+   sessionStorage.setItem('playwright:author-click-top',String(link.getBoundingClientRect().top));
+  },{capture:true,once:true}));
   await target.click();
+  const anchorTop=await page.evaluate(()=>Number.parseFloat(sessionStorage.getItem('playwright:author-click-top')??''));
+  expect(Number.isFinite(anchorTop)).toBe(true);
+
   await expect(page).toHaveURL(/\/authors\/.+/);
   await expect(page.getByRole('heading',{name:'Артём Тестовый 075'})).toBeVisible();
   await page.goBack();
