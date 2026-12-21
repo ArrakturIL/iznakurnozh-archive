@@ -42,8 +42,18 @@ test('only the owner can open the technical dashboard; figures are legible on mo
         await expect(turso.getByText('Доступ на чтение не настроен.',{exact:true})).toBeVisible();
         await snapshot.getByText('Строки в таблицах базы',{exact:true}).click();
         await expect(snapshot.getByText('users',{exact:true})).toBeVisible();
-        await expect(view.locator('.cabinet-nav__mobile [aria-current=page]')).toHaveText('Техника');
+        const mobileNav=view.locator('.cabinet-nav__mobile');
+        const running=mobileNav.getByRole('link',{name:'Алдан включён',exact:true});
+        await expect(running).toBeVisible();
+        await expect(running).toHaveAttribute('href','/cabinet/tech');
+        await expect(running).toHaveAttribute('aria-current','page');
         expect(await view.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+        await view.goto('/cabinet/import');
+        const idle=mobileNav.getByRole('link',{name:'Включить Алдан',exact:true});
+        await expect(idle).toBeVisible();
+        await expect(idle).toHaveAttribute('href','/cabinet/tech');
+        await expect(idle).not.toHaveAttribute('aria-current','page');
       }else{
         expect(result?.status()).toBe(403);
         await expect(snapshot).toHaveCount(0);
