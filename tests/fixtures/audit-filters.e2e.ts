@@ -114,7 +114,7 @@ test('phone: find old history by categories and a name without knowing the login
     await page.getByRole('link',{name:'Более ранние'}).click();
     await expect(rows.first()).toBeVisible();
     await expect(page.getByRole('link',{name:'Более поздние'})).toBeVisible();
-    const plain=await browser.newContext({javaScriptEnabled:false,ignoreHTTPSErrors:true,viewport:{width:375,height:950},colorScheme:'light'});
+    const plain=await browser.newContext({javaScriptEnabled:false,storageState:{cookies:[],origins:[]},ignoreHTTPSErrors:true,viewport:{width:375,height:950},colorScheme:'light'});
     try{
       await plain.addCookies([{name:'__Host-izna_session',value:process.env.MEDIA_TEST_STAFF_SESSION!,url:'https://localhost:4322',secure:true,httpOnly:true,sameSite:'Lax'}]);
       const accessible=await plain.newPage();
