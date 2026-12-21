@@ -51,14 +51,22 @@ if(dossier&&authEnabled()){
     dossier ? (
       <>
         <AuthorDossier profile={dossier.profile}/>
-        {editor&&<section class="profile-staff" aria-label="Модерация профиля">
-          <h2 class="profile-edit__heading">Редакция · управление личным делом</h2>
-          <form data-profile-moderate data-user-id={dossier.profile.userId} data-action={dossier.profile.hidden?'restore':'hide'}>
-            <Field label="Причина решения" id="profile-moderate-reason" name="reason" maxlength="1000" required={!dossier.profile.hidden} multiline rows={3}/>
-            <Button variant={dossier.profile.hidden?'secondary':'danger'}  type="submit">{dossier.profile.hidden?'Восстановить профиль':'Скрыть профиль'}</Button>
-            <span data-profile-moderate-status role="status"></span>
-          </form>
-        </section>}
+        {editor&&<div class="profile-staff">
+          <Button variant="secondary" size="sm" aria-haspopup="dialog" aria-controls="profile-moderation" data-profile-moderation-open>Управление личным делом</Button>
+          <dialog class="profile-moderation" id="profile-moderation" aria-labelledby="profile-moderation-title">
+            <header class="profile-moderation__header">
+              <h2 id="profile-moderation-title">Управление личным делом</h2>
+              <form method="dialog">
+                <Button variant="ghost" size="sm" type="submit" data-profile-moderation-close>Закрыть</Button>
+              </form>
+            </header>
+            <form class="profile-moderation__form" data-profile-moderate data-user-id={dossier.profile.userId} data-action={dossier.profile.hidden?'restore':'hide'}>
+              <Field label="Причина решения" id="profile-moderate-reason" name="reason" maxlength="1000" required={!dossier.profile.hidden} multiline rows={3}/>
+              <Button variant={dossier.profile.hidden?'secondary':'danger'} type="submit">{dossier.profile.hidden?'Восстановить профиль':'Скрыть профиль'}</Button>
+              <span data-profile-moderate-status role="status"></span>
+            </form>
+          </dialog>
+        </div>}
         {!dossier.profile.hidden&&<section class="profile-publications">
           <h2>Публикации в фондах</h2>
           {dossier.profile.articles.length ? <div class="profile-publications__list">{dossier.profile.articles.map(article=>
@@ -84,6 +92,16 @@ if(dossier&&authEnabled()){
 </BaseLayout>
 <script>
   function bindModeration() {
+    const opener=document.querySelector<HTMLButtonElement>('[data-profile-moderation-open]');
+    const dialog=document.querySelector<HTMLDialogElement>('#profile-moderation');
+    if(opener&&dialog&&opener.dataset.bound!=='true'){
+      opener.dataset.bound='true';
+      opener.addEventListener('click',()=>{
+        opener.focus();
+        dialog.showModal();
+        dialog.querySelector<HTMLButtonElement>('[data-profile-moderation-close]')?.focus();
+      });
+    }
     document.querySelectorAll<HTMLFormElement>('[data-profile-moderate]').forEach(form=>{
       if(form.dataset.bound==='true')return;
       form.dataset.bound='true';
@@ -121,3 +139,29 @@ if(dossier&&authEnabled()){
   document.addEventListener('astro:page-load',restoreDirectoryLink);
   restoreDirectoryLink();
 </script>
+
+<style>
+  .profile-staff{margin-block:16px}
+  .profile-moderation{
+    box-sizing:border-box;
+    width:min(calc(100% - 32px),460px);
+    max-height:calc(100dvh - 32px);
+    background:var(--surface);
+    color:var(--ink);
+    border:2px solid var(--ink);
+    padding:clamp(16px,4vw,24px);
+  }
+  .profile-moderation::backdrop{background:rgba(0,0,0,.65)}
+  .profile-moderation__header{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px 12px;
+    margin-block-end:16px;
+  }
+  .profile-moderation__header h2{margin:0;font:500 24px var(--f-sign)}
+  .profile-moderation__header form{margin-inline-start:auto}
+  .profile-moderation__form{display:grid;gap:12px}
+  .profile-moderation__form :global(.ui-button){justify-self:start}
+</style>

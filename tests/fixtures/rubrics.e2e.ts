@@ -46,7 +46,7 @@ test('catalogue dates agree with year filters and invalid rubric queries are exp
     await page.setViewportSize({width,height:850});
     await page.goto('/archive?year=2026');
     await expect(page.getByRole('textbox',{name:'Год оригинала'})).toHaveValue('2026');
-    await expect(page.getByRole('group',{name:'Порядок поступления в архив'})).toBeVisible();
+    await expect(page.getByRole('group',{name:'Порядок'})).toBeVisible();
     const withSource=page.getByRole('link').filter({has:page.getByRole('heading',{name:'Иллюстрации для проверки'})});
     await expect(withSource.locator('time')).toHaveText('Источник: 29 ноября 2026');
     await expect(withSource.locator('time')).toHaveAttribute('datetime','2026-11-29');
@@ -71,7 +71,7 @@ test('archive explains invalid years and empty rubrics, then restores filtered r
   await expect(page.getByText('Укажи год четырьмя цифрами.')).toBeVisible();
   await expect(page.getByText(/Публикаций найдено:/)).toHaveCount(0);
   await page.goto('/archive');
-  await page.getByText('Ещё: год оригинала и порядок').click();
+  await page.getByText('Ещё: год оригинала и сортировка').click();
   await year.fill('20xy');
   await page.getByRole('button',{name:'Искать'}).click();
   await expect(page).toHaveURL(url=>url.searchParams.get('year')==='20xy');

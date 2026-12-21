@@ -33,6 +33,7 @@ An OK given in one chat or to one agent does not carry over. Branches, PRs, CI, 
 
 ## Workflow
 - Branch → PR → CI green → owner OK → squash-merge. New tests go into CI (`.github/workflows/site-ci.yml`) in the same PR.
+- Production release cadence: combine ready changes into substantial batches, at least 30 minutes between deployments. A final release may go out sooner only when the entire task is verified complete and no work remains. No piecemeal deploys while work is ongoing. Each release still requires a fresh explicit owner OK.
 - Bugs: evidence → failing test → fix. Fix the whole class, not one instance.
 - Tests are behavioural through real entry points; storage is real SQLite (file or in-memory libSQL), never mocked SQL strings.
 - Full implementations, no placeholders or hardcoded special cases. Do not invent APIs/flags; verify in docs or by probe.

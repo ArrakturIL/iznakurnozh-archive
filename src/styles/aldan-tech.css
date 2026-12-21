@@ -1,0 +1,30 @@
+/* Use the same shell, lamps and typesetting as the import terminal. */
+.aldan-tech{--term-dim:#b9a06b;--aldan-rule:#384036;line-height:1.5}
+.aldan-tech__accessible-title{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.aldan-tech .import-term__title::before{content:none}
+.aldan-tech [hidden]{display:none!important}
+.aldan-tech [data-aldan-screen]{display:grid;gap:12px;min-width:0;overflow-wrap:anywhere}
+.aldan-tech__tabs{display:flex;flex-wrap:wrap;gap:4px}
+.aldan-tech__tabs a,.aldan-tech__refresh a{display:inline-flex;align-items:center;min-height:44px;padding:4px 8px;border:1px solid #51472d;border-radius:2px;background:#191d19;color:var(--term-ink);font:12px/1.3 var(--f-mono)}
+.aldan-tech__tabs a[aria-current=location]{background:var(--term-ink);color:var(--term-bg);border-color:var(--term-ink);font-weight:700}
+.aldan-tech :is(a,summary):focus-visible{outline:2px solid var(--term-ink);outline-offset:2px}
+.aldan-tech :is(h2,details)[id]{scroll-margin-top:12px}
+.aldan-tech :is(h2,details):focus{outline:2px solid var(--term-ink);outline-offset:4px}
+.aldan-tech__quick{max-height:none}
+.aldan-tech__quick div{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px}
+.aldan-tech__quick a{display:flex;align-items:center;min-height:44px;color:var(--term-ink)}
+.aldan-tech__quick dd{margin:0;color:var(--term-dim);text-align:end;font-variant-numeric:tabular-nums}
+.aldan-tech__detail{min-width:0;border-top:1px solid var(--aldan-rule);padding-block-start:12px;font-size:13px}
+.aldan-tech__detail :is(h2,summary){margin:0 0 8px}
+.aldan-tech__detail summary{cursor:pointer;min-height:44px;align-content:center}
+.aldan-tech__detail .tech-values{display:grid;gap:3px;margin:0}
+.aldan-tech__detail .tech-values div{display:grid;gap:8px;grid-template-columns:minmax(0,1fr) minmax(70px,42%);align-items:baseline;border-bottom:1px solid var(--aldan-rule);padding-block:8px}
+.aldan-tech__detail .tech-values dt,.aldan-tech__detail .tech-note,.aldan-tech__detail .tech-meter{color:var(--term-dim)}
+.aldan-tech__detail .tech-values dd{margin:0;text-align:end;font-variant-numeric:tabular-nums}
+.aldan-tech__detail .tech-links{display:flex;flex-wrap:wrap;gap:8px 16px;margin:8px 0}
+.aldan-tech__detail .tech-errors{list-style:none;margin:8px 0;padding:0}
+.aldan-tech__detail .tech-errors li{border-bottom:1px dashed var(--aldan-rule);padding-block:8px}
+.aldan-tech__detail .tech-errors__head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;color:var(--term-dim)}
+.aldan-tech__detail .tech-errors__what{color:#edbf9b}
+.aldan-tech__detail .tech-meter meter{display:block;width:100%;margin-top:4px}
+.aldan-tech__refresh{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0;padding-top:8px;border-top:1px solid var(--aldan-rule);color:var(--term-dim);font:11px/1.5 var(--f-mono)}

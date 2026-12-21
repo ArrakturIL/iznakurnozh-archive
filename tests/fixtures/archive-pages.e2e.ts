@@ -182,10 +182,17 @@ test('authors: searchable beyond the old cap with a side alphabet and place rest
   const target=page.getByRole('link',{name:/Артём Тестовый 075/});
   await target.evaluate(el=>el.scrollIntoView({block:'center'}));
   const y=await page.evaluate(()=>scrollY);
-  const anchorTop=(await target.boundingBox())!.y;
   expect(y).toBeGreaterThan(900);
   await expect(index).toBeInViewport();
+  // Playwright may scroll an element into view while preparing the click.
+  // The return contract preserves the position when the user actually opens the card.
+  await target.evaluate(link=>link.addEventListener('click',()=>{
+   sessionStorage.setItem('playwright:author-click-top',String(link.getBoundingClientRect().top));
+  },{capture:true,once:true}));
   await target.click();
+  const anchorTop=await page.evaluate(()=>Number.parseFloat(sessionStorage.getItem('playwright:author-click-top')??''));
+  expect(Number.isFinite(anchorTop)).toBe(true);
+
   await expect(page).toHaveURL(/\/authors\/.+/);
   await expect(page.getByRole('heading',{name:'Артём Тестовый 075'})).toBeVisible();
   await page.goBack();
@@ -245,4 +252,30 @@ test('register: two-line navigation, four filters, and a public dossier with zer
   await db.execute("DELETE FROM users WHERE id='register-test-unpublished'");
   db.close();
  }
+});
+
+test('catalogue date and direction change result order and survive return',async({page,browserName})=>{
+  test.skip(browserName!=='chromium');
+  for(const width of [320,375,1024,1280]){
+    await page.setViewportSize({width,height:900});
+    await page.goto('/archive?q='+encodeURIComponent('Пост из группы'));
+    const cards=page.locator('.archive-card-grid .post-card');
+    await expect(cards.first()).toContainText('Пост из группы 2');
+    const details=page.locator('[data-archive-extra]');
+    if(await details.getAttribute('open')===null)await details.locator('summary').click();
+    await page.getByRole('radio',{name:'Дате оригинала'}).check();
+    await page.locator('.archive-search button[type="submit"]').click();
+    await expect(page).toHaveURL(url=>url.searchParams.get('date')==='original');
+    await expect(cards.first()).toContainText('Пост из группы 1');
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await details.scrollIntoViewIfNeeded();
+    await page.screenshot({path:shot('archive-order-'+width+'.png'),scale:'css',style:'.cat-intro{visibility:hidden!important}'});
+    await page.getByRole('radio',{name:'Сначала старые'}).check();
+    await page.locator('.archive-search button[type="submit"]').click();
+    await expect(cards.first()).toContainText('Пост из группы 2');
+    await cards.first().click();
+    await page.getByRole('link',{name:'Вернуться к результатам'}).click();
+    await expect(page).toHaveURL(url=>url.searchParams.get('date')==='original'&&url.searchParams.get('sort')==='old');
+    await expect(cards.first()).toContainText('Пост из группы 2');
+  }
 });

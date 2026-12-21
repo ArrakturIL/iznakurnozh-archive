@@ -24,6 +24,7 @@ export async function loadArchive(url: URL, canonicalSlug?: string) {
           rubric: selected,
           query,
           year,
+          dateBy: url.searchParams.get('date') === 'original' ? 'original' : 'intake',
           order: url.searchParams.get('sort') === 'old' ? 'old' : 'new',
           page: pageParam(url.searchParams.get('page')),
         });

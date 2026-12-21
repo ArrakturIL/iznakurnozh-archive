@@ -106,3 +106,38 @@ test('mobile cabinet keeps all six management links in three rows and gives comp
  await page.goto('/cabinet/articles/00000000-0000-4000-8000-000000000011');
  await atLeast44(page.getByText('Безвозвратное удаление',{exact:true}).locator('..'));
 });
+
+test('paper folders keep the compact mobile footprint and real menu hit targets',async({page,context,browserName})=>{
+ test.skip(browserName!=='chromium');test.setTimeout(45000);
+ await context.addCookies([owner()]);
+ const active=page.locator('.cabinet-nav__mobile .cabinet-folders__sheet:visible');
+ const tabs=page.locator('.cabinet-nav__mobile [data-folder-tab]');
+ for(const width of [375,390,412]){
+  await page.setViewportSize({width,height:844});
+  await page.goto('/cabinet/audit');
+  for(const theme of ['light','dark']){
+   await page.evaluate(t=>{localStorage.setItem('iznakurnozh-theme',t);document.documentElement.dataset.theme=t;},theme);
+   await page.evaluate(()=>document.fonts.ready);
+   await expect(tabs).toHaveCount(3);
+   await expect(active.getByRole('link')).toHaveCount(6);
+   await expect(active.getByRole('link',{name:'Журнал действий',exact:true})).toHaveAttribute('aria-current','page');
+   await expect(active.locator('.cabinet-folders__index[aria-hidden=true]')).toHaveCount(5);
+   const switchLink=active.getByRole('link',{name:'Включить Алдан',exact:true});
+   await expect(switchLink).toHaveAttribute('href','/cabinet/tech');
+   await expect(switchLink).not.toHaveAttribute('aria-current','page');
+   expect(await active.getByRole('link').last().getAttribute('href')).toBe('/cabinet/tech');
+   const boxes=await Promise.all((await active.getByRole('link').all()).map(async link=>(await link.boundingBox())!));
+   expect(new Set(boxes.map(b=>Math.round(b.y))).size).toBe(3);
+   for(const box of boxes)expect(box.height).toBeGreaterThanOrEqual(44);
+   for(const tab of await tabs.all())await atLeast44(tab);
+   expect((await active.boundingBox())!.height).toBeLessThanOrEqual(155);
+   await noOverflow(page);
+   await switchLink.focus();
+   await expect(switchLink).toBeFocused();
+   await switchLink.press('Enter');
+   await expect(page).toHaveURL(/\/cabinet\/tech$/);
+   await expect(active.getByRole('link',{name:'Алдан включён',exact:true})).toHaveAttribute('aria-current','page');
+   await page.goto('/cabinet/audit');
+  }
+ }
+});
