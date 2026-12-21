@@ -108,7 +108,7 @@ test('author index keeps names, publication counts and links readable at phone w
   for (const width of [320, 375, 412, 1280]) {
     await page.setViewportSize({width, height: 850});
     await page.goto('/authors');
-    const list = page.getByRole('list', {name:'Список авторов'});
+    const list = page.getByRole('list', {name:'Список участников',exact:true});
     const card = list.getByRole('link', {name:/Архивный Автор.*публикац/}).first();
     await expect(card).toBeVisible();
     const name = card.locator('.author-card__name');
