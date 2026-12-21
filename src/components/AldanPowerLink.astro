@@ -1,0 +1,11 @@
+---
+interface Props { active: boolean; }
+const {active} = Astro.props;
+---
+<a href="/cabinet/tech" class="aldan-power-link" aria-current={active?'page':undefined}>
+  <svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+    <path d="M12 3v8M6.4 6.4a8 8 0 1 0 11.2 0"/>
+  </svg>
+  <span>{active?'Алдан включён':'Включить Алдан'}</span>
+  <span class="aldan-power-link__lamp" aria-hidden="true"></span>
+</a>

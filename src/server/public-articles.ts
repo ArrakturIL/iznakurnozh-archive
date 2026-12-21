@@ -88,7 +88,7 @@ export async function getPublishedArticle(
   });
   return res.rows[0] ? project(res.rows[0]) : null;
 }
-type SearchOptions = {rubric?: string; query?: string; year?: string; order?: 'new' | 'old'};
+type SearchOptions = {rubric?: string; query?: string; year?: string; order?: 'new' | 'old'; dateBy?: 'original' | 'intake'};
 function searchWhere(options: SearchOptions): {where: string; args: string[]} {
   const query = options.query?.trim().slice(0,100) ?? '';
   const year = options.year && /^\d{4}$/.test(options.year) ? options.year : '';
@@ -118,9 +118,12 @@ function searchWhere(options: SearchOptions): {where: string; args: string[]} {
 async function searchRows(db: Pick<Client,'execute'>, options: SearchOptions, limit: number, offset: number) {
   const {where, args} = searchWhere(options);
   const order = options.order === 'old' ? 'ASC' : 'DESC';
+  const date = options.dateBy === 'original'
+    ? 'coalesce(a.source_published_at,a.published_at)'
+    : 'a.published_at';
   const res = await db.execute({
     sql: 'SELECT ' + columns + source + ' WHERE ' + where +
-      ' ORDER BY a.published_at ' + order + ', a.id ' + order + ' LIMIT ? OFFSET ?',
+      ' ORDER BY ' + date + ' ' + order + ', a.id ' + order + ' LIMIT ? OFFSET ?',
     args: [...args, limit, offset],
   });
   return res.rows.map(project);

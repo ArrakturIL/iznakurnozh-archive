@@ -58,3 +58,16 @@ test('pager shows ends, neighbours and gaps; page parameter and return path are 
   assert.equal(archiveReturnPath('/archive?page=1'),'/archive#archive-results');
   assert.equal(archiveReturnPath('/archive?page=x'),'/archive#archive-results');
 });
+
+test('catalogue orders by original date with an intake fallback and stable pages', async t=>{
+  const db=await archive(t,5);
+  await db.execute("UPDATE articles SET source_published_at='2017-01-01' WHERE id IN ('a002','a005')");
+  await db.execute("UPDATE articles SET source_published_at='2024-05-01' WHERE id='a003'");
+  const ids=result=>result.articles.map(a=>a.id);
+  assert.deepEqual(ids(await searchPublishedArchivePage(db,{dateBy:'original'},2)),['a004','a001']);
+  assert.deepEqual(ids(await searchPublishedArchivePage(db,{dateBy:'original',page:2},2)),['a003','a005']);
+  assert.deepEqual(ids(await searchPublishedArchivePage(db,{dateBy:'original',order:'old'},2)),['a002','a005']);
+  assert.deepEqual(ids(await searchPublishedArchivePage(db,{dateBy:'intake'},2)),['a005','a004']);
+  assert.equal((await searchPublishedArchivePage(db,{dateBy:'original',year:'2017'})).total,2);
+  assert.equal(archiveReturnPath('/archive?date=original&sort=old&page=2'),'/archive?date=original&sort=old&page=2#archive-results');
+});

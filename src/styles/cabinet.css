@@ -49,7 +49,8 @@
     grid-template-columns:minmax(0,1fr);
     gap:0;
     padding:10px 12px 0;
-    border:1px solid var(--line);
+    border:1px solid color-mix(in srgb,var(--kraft) 57%,var(--line));
+    border-radius:5px;
     background:var(--surface);
   }
   .cabinet-nav__mobile{display:grid;min-width:0;margin:0 -12px}
@@ -164,40 +165,81 @@
   .cabinet-master-detail__detail{padding:16px}
 }
 
-/* Mobile cabinet folders: «Моё дело» / «Редакция» / «Управление», like a card-index drawer. */
-.cabinet-folders__tabs{display:flex;gap:4px;padding:6px 8px 0;border-bottom:1px solid var(--kraft)}
+/* Mobile cabinet folders: kraft covers and a paper index, with the same tap targets. */
+.cabinet-folders__tabs{display:flex;gap:5px;padding:8px 11px 0;border-bottom:1px solid color-mix(in srgb,var(--kraft) 65%,var(--line))}
 .cabinet-folders__tab{
-  position:relative;flex:1 1 0;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;
-  margin-bottom:-1px;padding:8px 4px;
-  border:1px solid color-mix(in srgb,var(--kraft) 80%,var(--line));border-bottom:0;border-radius:8px 8px 0 0;
-  background:color-mix(in srgb,var(--kraft) 30%,var(--surface));color:var(--ink);
-  font:500 13px/1.1 var(--f-sign);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;text-align:center;
-  overflow-wrap:anywhere;
-  transition:transform var(--motion-150,150ms) ease-out,background-color var(--motion-150,150ms) ease-out;
+  position:relative;flex:1 1 0;min-width:0;min-height:44px;display:flex;align-items:center;gap:5px;
+  margin-bottom:-1px;padding:8px 5px 8px 6px;border:1px solid color-mix(in srgb,var(--kraft) 65%,var(--line));border-radius:7px 7px 0 0;
+  background:linear-gradient(color-mix(in srgb,var(--kraft) 42%,var(--surface)),color-mix(in srgb,var(--kraft) 20%,var(--surface)));
+  color:var(--ink);font:500 12px/1.2 var(--f-sign);letter-spacing:.04em;text-transform:uppercase;text-decoration:none;
 }
+.cabinet-folders__index{flex:none;color:var(--muted);font:10px/1.15 var(--f-mono);font-variant-numeric:tabular-nums;letter-spacing:0}
+.cabinet-folders__label{min-width:0;overflow-wrap:anywhere}
 .cabinet-folders__tab [data-contact-badge]{position:absolute;inset-block-start:-.45em;inset-inline-end:1px}
-.cabinet-folders__tab[aria-expanded=true]{background:var(--bg);border-color:var(--kraft);transform:translateY(-3px)}
-.cabinet-folders__sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:6px;padding:10px 12px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
+.cabinet-folders__tab[aria-expanded=true]{
+  background:color-mix(in srgb,var(--kraft) 20%,var(--surface));
+  border-bottom-color:transparent;box-shadow:inset 0 2px var(--accent);z-index:1
+}
+.cabinet-folders__sheet{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:1px 12px;
+  margin:0 11px 3px;padding:3px 9px 7px;
+  border:1px solid color-mix(in srgb,var(--kraft) 65%,var(--line));border-top:0;border-radius:0 0 4px 4px;
+  background:linear-gradient(170deg,color-mix(in srgb,var(--kraft) 20%,var(--surface)),var(--surface) 65%);
+  box-shadow:0 3px 0 -1px var(--bg),0 4px 0 -1px color-mix(in srgb,var(--kraft) 52%,var(--line));
+}
 .cabinet-folders__sheet[hidden]{display:none}
 .cabinet-folders__link{
-  display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:6px 10px;text-align:center;overflow-wrap:anywhere;
-  border:1px solid var(--line);border-radius:3px;background:var(--surface);color:var(--ink);
-  font:14px/1.2 var(--f-mono);text-decoration:none;
+  display:flex;align-items:center;gap:6px;min-width:0;min-height:44px;padding:5px 3px 5px 2px;
+  border-bottom:1px dotted color-mix(in srgb,var(--kraft) 50%,var(--line));color:var(--ink);
+  font:13px/1.22 var(--f-body);text-decoration:none;
 }
-.cabinet-folders__link:hover{border-color:var(--ink)}
-.cabinet-folders__link[aria-current=page]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:600}
+.cabinet-folders__link .cabinet-folders__index{font-size:9px}
+.cabinet-folders__link:hover{border-bottom-color:var(--ink)}
+.cabinet-folders__link[aria-current=page]{border-bottom-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,transparent);font-weight:700}
 .cabinet-folders__tab:focus-visible,.cabinet-folders__link:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
-/* Single folder: no spine row, the sheet sits flush under the account line. */
-.cabinet-nav__mobile-meta+.cabinet-folders__sheet{border-top:1px solid var(--line)}
+/* Aldan's power key occupies the existing final management slot. */
+.aldan-power-link{
+  box-sizing:border-box;display:grid;grid-template-columns:20px minmax(0,1fr) 7px;align-items:center;gap:5px;
+  min-width:0;min-height:44px;width:100%;padding:3px 6px;
+  border:2px solid #836743;border-radius:4px;
+  background:linear-gradient(160deg,#49372b 0%,#292019 53%,#201a16 100%);
+  box-shadow:inset 0 1px #75583e,inset 0 -3px #18120f,0 1px 2px #160f0bb3;
+  color:#ffdc99;font:700 11px/1.13 var(--f-mono);text-align:center;text-decoration:none;
+}
+.aldan-power-link svg{
+  box-sizing:border-box;display:block;width:20px;height:20px;padding:3px;border-radius:2px;
+  background:#211912;box-shadow:inset 0 1px 2px #130e0a;color:#e6bd79;
+}
+.aldan-power-link > span:not(.aldan-power-link__lamp){justify-self:center;max-width:9ch}
+.aldan-power-link__lamp{
+  width:7px;height:7px;border-radius:50%;background:#664520;box-shadow:inset 0 1px #a47234,0 0 0 2px #1b1511;
+}
+.aldan-power-link:hover{border-color:#bc935b;color:#fff0c6}
+.aldan-power-link[aria-current=page]{border-color:#ad8549}
+.aldan-power-link[aria-current=page] .aldan-power-link__lamp{
+  background:#ffbd53;box-shadow:inset 0 1px #ffdc8e,0 0 0 2px #38230f,0 0 6px #f8a331;
+}
+.cabinet-folders__power-recess{
+  position:relative;isolation:isolate;display:flex;align-items:stretch;min-width:0;padding:0 1px 0 3px;
+}
+.cabinet-folders__power-recess::before{
+  content:'';pointer-events:none;position:absolute;z-index:-1;inset:-3px -10px -8px -3px;
+  background:var(--bg);border-top:1px solid color-mix(in srgb,var(--kraft) 75%,var(--line));
+  border-left:1px solid color-mix(in srgb,var(--kraft) 75%,var(--line));border-radius:5px 0 0 0;
+}
+
+/* Single folder: no cover row, the paper starts below the account line. */
+.cabinet-nav__mobile-meta+.cabinet-folders__sheet{border-top:1px solid color-mix(in srgb,var(--kraft) 65%,var(--line));border-radius:4px}
 @media(max-width:640px){
-  /* Keep two columns on 320px phones instead of pushing the whole section below the fold. */
-  .cabinet-folders__sheet{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:6px 8px 8px}
-  .cabinet-folders__link{padding:5px 6px;font-size:13px}
+  .cabinet-folders__sheet{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:350px){
+  .cabinet-folders__tab{justify-content:center;text-align:center}
+  .cabinet-folders__tab .cabinet-folders__index{display:none}
 }
 @media(max-width:1023px){
   .cabinet-main summary{box-sizing:border-box;min-height:44px;align-content:center}
 }
-@media(prefers-reduced-motion:reduce){.cabinet-folders__tab{transition:none}.cabinet-folders__tab[aria-expanded=true]{transform:none}}
 
 /* Article card: everything about the text, above the text itself. */
 .article-card{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;padding:16px;border:1px solid var(--line);border-left:4px solid var(--kraft);border-radius:4px;background:var(--bg)}
