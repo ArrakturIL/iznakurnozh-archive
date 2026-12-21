@@ -380,3 +380,23 @@ test('links listed as attachment notes do not ask for a ZIP',async t=>{
  assert.match(rows[1].warnings.join(' '),/приложи.*ZIP/i);
  assert.doesNotMatch(rows[2].warnings.join(' '),/приложи.*ZIP/i);
 });
+
+test('facebook mention codes become plain names on import, and a repeated import repairs a published post',async t=>{
+ const {s,db}=fresh(t);
+ const coded='По просьбе @[1000001:2048:Анна Петрова] и @[1000002:2048:John O\'Neil], спасибо.\n\nПочта a@[b], метка [[рис. 1]] и @[текст] остаются.';
+ const clean='По просьбе Анна Петрова и John O\'Neil, спасибо.\n\nПочта a@[b], метка [[рис. 1]] и @[текст] остаются.';
+ const text=rec(1,{title:'Ответ @[1000001:2048:Анна Петрова]',body:coded,images:[{file:'1001_1.jpg',caption:'Фото: @[1000002:2048:John O\'Neil]'}]});
+ const row=(await previewImport(db,'owner',text)).rows[0];
+ assert.equal(row.body,clean);
+ assert.equal(row.title,'Ответ Анна Петрова');
+ assert.equal(row.images[0].caption,'Фото: John O\'Neil');
+ assert.ok(row.warnings.some(w=>/упоминани/.test(w)),row.warnings.join('|'));
+
+ await commitImport(db,'owner',{text:rec(2),rightsStatus:'permission',expectedCreate:1});
+ s.exec("UPDATE articles SET status='published',rights_verified_by='owner',rights_verified_at='2026-01-01',published_at='2026-01-01'");
+ s.prepare('UPDATE articles SET body=?').run(coded);
+ const again=await previewImport(db,'owner',rec(2,{body:coded}));
+ assert.equal(again.rows[0].action,'update');
+ await commitImport(db,'owner',{text:rec(2,{body:coded}),rightsStatus:'permission',expectedCreate:0,expectedUpdate:1});
+ assert.equal(s.prepare('SELECT body FROM articles').get().body,clean);
+});

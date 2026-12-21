@@ -172,7 +172,7 @@ export async function publicDossierForUser(db: Pick<Client,'execute'>,userId:str
   const articles=await db.execute({
     sql:'SELECT a.id,a.title,(SELECT label FROM rubrics WHERE slug=a.rubric_slug) AS rubric_label,a.published_at,coalesce(a.source_published_at,a.published_at) AS dated FROM articles a '+
       'JOIN authors au ON au.id=a.author_id WHERE au.linked_user_id=? AND '+articleVisiblePredicate('a')+
-      ' ORDER BY a.published_at DESC,a.id DESC LIMIT 100',
+      ' ORDER BY a.published_at DESC,a.id DESC',
     args:[userId],
   });
   const hidden=row.hidden_by_staff_at!==null;
@@ -255,14 +255,14 @@ export async function getArchiveAuthorRedirect(db:Pick<Client,'execute'>,slug:st
 export async function getArchiveOnlyDossier(db:Pick<Client,'execute'>,slug:string):Promise<ArchiveAuthorDossier|null> {
   if (!/^[a-z0-9-]{3,65}$/.test(slug) || !slug.startsWith('archive-')) return null;
   const authors=await db.execute({
-    sql:'SELECT id,display_name FROM authors WHERE linked_user_id IS NULL LIMIT 200',
+    sql:'SELECT id,display_name FROM authors WHERE linked_user_id IS NULL',
   });
   for(const row of authors.rows) {
     const id=String(row.id),name=String(row.display_name);
     if (archiveAuthorSlug(name,id)!==slug) continue;
     const articles=await db.execute({
       sql:'SELECT a.id,a.title,(SELECT label FROM rubrics WHERE slug=a.rubric_slug) AS rubric_label,a.published_at FROM articles a WHERE a.author_id=? AND '+
-        articleVisiblePredicate('a')+' ORDER BY a.published_at DESC LIMIT 100',args:[id],
+        articleVisiblePredicate('a')+' ORDER BY a.published_at DESC',args:[id],
     });
     if (!articles.rows.length) return null;
     return {name,slug,articles:articles.rows.map(a=>({
