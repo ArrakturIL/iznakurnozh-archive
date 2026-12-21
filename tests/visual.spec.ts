@@ -7,7 +7,7 @@ const pages = [
   { path: '/', name: 'home', heading: /Тексты группы «Изнакурнож»/ },
   { path: '/archive', name: 'archive', heading: 'Архив' },
   { path: '/archive/0002', name: 'retired-case', heading: 'Такого дела в фондах нет' },
-  { path: '/authors', name: 'authors', heading: 'Авторы' },
+  { path: '/authors', name: 'authors', heading: 'Журнал учёта П.' },
   { path: '/authors/лев-дорохов', name: 'retired-author', heading: 'Такого дела в фондах нет' },
   { path: '/about', name: 'about', heading: 'О проекте' },
   { path: '/404', name: 'not-found', heading: 'Такого дела в фондах нет' },
