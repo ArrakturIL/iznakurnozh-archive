@@ -42,13 +42,15 @@ export async function loadStaffOverview(
   const role=actor.rows[0]?.role;
   if (!isRole(role) || !can(role,'article:review')) throw new StaffAccessDenied();
 
+  // The review counters follow the queue: staff do not see their own texts there, except the superuser.
   const articles=await db.execute({
     sql: `SELECT status, COUNT(*) AS n FROM articles
-      WHERE status IN ('submitted','under_review','published','hidden')
+      WHERE status IN ('published','hidden') OR (status IN ('submitted','under_review') AND (?='superuser' OR submitter_id<>?))
       GROUP BY status`,
+    args:[role,actorId],
   });
   const counts=new Map(articles.rows.map(row=>[String(row.status),Number(row.n)]));
-  const edits=(await db.execute({sql:"SELECT name FROM sqlite_master WHERE type='table' AND name='article_edits'"})).rows.length?await db.execute({sql:"SELECT e.status,COUNT(*) n FROM article_edits e JOIN articles a ON a.id=e.article_id WHERE e.status IN ('submitted','under_review') AND a.status='published' GROUP BY e.status"}):null;
+  const edits=(await db.execute({sql:"SELECT name FROM sqlite_master WHERE type='table' AND name='article_edits'"})).rows.length?await db.execute({sql:"SELECT e.status,COUNT(*) n FROM article_edits e JOIN articles a ON a.id=e.article_id WHERE e.status IN ('submitted','under_review') AND a.status='published' AND (?='superuser' OR e.created_by<>?) GROUP BY e.status",args:[role,actorId]}):null;
   for(const row of edits?.rows??[])counts.set(String(row.status),(counts.get(String(row.status))??0)+Number(row.n));
   const removals=await db.execute({
     sql:"SELECT COUNT(*) AS n FROM removal_requests WHERE status IN ('pending','reviewing')",
