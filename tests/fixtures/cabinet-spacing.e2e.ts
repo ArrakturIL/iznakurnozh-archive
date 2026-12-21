@@ -16,9 +16,11 @@ const widths=[320,375,412,1280];
 async function measure(page:Page){
  return page.evaluate(()=>{
   const main=document.querySelector('.cabinet-main')!;
-  const h1=main.querySelector('h1')!,head=h1.closest('.account-head,.import-head')??h1;
+  // The terminal is the technology page's heading and body together.
+  const terminal=main.querySelector('[data-tech-snapshot]');
+  const h1=terminal??main.querySelector('h1')!,head=h1.closest('.account-head,.import-head')??h1;
   const crumb=main.querySelector('.account-crumbs'),nav=document.querySelector('.cabinet-nav')!;
-  const intro=head.querySelector('p');let next=head.nextElementSibling;
+  const intro=terminal?null:head.querySelector('p');let next=head.nextElementSibling;
   while(next&&(!next.getClientRects().length||['SCRIPT','STYLE'].includes(next.tagName)))next=next.nextElementSibling;
   const box=(e:Element)=>e.getBoundingClientRect();
   return {

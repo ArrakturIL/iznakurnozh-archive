@@ -41,7 +41,7 @@ test('footer counter: one person a day, robots and the cabinet are not counted, 
   }finally{await fresh.close();}
 
   await context.addCookies([{name:'__Host-izna_session',value:process.env.PRESENCE_TEST_OWNER_SESSION!,url:origin,secure:true,httpOnly:true}]);
-  const owner=await context.newPage();await owner.goto('/cabinet/tech');
+  const owner=await context.newPage();await owner.goto('/cabinet/tech#tech-visits');
   const panel=owner.locator('[data-tech-visits]');
   await expect(panel.getByRole('heading',{name:'Посетители'})).toBeVisible();
   await expect(panel.locator('dd').first()).toHaveText(new RegExp('^'+second.today+' · просмотров \\d+$'));
