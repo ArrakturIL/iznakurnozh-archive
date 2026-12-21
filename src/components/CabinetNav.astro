@@ -31,18 +31,19 @@ const sections = [
 // Article pages belong to «Мои материалы».
 const currentUrl = currentPath.startsWith('/cabinet/articles/') ? '/cabinet' : currentPath.startsWith('/cabinet/pages/') ? '/cabinet/pages' : currentPath;
 const activeSection = sections.find(section => section.links.some(link => link.url === currentUrl)) ?? sections[0];
+const fileIndex = (index: number) => String(index + 1).padStart(2, '0');
 ---
 {account && <nav class="cabinet-nav" aria-label="Разделы кабинета">
   <div class="cabinet-nav__mobile" data-cabinet-folders>
     <div class="cabinet-nav__mobile-meta"><strong>Личный кабинет</strong><span>{account.username} · {ROLE_LABELS_UI[account.role]}</span></div>
     {sections.length > 1 && <div class="cabinet-folders__tabs">
-      {sections.map(section=><a
+      {sections.map((section, index)=><a
         class="cabinet-folders__tab"
         href={section.links[0].url}
         data-folder-tab={section.id}
         aria-controls={'cabinet-folder-'+section.id}
         aria-expanded={section===activeSection?'true':'false'}
-      >{section.heading}{inbox&&section.id==='management'&&<ContactUnreadBadge unread={unread}/>}</a>)}
+      ><span class="cabinet-folders__index" aria-hidden="true">{fileIndex(index)}</span><span class="cabinet-folders__label">{section.heading}</span>{inbox&&section.id==='management'&&<ContactUnreadBadge unread={unread}/>}</a>)}
     </div>}
     {sections.map(section=><div
       class="cabinet-folders__sheet"
@@ -52,7 +53,7 @@ const activeSection = sections.find(section => section.links.some(link => link.u
       role="group"
       hidden={section!==activeSection}
     >
-      {section.links.map(link=><a href={link.url} class="cabinet-folders__link" aria-current={currentUrl===link.url?'page':undefined}>{link.text}{inbox&&link.url==='/cabinet/inbox'&&<ContactUnreadBadge unread={unread}/>}</a>)}
+      {section.links.map((link, index)=><a href={link.url} class="cabinet-folders__link" aria-current={currentUrl===link.url?'page':undefined}><span class="cabinet-folders__index" aria-hidden="true">{fileIndex(index)}</span><span class="cabinet-folders__label">{link.text}</span>{inbox&&link.url==='/cabinet/inbox'&&<ContactUnreadBadge unread={unread}/>}</a>)}
     </div>)}
   </div>
   <div class="cabinet-nav__body">
