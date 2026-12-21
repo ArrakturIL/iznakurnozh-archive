@@ -4,7 +4,9 @@
   --bg: #F3ECDD;
   --surface: #FBF7EE;
   --ink: #1F1D1A;
-  --muted: #6A6358;
+  --muted: #544D42;
+  --reading-link: #234767;
+  --reading-link-hover: #123454;
   --line: #D9CDB5;
   --kraft: #C9A97A;
   --stamp: #5B3F8C;
@@ -25,7 +27,9 @@
   --bg: #121614;
   --surface: #1B201D;
   --ink: #E8E2D2;
-  --muted: #A39C8D;
+  --muted: #BEB7A9;
+  --reading-link: #B7D8F3;
+  --reading-link-hover: #D4E9FA;
   --line: #2E3530;
   --kraft: #6B5A40;
   --stamp: #A58BD6;

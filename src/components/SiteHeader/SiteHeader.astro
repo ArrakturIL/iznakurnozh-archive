@@ -7,7 +7,7 @@ import '../HutMark/HutMark.css';
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
 const navItems = [
   { href: '/archive', label: strings.archive },
-  { href: '/authors', label: strings.authors },
+  { href: '/authors', label: 'Журнал учёта', second: 'П.' },
   { href: '/about', label: strings.about },
   { href: '/cabinet', label: 'Кабинет' },
 ];
@@ -24,7 +24,7 @@ function current(href: string) {
     </a>
     <div class="site-header__theme"><ThemeToggle /></div>
     <nav class="nav" aria-label="Разделы">
-      {navItems.map(({href, label}) => <a class="nav__item" href={href} aria-current={current(href)}>{label}</a>)}
+      {navItems.map(({href, label, second}) => <a class:list={['nav__item',second&&'nav__item--stacked']} href={href} aria-current={current(href)}><span>{label}</span>{second&&<span>{second}</span>}</a>)}
     </nav>
   </div>
 </header>

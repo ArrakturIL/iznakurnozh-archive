@@ -99,3 +99,9 @@
 
 /* The desktop header historically spans the full shell width. */
 @media (min-width:641px){.site-header .site-header__row{padding-inline:0}}
+
+.site-header .nav__item--stacked{flex-direction:column;justify-content:center;text-align:center;line-height:1.15}
+.site-header .nav__item--stacked>span{white-space:nowrap}
+@media(max-width:640px){
+  .site-header .nav{grid-template-columns:minmax(0,1fr) minmax(96px,1.3fr) repeat(2,minmax(0,1fr))}
+}

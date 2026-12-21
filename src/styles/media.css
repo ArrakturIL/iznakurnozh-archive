@@ -1,9 +1,9 @@
 .article-body__text{white-space:pre-wrap;overflow-wrap:anywhere}
-.article-body__link{--text-link-fg:var(--accent);font-weight:700}
+.article-body__link{--text-link-fg:var(--reading-link);--text-link-hover:var(--reading-link-hover);font-weight:700}
 .article-figure{margin:20px auto;max-width:100%;box-sizing:border-box;padding:7px;background:var(--surface);border:1px solid var(--kraft);box-shadow:0 2px 5px rgb(0 0 0 / .09)}
 .article-figure a{display:block}
 .article-figure img{display:block;width:auto;max-width:100%;height:auto;max-height:60vh;object-fit:contain;margin:auto}
-.article-figure figcaption{font:13px/1.5 var(--f-mono);color:var(--muted);padding:6px 2px 0;overflow-wrap:anywhere}
+.article-figure figcaption{font:.875rem/1.5 var(--f-mono);color:var(--muted);padding:6px 2px 0;overflow-wrap:anywhere}
 .article-gallery__grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .article-gallery__grid--pair{grid-template-columns:repeat(2,minmax(0,1fr))}
 .article-gallery__grid a{position:relative;aspect-ratio:1;overflow:hidden}

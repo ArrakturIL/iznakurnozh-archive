@@ -2,8 +2,8 @@ import { test, expect } from '@playwright/test';
 
 test('authors index has no fictional users when production database is not configured', async ({ page }) => {
   await page.goto('/authors');
-  await expect(page.getByRole('heading', { name: 'Авторы', exact: true })).toBeVisible();
-  await expect(page.getByText('Опубликованных авторских материалов пока нет.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Журнал учёта П.', exact: true })).toBeVisible();
+  await expect(page.getByText('В журнале пока нет записей.', { exact: true })).toBeVisible();
   await expect(page.locator('.author-card')).toHaveCount(0);
 });
 

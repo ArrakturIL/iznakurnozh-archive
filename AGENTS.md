@@ -24,7 +24,7 @@ Need a fresh explicit owner OK for the specific action:
 An OK given in one chat or to one agent does not carry over. Branches, PRs, CI, local runs and Preview inspection are always fine.
 
 ## Hard rules
-- No automated Facebook access of any kind (HTML, Graph, mobile, CDN, browser automation, cookies). Collection path is undecided (see BACKLOG).
+- No automated Facebook collection or access to content (HTML, Graph, mobile, CDN, browser automation, cookies). Sole exception approved 20.12: when an authenticated member explicitly pastes a profile share URL in «Посты из группы», one anonymous, rate-limited HTTPS GET to the fixed Facebook share endpoint may read the Location header. Do not follow it, read HTML, use sessions, retry in the background, or enable this in imports. Collection path is undecided (see BACKLOG).
 - Never print, store or request secret values; never decrypt env values.
 - Minimize personal data. Raw exports with personal data never go into this public repo.
 - `design/mockup-v1/` is frozen.

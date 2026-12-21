@@ -1,0 +1,15 @@
+---
+interface Props { unread: number }
+const {unread}=Astro.props;
+---
+<span class="contact-unread-badge" data-contact-badge role="img"
+  aria-label={'Новых сообщений: '+unread} hidden={unread===0}>{unread>99?'99+':unread}</span>
+<style>
+  .contact-unread-badge{
+    display:inline-block;min-inline-size:1.45em;margin-inline-start:.35em;padding-inline:.3em;
+    border-radius:1em;text-align:center;vertical-align:.07em;
+    font:700 .78em/1.45 var(--f-body);font-variant-numeric:tabular-nums;
+    color:var(--bg);background:var(--accent)
+  }
+  .contact-unread-badge[hidden]{display:none}
+</style>

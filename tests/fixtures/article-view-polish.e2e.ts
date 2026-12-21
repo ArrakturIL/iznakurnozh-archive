@@ -84,3 +84,53 @@ test('article links stay clickable and compact without altering figures or text'
  await link.click();
  await expect(page).toHaveURL(href);
 });
+
+test('public reading stays larger and stronger in both themes, including at 200% text size',async({page,browserName})=>{
+ test.skip(browserName!=='chromium');
+ function measure(){
+  const sheet=document.querySelector<HTMLElement>('.case__sheet')!;
+  const body=document.querySelector<HTMLElement>('.article-body__text')!;
+  const label=document.querySelector<HTMLElement>('.form__label')!;
+  const caption=document.querySelector<HTMLElement>('.article-figure figcaption')!;
+  const lum=(rgb:string)=>rgb.match(/\d+/g)!.slice(0,3).map(Number).reduce((a,v,i)=>{
+   const s=v/255;
+   return a+(s<=.04045?s/12.92:((s+.055)/1.055)**2.4)*[.2126,.7152,.0722][i];
+  },0);
+  const bg=lum(getComputedStyle(sheet).backgroundColor);
+  const contrast=(el:HTMLElement)=>{
+   const fg=lum(getComputedStyle(el).color);
+   return (Math.max(fg,bg)+.05)/(Math.min(fg,bg)+.05);
+  };
+  return {body:parseFloat(getComputedStyle(body).fontSize),font:getComputedStyle(body).fontFamily,
+   label:parseFloat(getComputedStyle(label).fontSize),caption:parseFloat(getComputedStyle(caption).fontSize),
+   metaContrast:contrast(label),captionContrast:contrast(caption),scrollWidth:document.documentElement.scrollWidth};
+ }
+ for(const width of [375,1280])for(const mode of ['light','dark']){
+  await page.goto('/archive/p/'+id);
+  await theme(page,width,mode);
+  await expect(page.locator('.article-body__text').first()).toBeVisible();
+  const link=page.locator('.article-body__link').first();
+  const blueLink=()=>link.evaluate(element=>{
+   const channels=getComputedStyle(element).color.match(/\d+/g)!.slice(0,3).map(Number);
+   return channels[2]>channels[0];
+  });
+  expect(await blueLink()).toBe(true);
+  await link.hover();
+  expect(await blueLink()).toBe(true);
+  await page.mouse.move(0,0);
+  const reading=await page.evaluate(measure);
+  expect(reading.body).toBeGreaterThanOrEqual(21);
+  expect(reading.font).toContain('PT Serif');
+  expect(reading.label).toBeGreaterThanOrEqual(13);
+  expect(reading.caption).toBeGreaterThanOrEqual(14);
+  expect(reading.metaContrast).toBeGreaterThanOrEqual(7);
+  expect(reading.captionContrast).toBeGreaterThanOrEqual(7);
+  expect(reading.scrollWidth).toBeLessThanOrEqual(width);
+  if(width===375){
+   await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});
+   const large=await page.evaluate(measure);
+   expect(large.body).toBeCloseTo(reading.body*2);
+   expect(large.scrollWidth).toBeLessThanOrEqual(width);
+  }
+ }
+});

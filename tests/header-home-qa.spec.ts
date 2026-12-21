@@ -11,8 +11,8 @@ test('the current public section persists and theme has a stable mobile button n
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await toggle.press('Space');
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await nav.getByRole('link', { name: 'Авторы' }).click();
-  await expect(nav.getByRole('link', { name: 'Авторы' })).toHaveAttribute('aria-current', 'page');
+  await nav.getByRole('link', { name: 'Журнал учёта П.', exact: true }).click();
+  await expect(nav.getByRole('link', { name: 'Журнал учёта П.', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(nav.locator('[aria-current]')).toHaveCount(1);
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

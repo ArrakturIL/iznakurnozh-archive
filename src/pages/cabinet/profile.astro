@@ -11,7 +11,7 @@ import StampAvatar from '../../components/StampAvatar.astro';
 import {STAMP_COLORS,STAMP_EMBLEMS} from '../../lib/stamp-options';
 import {authEnabled,database} from '../../server/db';
 import {getActiveAccount} from '../../server/account-service';
-import {getOwnProfile,publicDossierForUser} from '../../server/profile-service';
+import {getOwnProfile,memberSlug,publicDossierForUser} from '../../server/profile-service';
 import type {PublicProfile} from '../../server/profile-service';
 import {sessionCookieValue} from '../../server/http';
 import '../../styles/profile.css';
@@ -44,7 +44,7 @@ const preview: PublicProfile | null = account&&profile?{
 }:null;
 const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 ---
-<CabinetLayout account={account} title="Личное дело — Изнакурнож" description="Мой публичный профиль автора.">
+<CabinetLayout account={account} title="Личное дело — Изнакурнож" description="Мой публичный профиль участника.">
   <div class="account-shell">
     <div class="account-crumbs"><a href="/">Главная</a> / <a href="/cabinet">Личный кабинет</a> / Профиль</div>
     <header class="account-head">
@@ -52,19 +52,19 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
       <h1 class="account-title">Мой профиль</h1>
       <p class="account-intro">Расскажи о себе столько, сколько считаешь нужным. Адрес страницы обязателен и уже заполнен. Остальные поля необязательны; подпись по умолчанию — твой логин.</p>
     </header>
-    {!unavailable&&profile&&!dossier&&<p class="account-note">Пока твой аккаунт не связан с записью архивного автора. Заполнять профиль уже можно, но публичная страница появится после подтверждённой привязки авторства. Если твои посты уже перенесены из группы, отметь их в разделе <a href="/cabinet/group-posts">«Посты из группы»</a>.</p>}
+    <p class="account-note">Личное дело видно всем, даже без публикаций. Почта скрыта, если ты сам её не открыл.</p>
     {unavailable||!profile||!preview ? <p role="status" class="account-note">Профиль временно недоступен.</p> :
 <div class="profile-edit-wrap"><form class="profile-edit" data-profile-form data-profile-login={account?.username??''} data-profile-version={profile.version} data-mode="view" onsubmit="return false">
 <div class="profile-viewbar">
 <span class="profile-viewbar__status" data-profile-view-status role="status" aria-live="polite">{profile.updatedAt?'Так твоё личное дело видят другие.':'Личное дело пока пустое.'}</span>
 <Button variant="secondary" type="button" data-profile-edit>{profile.updatedAt?'Редактировать':'Заполнить личное дело'}</Button>
-{dossier&&<Button variant="ghost" data-profile-public-link href={'/authors/'+encodeURIComponent(profile.slug)} target="_blank" rel="noopener">Моя страница ↗</Button>}
+{dossier&&<Button variant="ghost" data-profile-public-link href={'/authors/'+encodeURIComponent(profile.version===0?memberSlug(dossier.userId):profile.slug)} target="_blank" rel="noopener">Моя страница ↗</Button>}
 </div>
 <div class="profile-edit__panel">
 {profile.hidden&&<p class="account-note account-note--important">Личное дело скрыто редакцией. Причина: {profile.hiddenReason??'не указана'}. Ты можешь отредактировать профиль, но публично он не показывается до решения редакции.</p>}
 
 <section class="profile-card" aria-labelledby="profile-basic-heading">
-<header class="profile-card__head"><h2 class="profile-card__title" id="profile-basic-heading">Основное</h2><p class="profile-card__lead">Как тебя видят под публикациями и в списке авторов.</p></header>
+<header class="profile-card__head"><h2 class="profile-card__title" id="profile-basic-heading">Основное</h2><p class="profile-card__lead">Как тебя видят под публикациями и в журнале участников.</p></header>
 <div class="profile-card__grid">
 <div class="account-field">
 <FieldLabel class="account-field__label" for="profile-display" label="Подпись" optional/>
@@ -93,7 +93,7 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 </section>
 
 <section class="profile-card" aria-labelledby="profile-stamp-heading">
-<header class="profile-card__head"><h2 class="profile-card__title" id="profile-stamp-heading">Штамп</h2><p class="profile-card__lead">Ставится вместо аватарки: на твоей странице, под постами и в списке авторов.</p></header>
+<header class="profile-card__head"><h2 class="profile-card__title" id="profile-stamp-heading">Штамп</h2><p class="profile-card__lead">Ставится вместо аватарки: на твоей странице, под постами и в журнале участников.</p></header>
 <div class="stamp-editor">
 <div class="stamp-editor__preview" aria-hidden="true"><StampAvatar name={name} identity={profile.slug} initials={profile.avatar.initials} color={profile.avatar.color} emblem={profile.avatar.emblem} size={96}/></div>
 <div class="stamp-editor__controls">

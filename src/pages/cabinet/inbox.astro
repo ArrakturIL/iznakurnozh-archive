@@ -18,11 +18,12 @@ Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
 let account=null;
 let messages:ContactMessage[]=[];
 let ready=true;
+let unread=0;
 let unavailable=false;
 if(authEnabled()){
   try{
     account=await getActiveAccount(database(),sessionCookieValue(Astro.request));
-    if(account&&can(account.role,'contact:read'))({messages,ready}=await listContactMessages(database(),account.id));
+    if(account&&can(account.role,'contact:read'))({messages,ready,unread}=await listContactMessages(database(),account.id));
   }catch{unavailable=true;Astro.response.status=503;}
 }
 if(!unavailable&&!account)return Astro.redirect('/login');
@@ -30,7 +31,6 @@ const allowed=!!account&&can(account.role,'contact:read');
 const itemId=Astro.url.searchParams.get('item');
 const selected=messages.find(m=>m.id===itemId)??messages[0];
 const mobileDetail=!!itemId&&!!selected;
-const unread=messages.filter(m=>!m.readAt).length;
 const sender=(m:ContactMessage)=>m.name||(m.senderLogin?'Пользователь '+m.senderLogin:'Без подписи');
 const preview=(m:ContactMessage)=>m.body.replace(/\s+/g,' ').slice(0,90)+(m.body.length>90?'…':'');
 ---
@@ -41,7 +41,7 @@ const preview=(m:ContactMessage)=>m.body.replace(/\s+/g,' ').slice(0,90)+(m.body
     {!allowed||unavailable?<AccessState title="Доступ ограничен" type={unavailable?'unavailable':'restricted'} description={unavailable?'Сервис временно недоступен.':'Сообщения читают только администраторы.'}/>
     :!ready?<p class="account-note" role="status">Форма «Связь с нами» ещё не подключена к базе. Как только подключим, сообщения появятся здесь.</p>
     :messages.length?<div class={'cabinet-master-detail'+(mobileDetail?' cabinet-master-detail--selected':'')}>
-      <nav class="cabinet-master-detail__list" aria-label="Сообщения"><h2>Сообщения · {messages.length}{unread>0&&<span class="inbox-unread" data-inbox-unread> · новых {unread}</span>}</h2>
+      <nav class="cabinet-master-detail__list" aria-label="Сообщения"><h2>Сообщения · {messages.length}<span class="inbox-unread" data-inbox-unread hidden={unread===0}> · новых {unread}</span></h2>
         {messages.map(m=><a class="cabinet-master-detail__item inbox-item" href={'/cabinet/inbox?item='+encodeURIComponent(m.id)} aria-current={selected?.id===m.id?'true':undefined} data-inbox-item={m.id} data-unread={m.readAt?undefined:'true'}>
           <strong>{!m.readAt&&<span class="inbox-dot" aria-label="Новое">●</span>}{sender(m)}</strong>
           <span>{formatRuDate(m.createdAt)}</span>
@@ -81,31 +81,51 @@ const preview=(m:ContactMessage)=>m.body.replace(/\s+/g,' ').slice(0,90)+(m.body
       const r=await fetch('/api/admin/contact',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,action})});
       const data=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(typeof data.error==='string'?data.error:'Не удалось сохранить. Повтори позже.');
+      return typeof data.unread==='number'?data.unread:null;
     };
-    const detail=document.querySelector<HTMLElement>('[data-inbox-detail]');
-    if(detail?.dataset.unread==='true'){
-      const id=detail.dataset.inboxDetail!;
-      post(id,'read').then(()=>{
-        detail.removeAttribute('data-unread');
-        const item=document.querySelector<HTMLElement>(`[data-inbox-item="${id}"]`);
-        item?.removeAttribute('data-unread');item?.querySelector('.inbox-dot')?.remove();
-        const left=document.querySelectorAll('[data-inbox-item][data-unread]').length;
-        const badge=document.querySelector<HTMLElement>('[data-inbox-unread]');
-        if(badge){if(left)badge.textContent=' · новых '+left;else badge.remove();}
-      }).catch(()=>{});
+    function bindInbox(){
+      const detail=document.querySelector<HTMLElement>('[data-inbox-detail]');
+      if(detail?.dataset.unread==='true'&&detail.dataset.bound!=='true'){
+        detail.dataset.bound='true';
+        // The mobile inbox renders a hidden desktop preview. Opening the list alone is not reading it.
+        const observer=new ResizeObserver(()=>{
+          if(!detail.getClientRects().length)return;
+          observer.disconnect();
+          const id=detail.dataset.inboxDetail!;
+          post(id,'read').then(left=>{
+            detail.removeAttribute('data-unread');
+            const item=document.querySelector<HTMLElement>(`[data-inbox-item="${id}"]`);
+            item?.removeAttribute('data-unread');item?.querySelector('.inbox-dot')?.remove();
+            if(left===null)return;
+            const summary=document.querySelector<HTMLElement>('[data-inbox-unread]');
+            if(summary){summary.hidden=left===0;summary.textContent=' · новых '+left;}
+            document.querySelectorAll<HTMLElement>('[data-contact-badge]').forEach(badge=>{
+              badge.hidden=left===0;
+              badge.textContent=left>99?'99+':String(left);
+              badge.setAttribute('aria-label','Новых сообщений: '+left);
+            });
+          }).catch(()=>{});
+        });
+        observer.observe(detail);
+        document.addEventListener('astro:before-swap',()=>observer.disconnect(),{once:true});
+      }
+      const del=document.querySelector<HTMLButtonElement>('[data-inbox-delete]');
+      const status=document.querySelector<HTMLElement>('[data-inbox-status]');
+      if(!del||del.dataset.bound==='true')return;
+      del.dataset.bound='true';
+      del.addEventListener('click',async()=>{
+        const dialog=document.getElementById('inbox-confirm');
+        if(!(dialog instanceof HTMLDialogElement))return;
+        const title=dialog.querySelector('[data-inbox-confirm-title]');
+        if(title)title.textContent='Удалить сообщение от «'+(del.dataset.sender??'')+'»?';
+        const confirmed=await new Promise<boolean>(resolve=>{dialog.addEventListener('close',()=>resolve(dialog.returnValue==='confirm'),{once:true});dialog.showModal();});
+        if(!confirmed)return;
+        del.disabled=true;if(status){status.textContent='Удаляю…';status.removeAttribute('data-error');}
+        try{await post(del.dataset.inboxDelete!,'delete');location.href='/cabinet/inbox';}
+        catch(e){del.disabled=false;if(status){status.textContent=e instanceof Error?e.message:'Не удалось удалить.';status.setAttribute('data-error','');}}
+      });
     }
-    const del=document.querySelector<HTMLButtonElement>('[data-inbox-delete]');
-    const status=document.querySelector<HTMLElement>('[data-inbox-status]');
-    del?.addEventListener('click',async()=>{
-      const dialog=document.getElementById('inbox-confirm');
-      if(!(dialog instanceof HTMLDialogElement))return;
-      const title=dialog.querySelector('[data-inbox-confirm-title]');
-      if(title)title.textContent='Удалить сообщение от «'+(del.dataset.sender??'')+'»?';
-      const confirmed=await new Promise<boolean>(resolve=>{dialog.addEventListener('close',()=>resolve(dialog.returnValue==='confirm'),{once:true});dialog.showModal();});
-      if(!confirmed)return;
-      del.disabled=true;if(status){status.textContent='Удаляю…';status.removeAttribute('data-error');}
-      try{await post(del.dataset.inboxDelete!,'delete');location.href='/cabinet/inbox';}
-      catch(e){del.disabled=false;if(status){status.textContent=e instanceof Error?e.message:'Не удалось удалить.';status.setAttribute('data-error','');}}
-    });
+    document.addEventListener('astro:page-load',bindInbox);
+    bindInbox();
   </script>
 </CabinetLayout>

@@ -1,5 +1,5 @@
 /** Member dossiers belong to users; public attribution requires an explicit authors.linked_user_id. */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {DEFAULT_STAMP_COLOR,isStampColor} from '../lib/stamp-inks.ts';
 import type { Client } from '@libsql/client';
 import { can, isRole, type Role } from './roles.ts';
@@ -111,7 +111,7 @@ export async function saveProfile(db: Pick<Client,'transaction'|'execute'>, acto
     const oldResult=await tx.execute({sql:'SELECT slug,version,slug_changed_at FROM profiles WHERE user_id=? LIMIT 1',args:[actorId]});
     const old=oldResult.rows[0];
     if (input.version !== (old?Number(old.version):0)) throw new ProfileConflict();
-    if (await slugTaken(tx,input.slug,actorId)) throw new ProfileConflict('Адрес профиля уже занят.');
+    if ((/^member-[a-f0-9]{24}$/.test(input.slug)&&(!old||String(old.slug)!==input.slug))||await slugTaken(tx,input.slug,actorId)) throw new ProfileConflict('Адрес профиля уже занят.');
     const changed=!!old && String(old.slug)!==input.slug;
     if (changed && old.slug_changed_at &&
         now.getTime()-new Date(String(old.slug_changed_at)).getTime() < 30*86400000)
@@ -154,12 +154,17 @@ function articleVisiblePredicate(alias='a'): string {
   return alias+".status='published' AND "+alias+".rights_verified_at IS NOT NULL AND "+
     alias+".rights_verified_by IS NOT NULL AND "+alias+".published_at IS NOT NULL";
 }
-/** Only active users explicitly linked from an archive author can be exposed. */
+/** Separate stable address for members who have not chosen a profile address. */
+export function memberSlug(id:string):string {
+  return 'member-'+createHash('sha256').update(id).digest('hex').slice(0,24);
+}
+
+/** Public dossiers are independent of publication. Article attribution still requires a link. */
 export async function publicDossierForUser(db: Pick<Client,'execute'>,userId:string):Promise<PublicProfile|null> {
   const user=await db.execute({
     sql:"SELECT u.id,u.login,u.role,u.created_at,p.slug,p.display_name,p.position,p.occupation,p.location,p.bio,"+
       "p.links_json,p.avatar_json,p.hidden_by_staff_at,p.show_email FROM users u "+
-      "JOIN authors au ON au.linked_user_id=u.id LEFT JOIN profiles p ON p.user_id=u.id "+
+      "LEFT JOIN profiles p ON p.user_id=u.id "+
       "WHERE u.id=? AND u.status='active' LIMIT 1",args:[userId],
   });
   const row=user.rows[0];
@@ -189,6 +194,7 @@ export async function publicDossierForUser(db: Pick<Client,'execute'>,userId:str
 export interface PublicDossierResult { profile:PublicProfile; redirect:string|null }
 export async function getPublicDossier(db:Pick<Client,'execute'>,slug:string):Promise<PublicDossierResult|null> {
   if (!/^[a-z0-9-]{3,40}$/.test(slug)) return null;
+  const stable=/^member-[a-f0-9]{24}$/.test(slug);
   const matched=await db.execute({
     sql:"SELECT user_id,slug FROM profiles WHERE slug=? COLLATE NOCASE LIMIT 1",
     args:[slug],
@@ -204,15 +210,16 @@ export async function getPublicDossier(db:Pick<Client,'execute'>,slug:string):Pr
     const profile=await publicDossierForUser(db,String(previous.rows[0].user_id));
     return profile?{profile,redirect:profile.slug}:null;
   }
-  const fallback=await db.execute({
-    sql:"SELECT DISTINCT u.id,u.login FROM users u JOIN authors a ON a.linked_user_id=u.id "+
-      "LEFT JOIN profiles p ON p.user_id=u.id WHERE u.status='active' AND p.user_id IS NULL LIMIT 200",
-  });
-  for (const row of fallback.rows) if (defaultProfileSlug(String(row.login))===slug) {
-    const profile=await publicDossierForUser(db,String(row.id));
-    return profile?{profile,redirect:null}:null;
-  }
-  return null;
+  const fallback=await db.execute({sql:"SELECT u.id,u.login,p.slug FROM users u "+
+    "LEFT JOIN profiles p ON p.user_id=u.id WHERE u.status='active'"+(stable?'':' AND p.user_id IS NULL')});
+  const candidates=fallback.rows.filter(row=>stable
+    ?memberSlug(String(row.id))===slug:defaultProfileSlug(String(row.login))===slug);
+  if(candidates.length!==1)return null;
+  const row=candidates[0];
+  const profile=await publicDossierForUser(db,String(row.id));
+  if(!profile)return null;
+  if(stable&&!row.slug)return {profile:{...profile,slug},redirect:null};
+  return {profile,redirect:profile.slug===slug?null:profile.slug};
 }
 export async function authorForPublishedArticle(db:Pick<Client,'execute'>, articleId:string):Promise<PublicProfile|null> {
   const result=await db.execute({
@@ -272,7 +279,7 @@ export async function listPublicAuthorCards(db:Pick<Client,'execute'>):Promise<P
       'LEFT JOIN authors au ON au.id=a.author_id '+
       'LEFT JOIN users u ON u.id=au.linked_user_id '+
       'LEFT JOIN profiles p ON p.user_id=u.id WHERE '+articleVisiblePredicate('a')+
-      ' GROUP BY CASE WHEN au.id IS NULL OR au.linked_user_id IS NOT NULL THEN a.attributed_author_name ELSE au.display_name END,au.id,au.display_name,au.linked_user_id,u.login,p.slug,p.display_name,p.position,p.avatar_json,p.hidden_by_staff_at LIMIT 100',
+      ' GROUP BY CASE WHEN au.id IS NULL OR au.linked_user_id IS NOT NULL THEN a.attributed_author_name ELSE au.display_name END,au.id,au.display_name,au.linked_user_id,u.login,p.slug,p.display_name,p.position,p.avatar_json,p.hidden_by_staff_at',
   });
   return res.rows.map(row=>{
     const linked=!!row.linked_user_id && row.user_status==='active';
@@ -286,12 +293,34 @@ export async function listPublicAuthorCards(db:Pick<Client,'execute'>):Promise<P
       color:avatar.color,emblem:avatar.emblem,count:Number(row.n),linked,hidden};
   }).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
 }
+export type RegisterCategory='author'|'member'|'staff';
+export type RegisterCard=PublicAuthorCard & {category:RegisterCategory};
+export async function listPublicRegisterCards(db:Pick<Client,'execute'>):Promise<RegisterCard[]> {
+  const [archive,members]=await Promise.all([
+    listPublicAuthorCards(db),
+    db.execute({sql:"SELECT u.id,u.login,u.role,p.slug,p.display_name,p.position,p.avatar_json,"+
+      "(SELECT COUNT(*) FROM authors au JOIN articles a ON a.author_id=au.id "+
+      "WHERE au.linked_user_id=u.id AND "+articleVisiblePredicate('a')+") AS n "+
+      "FROM users u LEFT JOIN profiles p ON p.user_id=u.id "+
+      "WHERE u.status='active' AND p.hidden_by_staff_at IS NULL"}),
+  ]);
+  const archived=archive.filter(card=>!card.linked).map(card=>({...card,category:'author' as const}));
+  const accounts=members.rows.map((row):RegisterCard=>{
+    const name=String(row.display_name||row.login),count=Number(row.n);
+    const avatar=decodeAvatar(row.avatar_json??'{}');
+    return {name,slug:row.slug?String(row.slug):memberSlug(String(row.id)),position:String(row.position??''),
+      initials:avatar.initials||name.split(/\s+/u).map(part=>part[0]??'').slice(0,2).join('').toUpperCase(),
+      color:avatar.color,emblem:avatar.emblem,count,linked:true,hidden:false,
+      category:row.role!=='user'?'staff':count>0?'author':'member'};
+  });
+  return [...archived,...accounts].sort((a,b)=>a.name.localeCompare(b.name,'ru')||(a.slug??'').localeCompare(b.slug??''));
+}
 /** Email is fetched in this separate query; never join it into a profile or page response. */
 export async function revealPublicEmail(db:Pick<Client,'execute'>,slug:string):Promise<string|null> {
   const dossier=await getPublicDossier(db,slug);
   if (!dossier || dossier.redirect || dossier.profile.hidden) return null;
   const res=await db.execute({
-    sql:"SELECT u.email FROM users u JOIN authors au ON au.linked_user_id=u.id "+
+    sql:"SELECT u.email FROM users u "+
       "JOIN profiles p ON p.user_id=u.id WHERE u.id=? AND u.status='active' AND p.show_email=1 LIMIT 1",
     args:[dossier.profile.userId],
   });
