@@ -33,7 +33,7 @@
 .media-panel__pick{pointer-events:none;min-height:44px}
 .media-panel__status{margin:0;font:13px/1.4 var(--f-mono);color:var(--ink);min-height:0}
 .media-panel__status:empty{display:none}
-.media-panel__grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.media-panel__grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
 .media-panel__grid:empty{display:none}
 .media-tile{position:relative;min-width:0}
 .media-tile__open{display:block;width:100%;padding:0;border:2px solid var(--kraft);border-radius:4px;background:var(--surface);cursor:pointer;overflow:hidden;aspect-ratio:1}
