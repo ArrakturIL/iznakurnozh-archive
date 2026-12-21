@@ -67,10 +67,21 @@ async function atlas(page:Page,items:Record<string,string>){
    const res=await page.goto(href);
    expect(res?.status(),name).toBe(200);
    if(name==='audit'&&width<768){
-    const inset=await page.locator('.cabinet-table td[data-label="Что сделал"] > .account-field__hint').first().evaluate(el=>{
-     return el.getBoundingClientRect().left-el.parentElement!.getBoundingClientRect().left;
+    const explanation=page.locator('.audit-entry__note').first();
+    await expect(explanation).toBeVisible();
+    const box=await explanation.evaluate(el=>{
+     const card=el.closest('[data-audit-row]')!;
+     const action=card.querySelector('strong')!.getBoundingClientRect();
+     const target=el.parentElement!.getBoundingClientRect();
+     const note=el.getBoundingClientRect();
+     const bounds=card.getBoundingClientRect();
+     return {offset:Math.abs(target.left-action.left),gap:target.top-action.bottom,
+       inline:note.left>=bounds.left-.5&&note.right<=bounds.right+.5&&note.bottom<=bounds.bottom+.5};
     });
-    expect.soft(inset,'audit explanation stays with action text at '+width).toBeGreaterThanOrEqual(80);
+    expect.soft(box.offset,'audit details align with the action at '+width).toBeLessThanOrEqual(1);
+    expect.soft(box.gap,'audit details follow the action at '+width).toBeGreaterThanOrEqual(0);
+    expect.soft(box.gap,'audit details stay near the action at '+width).toBeLessThanOrEqual(12);
+    expect.soft(box.inline,'audit explanation stays inside its card at '+width).toBe(true);
    }
    for(const theme of ['light','dark']){
     await page.evaluate(t=>{localStorage.setItem('iznakurnozh-theme',t);document.documentElement.dataset.theme=t;},theme);
