@@ -17,13 +17,14 @@ import { listOwnArticles } from '../../server/article-service';
 import { sessionCookieValue } from '../../server/http';
 import { can } from '../../server/roles';
 import { loadStaffOverview } from '../../server/staff-dashboard';
-import { countPendingClaims } from '../../server/facebook-authors';
+import { countPendingClaims, listClaimedPublications } from '../../server/facebook-authors';
 
 export const prerender = false;
 Astro.response.headers.set('Cache-Control','private, no-store');
 Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
 let account = null;
 let ownArticles = [] as Awaited<ReturnType<typeof listOwnArticles>>;
+let claimedPublications = [] as Awaited<ReturnType<typeof listClaimedPublications>>;
 const edits=new Map<string,ArticleEdit|null>();
 let queueCount: number | null = null;
 let claimCount = 0;
@@ -34,6 +35,7 @@ if(enabled){
     account = await getActiveAccount(database(),sessionCookieValue(Astro.request));
     if(account) {
       ownArticles = await listOwnArticles(database(),account.id);
+      claimedPublications = await listClaimedPublications(database(),account.id);
       try { claimCount = await countPendingClaims(database(),account.id); } catch { /* Group-post hint is optional. */ }
       for(const item of ownArticles)if(['published','hidden','removed'].includes(item.status))edits.set(item.id,await getLatestEdit(database(),item.id));
       if(can(account.role,'article:review')){
@@ -56,10 +58,16 @@ const categories = [
 ];
 const requested = Astro.url.searchParams.get('s')??'all';
 const filter = categories.find(x=>x.key===requested)??categories[0];
-const filtered = ownArticles.filter(item=>filter.match(item.status));
+const submittedIds = new Set(ownArticles.map(item=>item.id));
+const materials = [
+  ...ownArticles.map(item=>({...item,claimed:false as const})),
+  ...claimedPublications.filter(item=>!submittedIds.has(item.id))
+    .map(item=>({...item,claimed:true as const,status:'published'})),
+].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||b.id.localeCompare(a.id));
+const filtered = materials.filter(item=>filter.match(item.status));
 const dateLabel = (value:string|null) => value ? formatRuDate(value) : '—';
 // Only statuses that actually have materials get a tab (plus «Все» and the one currently open): no wall of «· 0» tabs.
-const counted = categories.map(category=>({...category,count:ownArticles.filter(item=>category.match(item.status)).length}));
+const counted = categories.map(category=>({...category,count:materials.filter(item=>category.match(item.status)).length}));
 const visibleCategories = counted.filter(category=>category.key==='all'||category.count>0||category.key===filter.key);
 ---
 <CabinetLayout account={account} title="Мои материалы — Изнакурнож" description="Личные статьи и черновики архива.">
@@ -76,7 +84,12 @@ const visibleCategories = counted.filter(category=>category.key==='all'||categor
       {filtered.length ? <div class="account-panel cabinet-table-wrap">
         <table class="cabinet-table">
           <thead><tr><th scope="col">Название</th><th scope="col">Статус</th><th scope="col">Изменено</th><th scope="col">Действие</th></tr></thead>
-          <tbody>{filtered.map(item=><tr>
+          <tbody>{filtered.map(item=>item.claimed?<tr>
+            <td data-label="Название"><TextLink class="ui-text-link--target" href={'/archive/p/'+encodeURIComponent(item.id)}>{item.title}</TextLink></td>
+            <td data-label="Статус"><StatusChip status={item.status}/></td>
+            <td data-label="Изменено"><time datetime={item.updatedAt}>{dateLabel(item.updatedAt)}</time></td>
+            <td data-label="Действие"><div class="cabinet-table__actions"><Button variant="ghost" size="sm" href={'/archive/p/'+encodeURIComponent(item.id)}>Открыть на сайте</Button></div></td>
+          </tr>:<tr>
             <td data-label="Название"><TextLink class="ui-text-link--target" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>{item.title}</TextLink>{item.status==='changes_requested' && item.changeRequestComment && <p class="account-field__hint">Замечание редакции: {item.changeRequestComment}</p>}</td>
             <td data-label="Статус"><StatusChip status={item.status}/></td>
             <td data-label="Изменено"><time datetime={item.updatedAt}>{dateLabel(item.updatedAt)}</time></td>

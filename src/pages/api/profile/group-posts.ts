@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import { requireAccount } from '../../../server/require-account';
 import { database } from '../../../server/db';
 import { jsonResult, readJsonObject, validWriteOrigin } from '../../../server/http';
-import { ClaimError, decideClaim, getClaimsOverview, setFacebookLink } from '../../../server/facebook-authors';
+import { ClaimError, decideClaim, facebookProfileShareRequest, getClaimsOverview, setFacebookLink } from '../../../server/facebook-authors';
 import { consumeRateLimit, hashedRateSubject, throttledResponse } from '../../../server/rate-limit';
 
 export const prerender = false;
@@ -21,11 +21,17 @@ export const POST: APIRoute = async ({ request }) => {
   const input = await readJsonObject(request,2048);
   if (!input) return jsonResult(400,{error:'Неверный формат запроса.'});
   try {
-    const rate = await consumeRateLimit(database(),'author-claim',hashedRateSubject(process.env.ABUSE_HASH_KEY,'user:'+account.id));
+    const db=database();
+    const subject=hashedRateSubject(process.env.ABUSE_HASH_KEY,'user:'+account.id);
+    const rate=await consumeRateLimit(db,'author-claim',subject);
     if (!rate.allowed) return throttledResponse(rate.retryAfter);
+    if(facebookProfileShareRequest(input.facebookUrl)){
+      const cap=await consumeRateLimit(db,'facebook-profile-share',subject);
+      if(!cap.allowed)return throttledResponse(cap.retryAfter);
+    }
     const overview = 'facebookUrl' in input
-      ? await setFacebookLink(database(),account.id,input.facebookUrl)
-      : await decideClaim(database(),account.id,input.articleId,input.decision);
+      ? await setFacebookLink(db,account.id,input.facebookUrl)
+      : await decideClaim(db,account.id,input.articleId,input.decision);
     return jsonResult(200,{overview});
   } catch (error) {
     if (error instanceof ClaimError) return jsonResult(error.status,{error:error.message,field:error.field});

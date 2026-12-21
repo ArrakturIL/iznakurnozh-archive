@@ -2,6 +2,9 @@
 import TextLink from './TextLink/TextLink.astro';
 import FormStatus from './FormStatus/FormStatus.astro';
 import Button from './Button/Button.astro';
+import ContactUnreadBadge from './ContactUnreadBadge.astro';
+import {countUnreadContact} from '../server/contact-service';
+import {database} from '../server/db';
 import type { PublicAccount } from '../server/account-service';
 import {can} from '../server/roles';
 import {ROLE_LABELS_UI} from '../lib/strings.ru';
@@ -12,6 +15,11 @@ const admin = !!account && can(account.role,'user:manage');
 const pages = !!account && can(account.role,'pages:edit');
 const importer = !!account && can(account.role,'article:import');
 const inbox = !!account && can(account.role,'contact:read');
+let unread=0;
+if(inbox){
+  try{unread=await countUnreadContact(database());}
+  catch{/* An unavailable counter must not hide the cabinet navigation. */}
+}
 const sections = [
   {id:'mine',heading:'Моё дело',links:[{url:'/cabinet/profile',text:'Профиль'},{url:'/cabinet',text:'Мои материалы'},{url:'/cabinet/new',text:'Новый материал'},{url:'/cabinet/group-posts',text:'Посты из группы'}]},
   ...(editor ? [{id:'editorial',heading:'Редакция',links:[
@@ -34,7 +42,7 @@ const activeSection = sections.find(section => section.links.some(link => link.u
         data-folder-tab={section.id}
         aria-controls={'cabinet-folder-'+section.id}
         aria-expanded={section===activeSection?'true':'false'}
-      >{section.heading}</a>)}
+      >{section.heading}{inbox&&section.id==='management'&&<ContactUnreadBadge unread={unread}/>}</a>)}
     </div>}
     {sections.map(section=><div
       class="cabinet-folders__sheet"
@@ -44,13 +52,13 @@ const activeSection = sections.find(section => section.links.some(link => link.u
       role="group"
       hidden={section!==activeSection}
     >
-      {section.links.map(link=><a href={link.url} class="cabinet-folders__link" aria-current={currentUrl===link.url?'page':undefined}>{link.text}</a>)}
+      {section.links.map(link=><a href={link.url} class="cabinet-folders__link" aria-current={currentUrl===link.url?'page':undefined}>{link.text}{inbox&&link.url==='/cabinet/inbox'&&<ContactUnreadBadge unread={unread}/>}</a>)}
     </div>)}
   </div>
   <div class="cabinet-nav__body">
     {sections.map(section=><div class="cabinet-nav__group">
       <h2 class="cabinet-nav__heading">{section.heading}</h2>
-      <div class="cabinet-nav__links">{section.links.map(link=><TextLink href={link.url} aria-current={currentUrl===link.url?'page':undefined} class="cabinet-nav__link">{link.text}</TextLink>)}</div>
+      <div class="cabinet-nav__links">{section.links.map(link=><TextLink href={link.url} aria-current={currentUrl===link.url?'page':undefined} class="cabinet-nav__link">{link.text}{inbox&&link.url==='/cabinet/inbox'&&<ContactUnreadBadge unread={unread}/>}</TextLink>)}</div>
     </div>)}
   </div>
   <div class="cabinet-nav__identity">

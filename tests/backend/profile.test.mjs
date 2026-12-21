@@ -75,7 +75,7 @@ test('profile is lazy, login is display fallback, slug collision and redirects p
   const audit=await db.execute("SELECT event_type FROM audit_events WHERE event_type LIKE 'profile.%' ORDER BY created_at");
   assert.deepEqual(audit.rows.map(r=>r.event_type).sort(),['profile.slug_changed','profile.updated','profile.updated']);
 });
-test('public dossier needs explicit archive-author link; hidden content and opted-out email stay private',async t=>{
+test('public dossier is independent of publication; attribution, moderation and email rules remain',async t=>{
   const db=await setup(t);
   await saveProfile(db,'owner',{...form(),displayName:'',position:'Лаборант',bio:'Всем привет',
     links:[{label:'Мой сайт',url:'https://example.org'}]},new Date('2026-01-01'));
@@ -84,7 +84,7 @@ test('public dossier needs explicit archive-author link; hidden content and opte
   assert.equal(p.position,'Лаборант');
   assert.equal(p.articles.length,1);
   assert.equal(await revealPublicEmail(db,'nemo'),null);
-  assert.equal(await getPublicDossier(db,'avtor'),null);
+  assert.equal((await getPublicDossier(db,'avtor')).profile.articles.length,0);
   assert.equal((await authorForPublishedArticle(db,'00000000-0000-4000-8000-000000000001')).slug,'nemo');
   assert.equal(await authorForPublishedArticle(db,'00000000-0000-4000-8000-000000000002'),null);
   const cards=await listPublicAuthorCards(db);
@@ -218,4 +218,28 @@ test('0005 maps all old inks on a fresh local SQLite copy and is idempotent',asy
   assert.deepEqual(await snapshot(),once);
   assert.equal((await db.execute("SELECT COUNT(*) AS n FROM schema_migrations WHERE version='0005_stamp_inks'")).rows[0].n,1);
   console.log('0005: stamp→violet, accent→red, signal→blue, ink→black; unknown/missing → violet on read; second run unchanged');
+});
+
+test('public register includes active members, separates author and staff, and hides moderated or blocked accounts',async t=>{
+  const db=await setup(t);
+  const {listPublicRegisterCards}=await import('../../src/server/profile-service.ts');
+  const moved=()=>listPublicRegisterCards(db);
+  const card=(rows,name)=>rows.find(x=>x.name===name);
+  const first=await moved();
+  assert.equal(card(first,'автор')?.category,'member');
+  assert.equal(card(first,'редактор')?.category,'staff');
+  assert.equal(card(first,'немо')?.category,'staff');
+  assert.equal(card(first,'Неизвестный')?.category,'author');
+  assert.equal((await getPublicDossier(db,card(first,'автор').slug))?.profile.count,0);
+  assert.equal(await revealPublicEmail(db,card(first,'автор').slug),null);
+  await db.execute("UPDATE authors SET linked_user_id='member' WHERE id='author-2'");
+  assert.equal(card(await moved(),'автор')?.category,'author');
+  await db.execute("UPDATE articles SET status='hidden' WHERE author_id='author-2'");
+  assert.equal(card(await moved(),'автор')?.category,'member');
+  await saveProfile(db,'member',form('avtor'));
+  await moderateProfile(db,'editor','member','hide','Правило проверки');
+  assert.equal(card(await moved(),'автор'),undefined);
+  await db.execute("UPDATE users SET status='suspended' WHERE id='other'");
+  assert.equal(card(await moved(),'другой'),undefined);
+  assert.equal(await getPublicDossier(db,'drugoy'),null);
 });

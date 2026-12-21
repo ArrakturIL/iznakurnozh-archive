@@ -167,7 +167,7 @@
 /* Mobile cabinet folders: «Моё дело» / «Редакция» / «Управление», like a card-index drawer. */
 .cabinet-folders__tabs{display:flex;gap:4px;padding:6px 8px 0;border-bottom:1px solid var(--kraft)}
 .cabinet-folders__tab{
-  flex:1 1 0;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;
+  position:relative;flex:1 1 0;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;
   margin-bottom:-1px;padding:8px 4px;
   border:1px solid color-mix(in srgb,var(--kraft) 80%,var(--line));border-bottom:0;border-radius:8px 8px 0 0;
   background:color-mix(in srgb,var(--kraft) 30%,var(--surface));color:var(--ink);
@@ -175,6 +175,7 @@
   overflow-wrap:anywhere;
   transition:transform var(--motion-150,150ms) ease-out,background-color var(--motion-150,150ms) ease-out;
 }
+.cabinet-folders__tab [data-contact-badge]{position:absolute;inset-block-start:-.45em;inset-inline-end:1px}
 .cabinet-folders__tab[aria-expanded=true]{background:var(--bg);border-color:var(--kraft);transform:translateY(-3px)}
 .cabinet-folders__sheet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,140px),1fr));gap:6px;padding:10px 12px 12px;background:var(--bg);border-bottom:1px solid var(--line)}
 .cabinet-folders__sheet[hidden]{display:none}

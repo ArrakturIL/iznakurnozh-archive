@@ -46,7 +46,7 @@ if(dossier&&authEnabled()){
 }
 ---
 <BaseLayout title={dossier ? dossier.profile.name+' — Личное дело — Изнакурнож' : archived ? archived.name+' — Изнакурнож' : 'Автор недоступен — Изнакурнож'}>
-  <div class="crumbs"><a href="/">Главная</a> / <a href="/authors">Авторы</a> / Личное дело</div>
+  <div class="crumbs"><a href="/">Главная</a> / <a href="/authors" data-author-directory-return>Журнал учёта П.</a> / Личное дело</div>
   {unavailable ? <h1 class="page-title">Архив временно недоступен</h1> :
     dossier ? (
       <>
@@ -110,4 +110,14 @@ if(dossier&&authEnabled()){
   }
   document.addEventListener('astro:page-load',bindModeration);
   bindModeration();
+</script>
+
+<script>
+  import {authorDirectoryReturnHref} from '../../lib/author-directory-navigation';
+  function restoreDirectoryLink(){
+    const link=document.querySelector<HTMLAnchorElement>('[data-author-directory-return]');
+    if(link)link.href=authorDirectoryReturnHref()??'/authors';
+  }
+  document.addEventListener('astro:page-load',restoreDirectoryLink);
+  restoreDirectoryLink();
 </script>

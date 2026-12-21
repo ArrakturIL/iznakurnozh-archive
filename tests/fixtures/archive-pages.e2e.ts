@@ -147,3 +147,102 @@ test('illustrated home cards do not stretch their text-only neighbors',async({pa
  }));
  expect(Math.max(...blank)).toBeLessThanOrEqual(54);
 });
+
+test('authors: searchable beyond the old cap with a side alphabet and place restored after a dossier',async({page,browserName})=>{
+ test.skip(browserName!=='chromium');
+ const {createClient}=await import('@libsql/client');
+ const db=createClient({url:process.env.STAMP_TEST_DB!});
+ const tag='authors-index-fixture-';
+ const people=[
+   ...Array.from({length:103},(_,i)=> 'Артём Тестовый '+String(i+1).padStart(3,'0')),
+   'Белов Тестовый','Бочаров Тестовый','Ёлкин Последний','Яков Тестовый',
+ ];
+ try{
+  await db.batch(people.flatMap((name,index)=>{
+   const id=tag+String(index).padStart(3,'0');
+   return [
+    {sql:'INSERT INTO authors(id,display_name) VALUES(?,?)',args:[id,name]},
+    {sql:"INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at) VALUES(?,'stamp-user',?,?,?,'Текст','own','published','2026-01-01','stamp-user','2026-01-02')",args:[id,id,'Публикация '+name,name]},
+   ];
+  }),'write');
+  await page.setViewportSize({width:375,height:800});
+  await page.goto('/authors');
+  const search=page.getByRole('searchbox',{name:'Поиск по участникам'});
+  const cards=page.locator('.author-grid > li:visible');
+  const index=page.getByRole('navigation',{name:'Алфавит участников'});
+  await search.fill('елкин');
+  await expect(cards).toHaveCount(1);
+  await expect(cards.first()).toContainText('Ёлкин Последний');
+  await search.fill('тестовый');
+  await index.getByRole('link',{name:'Б',exact:true}).click();
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first()).toContainText('Белов');
+  await index.getByRole('link',{name:'А',exact:true}).click();
+  await expect(cards).toHaveCount(103);
+  const target=page.getByRole('link',{name:/Артём Тестовый 075/});
+  await target.evaluate(el=>el.scrollIntoView({block:'center'}));
+  const y=await page.evaluate(()=>scrollY);
+  const anchorTop=(await target.boundingBox())!.y;
+  expect(y).toBeGreaterThan(900);
+  await expect(index).toBeInViewport();
+  await target.click();
+  await expect(page).toHaveURL(/\/authors\/.+/);
+  await expect(page.getByRole('heading',{name:'Артём Тестовый 075'})).toBeVisible();
+  await page.goBack();
+  await expect(search).toHaveValue('тестовый');
+  await expect(cards).toHaveCount(103);
+  await expect.poll(async()=>Math.abs(((await target.boundingBox())?.y??-1000)-anchorTop)).toBeLessThan(28);
+  await target.click();
+  await page.locator('.crumbs').getByRole('link',{name:'Журнал учёта П.',exact:true}).click();
+  await expect(search).toHaveValue('тестовый');
+  await expect(target).toBeInViewport();
+  for(const width of [375,1280]){
+   await page.setViewportSize({width,height:850});
+   await page.goto('/authors?q=тестовый&letter=Б');
+   await expect(cards).toHaveCount(2);
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+   if(process.env.AUTHORS_INDEX_SHOTS)await page.screenshot({path:process.env.AUTHORS_INDEX_SHOTS+'/authors-'+width+'.png',scale:'css',animations:'disabled',style:'.cat-intro,astro-dev-toolbar{visibility:hidden!important}'});
+  }
+ }finally{
+  await db.batch([{sql:'DELETE FROM articles WHERE id LIKE ?',args:[tag+'%']},{sql:'DELETE FROM authors WHERE id LIKE ?',args:[tag+'%']}],'write');
+  db.close();
+ }
+});
+
+test('register: two-line navigation, four filters, and a public dossier with zero articles',async({page,browserName})=>{
+ test.skip(browserName!=='chromium');
+ const {createClient}=await import('@libsql/client');
+ const db=createClient({url:process.env.STAMP_TEST_DB!});
+ try{
+  await db.execute("INSERT INTO users(id,login,email,password_hash) VALUES('register-test-unpublished','участник-проверка','not-public@example.test','fixture')");
+  for(const width of [375,1280]){
+   await page.setViewportSize({width,height:850});
+   await page.goto('/');
+   const button=page.getByRole('link',{name:'Журнал учёта П.',exact:true});
+   const [main,initial]=await button.locator(':scope > span').all();
+   const [a,b]=await Promise.all([main.boundingBox(),initial.boundingBox()]);
+   expect(b!.y).toBeGreaterThanOrEqual(a!.y+a!.height-1);
+   expect(a!.height).toBeLessThan(22);
+   expect(Math.abs(a!.x+a!.width/2-b!.x-b!.width/2)).toBeLessThan(2);
+   await button.click();
+   const group=page.getByRole('group',{name:'Кого показать'});
+   const record=()=>page.locator('.author-grid > li:visible').filter({hasText:'участник-проверка'});
+   await expect(group.getByRole('link')).toHaveCount(4);
+   await expect(record()).toHaveCount(1);
+   await group.getByRole('link',{name:'Авторы',exact:true}).click();
+   await expect(record()).toHaveCount(0);
+   await group.getByRole('link',{name:'Администрация',exact:true}).click();
+   await expect(record()).toHaveCount(0);
+   await group.getByRole('link',{name:'Пользователи',exact:true}).click();
+   await expect(record()).toHaveCount(1);
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+   await record().getByRole('link').click();
+   await expect(page.getByRole('heading',{name:'участник-проверка'})).toBeVisible();
+   await expect(page.getByText('Опубликованных материалов пока нет.')).toBeVisible();
+   await expect(page.getByRole('button',{name:'Показать почту'})).toHaveCount(0);
+  }
+ }finally{
+  await db.execute("DELETE FROM users WHERE id='register-test-unpublished'");
+  db.close();
+ }
+});

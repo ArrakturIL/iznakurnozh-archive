@@ -25,7 +25,7 @@ const HOST=/^(?:www\.|m\.|mobile\.|web\.|mbasic\.|touch\.|business\.)?(?:faceboo
 /** First path segments that are Facebook sections, never a person's username. */
 const RESERVED=new Set(['groups','pages','events','watch','marketplace','share','sharer','sharer.php','story.php','permalink.php',
   'photo.php','photo','photos','video.php','videos','login','login.php','help','policies','privacy','settings','notifications',
-  'messages','friends','gaming','reel','reels','stories','hashtag','search','home.php','profile.php','people','public','l.php','plugins','dialog','media','posts','bookmarks','saved','feeds','business','ads']);
+  'checkpoint','recover','consent','auth','messages','friends','gaming','reel','reels','stories','hashtag','search','home.php','profile.php','people','public','l.php','plugins','dialog','media','posts','bookmarks','saved','feeds','business','ads']);
 /**
  * One spelling per Facebook profile, so the link from an export and the link a member pastes meet.
  * Usernames ignore case and dots on Facebook; numeric profiles become profile.php?id=…
@@ -48,6 +48,50 @@ export function canonicalFacebookProfile(value:string):string|null{
   if(RESERVED.has(first)||!/^[a-z0-9.]+$/.test(first))return null;
   const name=first.replace(/\./g,'');
   return name.length>=5&&name.length<=50?'https://www.facebook.com/'+name:null;
+}
+
+const SHARE_HOSTS=new Set(['www.facebook.com','facebook.com','m.facebook.com']);
+const SHARE_REDIRECT_CODES=new Set([301,302,303,307,308]);
+const SHARE_TIMEOUT_MS=2500;
+
+/** Normalize only profile-share paths from Facebook. Never use the caller's full URL for an outbound request. */
+export function facebookProfileShareRequest(value:unknown):string|null{
+  if(typeof value!=='string'||value.length>300)return null;
+  const raw=value.trim();
+  if(!raw||/\s/.test(raw))return null;
+  try{
+    const url=new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)?raw:'https://'+raw);
+    if(url.protocol!=='https:'||url.port||url.username||url.password||!SHARE_HOSTS.has(url.hostname))return null;
+    const path=/^\/share\/([A-Za-z0-9_-]{4,64})\/?$/.exec(url.pathname);
+    return path?'https://www.facebook.com/share/'+path[1]+'/':null;
+  }catch{return null;}
+}
+
+async function resolveProfileShare(requestUrl:string,request:typeof fetch):Promise<string>{
+  let response:Response;
+  try{
+    response=await request(requestUrl,{method:'GET',redirect:'manual',credentials:'omit',cache:'no-store',
+      signal:AbortSignal.timeout(SHARE_TIMEOUT_MS)});
+  }catch{
+    throw new ClaimError(503,'Сейчас не получилось проверить ссылку Facebook. Попробуй ещё раз или вставь прямой адрес профиля.','facebook_url');
+  }
+  const location=response.headers.get('location');
+  if(response.body)void response.body.cancel().catch(()=>{});
+  let canonical:string|null=null;
+  if(location&&SHARE_REDIRECT_CODES.has(response.status)){
+    try{
+      const target=new URL(location,requestUrl);
+      if(target.protocol==='https:'&&!target.port&&!target.username&&!target.password&&SHARE_HOSTS.has(target.hostname)){
+        // Ignore share-tracking values. Only the numeric id in a profile.php URL matters.
+        const id=target.pathname==='/profile.php'?target.searchParams.get('id'):null;
+        target.search=id===null?'':'?id='+encodeURIComponent(id);
+        target.hash='';
+        canonical=canonicalFacebookProfile(target.href);
+      }
+    }catch{/* An invalid Location is the same as a missing profile. */}
+  }
+  if(!canonical)throw new ClaimError(422,'Facebook не вернул адрес личного профиля. Скопируй ссылку со страницы своего профиля, а не с поста, или вставь прямой адрес.','facebook_url');
+  return canonical;
 }
 
 /** The feature needs migration 0014; until it is applied every caller degrades instead of failing. */
@@ -79,6 +123,21 @@ export interface ClaimArticle{id:string;title:string;signature:string;rubricLabe
 export interface ClaimsOverview{ready:boolean;facebookUrl:string|null;pending:ClaimArticle[];mine:ClaimArticle[];notMine:ClaimArticle[]}
 
 const fields="a.id,a.title,a.attributed_author_name,a.published_at,a.source_published_at,a.source_url,(SELECT label FROM rubrics WHERE slug=a.rubric_slug) AS rubric_label";
+const claimedPublished = ' FROM author_claims c JOIN articles a ON a.id=c.article_id JOIN authors au ON au.id=a.author_id ' +
+  "WHERE c.user_id=? AND c.decision='mine' AND au.linked_user_id=c.user_id AND " + publicPredicate;
+
+export interface ClaimedPublication {id:string;title:string;updatedAt:string}
+
+/** Read-only cabinet rows: claiming authorship never transfers the original submission. */
+export async function listClaimedPublications(db:Reader,userId:string):Promise<ClaimedPublication[]>{
+  if(!await facebookAuthorsReady(db))return [];
+  const result=await db.execute({
+    sql:'SELECT a.id,a.title,a.updated_at'+claimedPublished+' ORDER BY a.updated_at DESC,a.id DESC',
+    args:[userId],
+  });
+  return result.rows.map(r=>({id:String(r.id),title:String(r.title),updatedAt:String(r.updated_at)}));
+}
+
 const order=' ORDER BY coalesce(a.source_published_at,a.published_at) DESC,a.id DESC LIMIT 200';
 /** Published posts on the archive card whose Facebook profile matches the member's saved link. */
 const matchingFor=(aliases:boolean)=>'FROM facebook_links f JOIN authors au ON '+
@@ -96,8 +155,7 @@ export async function getClaimsOverview(db:Reader,userId:string):Promise<ClaimsO
   const answered=(decision:string)=>' AND EXISTS(SELECT 1 FROM author_claims c WHERE c.article_id=a.id AND c.user_id=f.user_id AND c.decision='+decision+')';
   const pending=await db.execute({sql:'SELECT '+fields+' '+matching+' AND NOT EXISTS(SELECT 1 FROM author_claims c WHERE c.article_id=a.id AND c.user_id=f.user_id)'+order,args:[userId]});
   const notMine=await db.execute({sql:'SELECT '+fields+' '+matching+answered("'not_mine'")+order,args:[userId]});
-  const mine=await db.execute({sql:'SELECT '+fields+' FROM author_claims c JOIN articles a ON a.id=c.article_id JOIN authors au ON au.id=a.author_id '+
-    "WHERE c.user_id=? AND c.decision='mine' AND au.linked_user_id=c.user_id AND "+publicPredicate+order,args:[userId]});
+  const mine=await db.execute({sql:'SELECT '+fields+claimedPublished+order,args:[userId]});
   return {ready:true,facebookUrl:link.rows[0]?String(link.rows[0].facebook_url):null,
     pending:pending.rows.map(project),mine:mine.rows.map(project),notMine:notMine.rows.map(project)};
 }
@@ -121,8 +179,16 @@ async function activeLogin(db:Reader,userId:string):Promise<string>{
 }
 
 /** Saves, changes or (empty value) removes the member's Facebook profile link. The link itself is never shown publicly. */
-export async function setFacebookLink(db:Writer,userId:string,value:unknown):Promise<ClaimsOverview>{
+export async function setFacebookLink(db:Writer,userId:string,value:unknown,request:typeof fetch=fetch):Promise<ClaimsOverview>{
   if(typeof value!=='string'||value.length>300)throw new ClaimError(400,'Вставь ссылку на свой профиль в Facebook.','facebook_url');
+  let url=canonicalFacebookProfile(value);
+  const share=facebookProfileShareRequest(value);
+  if(!url&&share){
+    // External I/O lives outside the write transaction and runs only for active members.
+    if(!await facebookAuthorsReady(db))throw new ClaimError(503,'Привязка постов из группы пока не включена.');
+    await activeLogin(db,userId);
+    url=await resolveProfileShare(share,request);
+  }
   const tx=await db.transaction('write');
   try{
     if(!await facebookAuthorsReady(tx))throw new ClaimError(503,'Привязка постов из группы пока не включена.');
@@ -131,8 +197,7 @@ export async function setFacebookLink(db:Writer,userId:string,value:unknown):Pro
       const r=await tx.execute({sql:'DELETE FROM facebook_links WHERE user_id=?',args:[userId]});
       if(r.rowsAffected)await audit(tx,userId,'facebook_link.removed','user',userId,null);
     }else{
-      const url=canonicalFacebookProfile(value);
-      if(!url)throw new ClaimError(400,'Это не ссылка на личный профиль. Нужна ссылка вида facebook.com/имя или facebook.com/profile.php?id=…','facebook_url');
+      if(!url)throw new ClaimError(400,'Это не ссылка на личный профиль. Скопируй ссылку со страницы своего профиля в Facebook, а не с поста или группы.','facebook_url');
       const aliases=await archiveAuthorAliasesReady(tx);
       const taken=await tx.execute(aliases?{
         sql:'SELECT 1 AS t FROM facebook_links f WHERE f.user_id<>? AND (f.facebook_url=? OR '+

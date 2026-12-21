@@ -22,10 +22,27 @@ test('group posts: alternate profile link finds imported posts, «Моё» moves
  await page.getByRole('button',{name:'Найти мои посты'}).click();
  await expect(page.locator('#group-facebook-url-error')).toContainText('не ссылка на личный профиль');
  await expect(field).toHaveAttribute('aria-invalid','true');
- await field.fill('m.facebook.com/profile.php?id=999000111222333&ref=bookmarks');
+ await page.setViewportSize({width:375,height:900});
+ await field.fill('https://www.facebook.com/share/OnlyForFixtureA1/?mibextid=mobile');
  await page.getByRole('button',{name:'Найти мои посты'}).click();
  await expect(page.locator('[data-group=pending] [data-claim-item]')).toHaveCount(2);
  await expect(field).toHaveValue('https://www.facebook.com/profile.php?id=999000111222333');
+ await field.fill('https://www.facebook.com/share/WithoutPublicProfile1/');
+ await page.getByRole('button',{name:'Сохранить',exact:true}).click();
+ await expect(page.locator('#group-facebook-url-error')).toContainText('Facebook не вернул адрес личного профиля');
+ await expect(page.locator('[data-group=pending] [data-claim-item]')).toHaveCount(2);
+ await page.reload();
+ await expect(field).toHaveValue('https://www.facebook.com/profile.php?id=999000111222333');
+ if(process.env.FACEBOOK_SHARE_SHOTS)await page.screenshot({path:process.env.FACEBOOK_SHARE_SHOTS+'/facebook-share-375.png',scale:'css',animations:'disabled',style:'.cat-intro,astro-dev-toolbar{visibility:hidden!important}'});
+ for(let i=0;i<4;i++){
+  const cannotResolve=await context.request.post('/api/profile/group-posts',{headers:{origin},data:{facebookUrl:'https://www.facebook.com/share/WithoutPublicProfile1/'}});
+  expect(cannotResolve.status()).toBe(422);
+ }
+ const throttled=await context.request.post('/api/profile/group-posts',{headers:{origin},data:{facebookUrl:'https://www.facebook.com/share/OnlyForFixtureA1/'}});
+ expect(throttled.status()).toBe(429);
+ const directStillWorks=await context.request.post('/api/profile/group-posts',{headers:{origin},data:{facebookUrl:'m.facebook.com/profile.php?id=999000111222333&ref=bookmarks'}});
+ expect(directStillWorks.status()).toBe(200);
+
  await page.goto('/cabinet');
  await expect(page.locator('[data-claim-note]')).toContainText('2 поста ждут');
  await page.goto('/cabinet/group-posts');
@@ -35,6 +52,16 @@ test('group posts: alternate profile link finds imported posts, «Моё» moves
  await page.locator(`[data-claim-item="${second}"]`).getByRole('button',{name:'Не моё'}).click();
  await expect(page.locator(`[data-group=notMine] [data-claim-item="${second}"]`)).toBeVisible();
  await expect(page.locator('[data-group=pending]')).toBeHidden();
+ await page.goto('/cabinet?s=published');
+ const claimed=page.getByRole('row',{name:/Пост из группы 1/});
+ await expect(claimed).toBeVisible();
+ await expect(claimed.getByRole('link',{name:'Пост из группы 1'})).toHaveAttribute('href','/archive/p/'+first);
+ await expect(claimed.getByRole('link',{name:'Открыть на сайте'})).toBeVisible();
+ await expect(claimed.locator('a[href^="/cabinet/"],button')).toHaveCount(0);
+ await expect(page.getByRole('row',{name:/Пост из группы 2/})).toHaveCount(0);
+ await page.goto('/cabinet?s=draft');
+ await expect(page.getByRole('row',{name:/Пост из группы 1/})).toHaveCount(0);
+ await page.goto('/cabinet/group-posts');
  const guest=await browser.newContext({baseURL:origin,ignoreHTTPSErrors:true});
  try{
   const g=await guest.newPage();

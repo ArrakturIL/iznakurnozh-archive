@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import {previewImport,commitImport} from '../../src/server/article-import.ts';
-import {submitArticle,getOwnArticle} from '../../src/server/article-service.ts';
+import {submitArticle,getOwnArticle,listOwnArticles} from '../../src/server/article-service.ts';
 import {reviewArticle} from '../../src/server/moderation-service.ts';
 import {getPublishedArticle,countPublishedArchive} from '../../src/server/public-articles.ts';
 import {publicDossierForUser,listPublicAuthorCards,getArchiveAuthorRedirect,getArchiveOnlyDossier} from '../../src/server/profile-service.ts';
 import {permanentlyDeleteArticle} from '../../src/server/permanent-delete.ts';
-import {canonicalFacebookProfile,getClaimsOverview,countPendingClaims,setFacebookLink,decideClaim,ClaimError} from '../../src/server/facebook-authors.ts';
+import {canonicalFacebookProfile,listClaimedPublications,getClaimsOverview,countPendingClaims,setFacebookLink,decideClaim,ClaimError} from '../../src/server/facebook-authors.ts';
 
 function fresh(t,{upTo}={}){
  const s=new DatabaseSync(':memory:');t.after(()=>s.close());
@@ -75,7 +75,7 @@ test('member with the same profile sees the posts and answers «Моё» / «Н�
  assert.deepEqual(view.pending.map(a=>a.id).sort(),[p1,p2,p3].sort(),'only published posts are offered; the unpublished draft is not');
  assert.equal(await countPendingClaims(db,'olga'),3);
  assert.equal((await getPublishedArticle(db,p1)).author,'Ольга Палий','before an answer the post is signed with the name from the group');
- assert.equal(await publicDossierForUser(db,'olga'),null,'no public dossier before «Моё»');
+ assert.deepEqual((await publicDossierForUser(db,'olga')).articles,[],'a public dossier does not attribute any articles before «Моё»');
 
  view=await decideClaim(db,'olga',p1,'mine');
  assert.deepEqual(view.mine.map(a=>a.id),[p1]);
@@ -115,6 +115,30 @@ test('member with the same profile sees the posts and answers «Моё» / «Н�
  assert.deepEqual(view.pending,[]);
  assert.deepEqual(view.mine.map(a=>a.id),[p2],'removing the link keeps confirmed posts');
  assert.equal(s.prepare("SELECT count(*) n FROM facebook_links").get().n,0);
+});
+
+test('cabinet lists only verified publications claimed by this member, independently of submission rights',async t=>{
+ const {s,db}=fresh(t);
+ const [mine,declined,pending,hidden,unverified]=await importAndPublish(db,[1,2,3,4,5].map(n=>rec(n)));
+ await setFacebookLink(db,'olga','facebook.com/olgapaliy');
+ await decideClaim(db,'olga',mine,'mine');
+ await decideClaim(db,'olga',declined,'not_mine');
+ await decideClaim(db,'olga',hidden,'mine');
+ await decideClaim(db,'olga',unverified,'mine');
+ s.prepare("UPDATE articles SET status='hidden' WHERE id=?").run(hidden);
+ s.prepare('UPDATE articles SET rights_verified_at=NULL WHERE id=?').run(unverified);
+
+ const listed=await listClaimedPublications(db,'olga');
+ assert.deepEqual(listed.map(a=>a.id),[mine]);
+ assert.equal(typeof listed[0].updatedAt,'string');
+ assert.deepEqual(await listClaimedPublications(db,'copycat'),[]);
+ assert.deepEqual(await listOwnArticles(db,'olga'),[]);
+ assert.equal(await getOwnArticle(db,'olga',mine),null);
+ assert.equal((await getOwnArticle(db,'owner',mine)).submitterId,'owner');
+ assert.equal((await getClaimsOverview(db,'olga')).pending[0].id,pending);
+
+ await decideClaim(db,'olga',mine,'not_mine');
+ assert.deepEqual(await listClaimedPublications(db,'olga'),[]);
 });
 
 test('before migration 0014 the cabinet degrades and import still creates drafts without cards',async t=>{
@@ -249,4 +273,47 @@ test('unsafe and failed consolidation attempts leave both cards, rows, and alias
  s.exec('DELETE FROM author_claims');
  s.exec("CREATE TRIGGER test_block_update BEFORE UPDATE OF author_id ON articles BEGIN SELECT RAISE(ABORT,'simulated write failure'); END;");
  assert.throws(attempt,/simulated write failure/); unchanged();
+});
+
+test('a share link from the mobile app matches real imported posts using only one anonymous redirect',async t=>{
+ const {s,db}=fresh(t);
+ const [p1,p2]=await importAndPublish(db,[rec(1),rec(2)]);
+ const requests=[];
+ const resolve=async(url,options)=>{
+  requests.push(String(url));
+  assert.equal(options.redirect,'manual');
+  assert.equal(options.credentials,'omit');
+  assert.equal(options.cache,'no-store');
+  assert.equal(options.method,'GET');
+  assert.ok(options.signal instanceof AbortSignal);
+  assert.equal(s.isTransaction,false,'never hold a database write transaction during the request');
+  return new Response(null,{status:302,headers:{Location:'/Olga.Paliy?rdid=example&share_url=fake#about'}});
+ };
+ const view=await setFacebookLink(db,'olga','https://m.facebook.com/share/SampleA7b12/?mibextid=ignored',resolve);
+ assert.deepEqual(requests,['https://www.facebook.com/share/SampleA7b12/']);
+ assert.equal(view.facebookUrl,'https://www.facebook.com/olgapaliy');
+ assert.deepEqual(view.pending.map(a=>a.id).sort(),[p1,p2].sort());
+ assert.equal(s.prepare("SELECT facebook_url FROM facebook_links WHERE user_id='olga'").get().facebook_url,view.facebookUrl);
+ await assert.rejects(setFacebookLink(db,'copycat','https://www.facebook.com/share/SampleA7b12/',resolve),e=>e.status===409);
+});
+
+test('failed share resolution preserves existing profile; direct URLs and post-share paths make no outbound request',async t=>{
+ const {s,db}=fresh(t);
+ const never=()=>assert.fail('no outbound request expected');
+ await setFacebookLink(db,'olga','https://www.facebook.com/olgapaliy',never);
+ const invalid=['https://example.org/share/SampleA7b12/','https://www.facebook.com/share/p/SampleA7b12/'];
+ for(const url of invalid)await assert.rejects(setFacebookLink(db,'olga',url,never),e=>e.status===400);
+ for(const target of ['https://example.org/profile.php?id=100004567890123','/checkpoint/','/login.php','/share/Another123/','/olgapaliy/posts/123456','/groups/izna/posts/123456']){
+  let count=0;
+  await assert.rejects(setFacebookLink(db,'olga','facebook.com/share/SampleA7b12/',async()=>{
+   count++;
+   return new Response(null,{status:302,headers:{Location:target}});
+  }),e=>e.status===422&&e.field==='facebook_url');
+  assert.equal(count,1,'do not follow the Location header');
+ }
+ await assert.rejects(setFacebookLink(db,'olga','facebook.com/share/SampleA7b12/',async()=>new Response(null,{status:200})),e=>e.status===422);
+ await assert.rejects(setFacebookLink(db,'olga','facebook.com/share/SampleA7b12/',async()=>{throw new TypeError('network');}),e=>e.status===503);
+ s.prepare("UPDATE users SET status='suspended' WHERE id='copycat'").run();
+ await assert.rejects(setFacebookLink(db,'copycat','facebook.com/share/SampleA7b12/',never),e=>e.status===403);
+ assert.equal((await getClaimsOverview(db,'olga')).facebookUrl,'https://www.facebook.com/olgapaliy');
 });

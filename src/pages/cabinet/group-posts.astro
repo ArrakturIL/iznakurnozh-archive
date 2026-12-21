@@ -47,7 +47,7 @@ const groups:{key:'pending'|'mine'|'notMine';title:string;lead:string;items:Clai
       <form class="group-posts__link" data-group-link novalidate>
         <Field id="group-facebook-url" name="facebook_url" label="Ссылка на профиль" type="url" inputmode="url" autocomplete="url" spellcheck="false" maxlength="300" optional
           value={overview.facebookUrl??''} placeholder="https://www.facebook.com/имя"
-          hint="Открой свой профиль в Facebook и скопируй адрес из строки браузера. Ссылку видишь только ты: на сайте она не показывается."/>
+          hint="В Facebook открой свой профиль и нажми «Копировать ссылку». Подойдёт и ссылка из приложения, и прямой адрес из браузера. Ссылка не показывается на сайте."/>
         <div class="group-posts__actions">
           <Button type="submit">{overview.facebookUrl?'Сохранить':'Найти мои посты'}</Button>
           {overview.facebookUrl&&<Button variant="ghost" type="button" data-group-link-clear>Убрать ссылку</Button>}

@@ -1,41 +1,131 @@
 ---
 import {countLabel,publicationForms} from '../../lib/plural.ru';
+import {AUTHOR_QUERY_MAX,authorDirectoryHref,authorForms,authorInitial,authorMatches,authorQuery,registerGroup,registerGroups} from '../../lib/author-directory';
+import Field from '../../components/Field/Field.astro';
+import SegmentedControl from '../../components/SegmentedControl/SegmentedControl.astro';
+import Button from '../../components/Button/Button.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import StampAvatar from '../../components/StampAvatar.astro';
 import '../../styles/authors.css';
 import '../../styles/profile.css';
 import { database } from '../../server/db';
-import { listPublicAuthorCards } from '../../server/profile-service';
+import { listPublicRegisterCards } from '../../server/profile-service';
 import { publicArchiveEnabled } from '../../server/public-articles';
 export const prerender=false;
 Astro.response.headers.set('Cache-Control','no-store');
 const enabled=publicArchiveEnabled();
-let authors=[] as Awaited<ReturnType<typeof listPublicAuthorCards>>;
+let cards=[] as Awaited<ReturnType<typeof listPublicRegisterCards>>;
 let unavailable=false;
-if(enabled){try{authors=await listPublicAuthorCards(database());}
+if(enabled){try{cards=await listPublicRegisterCards(database());}
 catch{unavailable=true;Astro.response.status=503;}}
+const query=authorQuery(Astro.url.searchParams.get('q')??'');
+const group=registerGroup(Astro.url.searchParams.get('group'));
+const authors=cards.filter(card=>group==='all'||card.category===group);
+const groupOptions=registerGroups.map(({value,label})=>({value,label,href:authorDirectoryHref(query,'',value)}));
+const letters=[...new Set(authors.map(author=>authorInitial(author.name)))].sort((a,b)=>
+  a==='#'?1:b==='#'?-1:a.localeCompare(b,'ru'));
+const requested=Astro.url.searchParams.get('letter')?.toUpperCase()??'';
+const letter=letters.includes(requested)?requested:'';
+const visible=authors.filter(author=>authorMatches(author.name,query,letter)).length;
 ---
-<BaseLayout title="Авторы — Изнакурнож">
-  <div class="crumbs"><a href="/">Главная</a> / Авторы</div>
+<BaseLayout title="Журнал учёта П. — Изнакурнож">
+  <div class="crumbs"><a href="/">Главная</a> / Журнал учёта П.</div>
   <header class="authors-heading">
     <div class="kicker">Личный состав фондов</div>
-    <h1 class="page-title">Авторы</h1>
-    <p class="authors-lead">Открой карточку автора, чтобы увидеть его публикации в архиве.</p>
+    <h1 class="page-title">Журнал учёта П.</h1>
+    <p class="authors-lead">Личные дела участников и карточки архивных авторов.</p>
   </header>
-  {unavailable?<p role="status">Список авторов временно недоступен.</p>:authors.length ? (
-    <ul class="author-grid" aria-label="Список авторов">{authors.map(author=>
-      <li><a class="author-card" href={author.slug?'/authors/'+encodeURIComponent(author.slug):'/archive?q='+encodeURIComponent(author.name)}>
+  {unavailable?<p role="status">Журнал временно недоступен.</p>:cards.length ? (
+    <section data-author-directory data-letter={letter} data-group={group} aria-label="Поиск и список участников">
+      <form class="authors-search" action="/authors" method="get" role="search" aria-label="Поиск по участникам">
+        <Field id="author-search" name="q" type="search" label="Поиск по участникам" placeholder="Имя или фамилия" value={query} maxlength={AUTHOR_QUERY_MAX}/>
+        {letter&&<input type="hidden" name="letter" value={letter}/>}
+        {group!=='all'&&<input type="hidden" name="group" value={group}/>}
+        <Button type="submit">Найти</Button>
+      </form>
+      <div class="register-groups"><SegmentedControl label="Кого показать" name="group" value={group} options={groupOptions}/></div>
+      <div class="authors-browse">
+      <div class="authors-browse__body">
+      <p class="authors-browse__count" data-author-count role="status">{countLabel(visible,authorForms)}</p>
+      <div class="authors-browse__empty" data-author-empty hidden={visible>0}>
+        <EmptyState title="Участники не найдены" description="Попробуй другое имя, букву или фильтр."/>
+      </div>
+      <ul class="author-grid" aria-label="Список участников">{authors.map((author,i)=>
+      <li id={'authors-card-'+i} data-author-name={author.name} hidden={!authorMatches(author.name,query,letter)}>
+          <a class="author-card" href={author.slug?'/authors/'+encodeURIComponent(author.slug):'/archive?q='+encodeURIComponent(author.name)}>
           <span class="author-card__stamp" aria-hidden="true"><StampAvatar name={author.name} identity={author.slug??author.name} initials={author.initials} color={author.color} emblem={author.emblem} size={56}/></span>
           <span class="author-card__body">
             <span class="author-card__name">{author.name}</span>
             {author.position&&<span class="author-card__meta">{author.position}</span>}
             <span class="author-card__meta author-card__details">
               <span>{countLabel(author.count,publicationForms)}</span>
-              {!author.linked && <span class="author-card__kind">Архивный автор</span>}
+              <span class="author-card__kind">{!author.linked?'Архивный автор':author.category==='staff'?'Администрация':author.category==='author'?'Автор':'Пользователь'}</span>
             </span>
           </span>
       </a></li>
-    )}</ul>
-  ) : <EmptyState title="Опубликованных авторских материалов пока нет." description="Карточки появятся, когда редакция опубликует материалы."/>}
+      )}</ul>
+      </div>
+      <nav class="author-alphabet" aria-label="Алфавит участников">
+        {['',...letters].map(l=><a class="author-alphabet__letter" href={authorDirectoryHref(query,l,group)}
+          data-author-letter={l} aria-current={l===letter?'true':undefined}>{l||'Все'}</a>)}
+      </nav>
+      </div>
+    </section>
+  ) : <EmptyState title="В журнале пока нет записей." description="Здесь появятся участники и архивные авторы."/>}
 </BaseLayout>
+<script>
+  import {authorDirectoryHref,authorForms,authorMatches,registerGroup} from '../../lib/author-directory';
+  import {rememberAuthorDirectory,restoreAuthorDirectory} from '../../lib/author-directory-navigation';
+  import {countLabel} from '../../lib/plural.ru';
+
+  let returning=false;
+  window.addEventListener('popstate',()=>{returning=location.pathname==='/authors';});
+  function bindDirectory(){
+    const root=document.querySelector<HTMLElement>('[data-author-directory]');
+    if(!root||root.dataset.bound)return;
+    root.dataset.bound='true';
+    const nativeReturn=(performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming|undefined)?.type==='back_forward';
+    const preserve=returning||nativeReturn;
+    returning=false;
+    requestAnimationFrame(()=>restoreAuthorDirectory(root,preserve));
+    const input=root.querySelector<HTMLInputElement>('#author-search');
+    const form=root.querySelector('form');
+    const rows=[...root.querySelectorAll<HTMLElement>('[data-author-name]')];
+    const links=root.querySelectorAll<HTMLAnchorElement>('[data-author-letter]');
+    const count=root.querySelector('[data-author-count]');
+    const empty=root.querySelector<HTMLElement>('[data-author-empty]');
+    const letter=root.dataset.letter??'';
+    const group=registerGroup(root.dataset.group??null);
+    const groupLinks=root.querySelectorAll<HTMLAnchorElement>('.register-groups a');
+    const active=root.querySelector<HTMLElement>('[data-author-letter][aria-current=true]');
+    const rail=root.querySelector<HTMLElement>('.author-alphabet');
+    if(active&&rail&&active.offsetTop+active.offsetHeight>rail.clientHeight){
+      rail.scrollTop=active.offsetTop-rail.clientHeight+active.offsetHeight;
+    }
+    function update(){
+      const query=input?.value??'';
+      let visible=0;
+      for(const row of rows){
+        row.hidden=!authorMatches(row.dataset.authorName??'',query,letter);
+        if(!row.hidden)visible++;
+      }
+      if(count)count.textContent=countLabel(visible,authorForms);
+      if(empty)empty.hidden=visible>0;
+      for(const link of links)link.href=authorDirectoryHref(query,link.dataset.authorLetter??'',group);
+      for(const link of groupLinks)link.href=authorDirectoryHref(query,'',registerGroup(new URL(link.href).searchParams.get('group')));
+      const next=authorDirectoryHref(query,letter,group);
+      if(location.pathname+location.search!==next)history.replaceState(history.state,'',next);
+    }
+    input?.addEventListener('input',update);
+    form?.addEventListener('submit',event=>{event.preventDefault();update();});
+    root.addEventListener('click',event=>{
+      if(event.metaKey||event.ctrlKey||event.shiftKey||event.altKey||event.button!==0||!(event.target instanceof Element))return;
+      const card=event.target.closest<HTMLElement>('[data-author-name]');
+      const link=event.target.closest<HTMLAnchorElement>('a.author-card');
+      if(card&&link)rememberAuthorDirectory(link,card);
+    },true);
+  }
+  document.addEventListener('astro:page-load',bindDirectory);
+  bindDirectory();
+</script>

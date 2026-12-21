@@ -5,6 +5,8 @@ test('«Связь с нами»: guest writes from the footer, admin reads and 
  const auth=(value:string)=>({name:'__Host-izna_session',value,url:origin,secure:true,httpOnly:true});
  const guest=await browser.newContext({baseURL:origin,ignoreHTTPSErrors:true,viewport:{width:375,height:800}});
  const moderator=await browser.newContext({baseURL:origin,ignoreHTTPSErrors:true});
+ const owner=await browser.newContext({baseURL:origin,ignoreHTTPSErrors:true,viewport:{width:1280,height:850}});
+ await owner.addCookies([auth(process.env.PRESENCE_TEST_OWNER_SESSION!)]);
  await moderator.addCookies([auth(process.env.PAGE_TEST_MOD_SESSION!)]);
  await context.addCookies([auth(process.env.MEDIA_TEST_STAFF_SESSION!)]);
  try{
@@ -29,6 +31,36 @@ test('«Связь с нами»: guest writes from the footer, admin reads and 
   await m.goto('/cabinet/inbox');await expect(m.getByText('Сообщения читают только администраторы.')).toBeVisible();
   expect((await moderator.request.post('/api/admin/contact',{headers:{origin},data:{id:'00000000-0000-0000-0000-000000000000',action:'read'}})).status()).toBe(403);
   await expect(m.getByRole('link',{name:'Сообщения',exact:true})).toHaveCount(0);
+  await expect(m.locator('[data-contact-badge]')).toHaveCount(0);
+
+  // The count is shared across admins, on both navigation variants.
+  const ownerPage=await owner.newPage();
+  await ownerPage.goto('/cabinet');
+  const ownerBadge=ownerPage.locator('.cabinet-nav__body [data-contact-badge]');
+  await expect(ownerBadge).toHaveText('1');
+  await page.setViewportSize({width:1280,height:850});
+  await page.goto('/cabinet');
+  await expect(page.locator('.cabinet-nav__body [data-contact-badge]')).toHaveText('1',{timeout:2000});
+  if(process.env.INBOX_SHOTS)await page.screenshot({path:process.env.INBOX_SHOTS+'/inbox-1280.png',scale:'css',animations:'disabled',style:'.cat-intro,astro-dev-toolbar{visibility:hidden!important}'});
+  await page.setViewportSize({width:375,height:800});
+  const management=page.locator('[data-folder-tab="management"]');
+  await expect(management.locator('[data-contact-badge]')).toBeVisible();
+  await management.click();
+  const mobileLink=page.locator('.cabinet-folders__link[href="/cabinet/inbox"]');
+  await expect(mobileLink.locator('[data-contact-badge]')).toHaveText('1');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  if(process.env.INBOX_SHOTS)await page.screenshot({path:process.env.INBOX_SHOTS+'/inbox-375.png',scale:'css',animations:'disabled',style:'.cat-intro,astro-dev-toolbar{visibility:hidden!important}'});
+  await mobileLink.click();
+  const mobileItem=page.locator('[data-inbox-item]').filter({hasText:'Читатель Тестов'});
+  await expect(mobileItem).toHaveAttribute('data-unread','true');
+  await expect(management.locator('[data-contact-badge]')).toHaveText('1');
+  await mobileItem.click();
+  await expect(page.locator('[data-inbox-detail]')).not.toHaveAttribute('data-unread','true');
+  await expect(management.locator('[data-contact-badge]')).toBeHidden();
+  await ownerPage.reload();
+  await expect(ownerBadge).toBeHidden();
+  await page.setViewportSize({width:1280,height:850});
+
 
   await page.goto('/cabinet');
   await page.locator('.cabinet-nav__body').getByRole('link',{name:'Сообщения',exact:true}).click();
@@ -49,7 +81,7 @@ test('«Связь с нами»: guest writes from the footer, admin reads and 
   await dialog.getByRole('button',{name:'Удалить насовсем'}).click();
   await expect(page).toHaveURL(/\/cabinet\/inbox$/);
   await expect(page.locator('[data-inbox-item]').filter({hasText:'Читатель Тестов'})).toHaveCount(0);
- }finally{await guest.close();await moderator.close();}
+ }finally{await Promise.all([guest.close(),moderator.close(),owner.close()]);}
 });
 test('About contact card opens the existing form and preserves the extraction action',async({page,browserName})=>{
  test.skip(browserName!=='chromium');
