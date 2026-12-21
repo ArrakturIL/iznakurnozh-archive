@@ -163,7 +163,12 @@ jobs:
         env:
           STAMP_CHROMIUM_ONLY: '0'
           DEBUG: 'pw:browser'
-        run: node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs zz-ff-probe --project=firefox --reporter=list
+        run: |
+          for trace in retain-on-failure off retain-on-failure off; do
+            echo "PROBE start trace=$trace"
+            node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs audit-filters --project=firefox --reporter=list --trace=$trace && echo "PROBE trace=$trace OK" || echo "PROBE trace=$trace FAILED"
+          done
+          dmesg 2>/dev/null | tail -20 || true
       - name: Stop after the probe (temporary)
         run: exit 1
       - name: Authenticated local fixtures (selected browsers)
