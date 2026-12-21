@@ -46,6 +46,7 @@ An OK given in one chat or to one agent does not carry over. Branches, PRs, CI, 
 - Test on a fresh DB and on a seeded copy. Add the migration to the e2e fixture list in `tests/fixtures/run-stamp-e2e.mjs`.
 - Apply Preview → Production only with owner OK. Code must tolerate the table missing until the migration is applied.
 - Apply via GitHub Actions workflow «Turso migration» (`.github/workflows/turso-migrate.yml`, manual dispatch: migration, target preview|production, mode check|apply). It mints a 10-minute DB token from the `TURSO_API_TOKEN` Actions secret, prints before/after markers, table/article counts and rubrics; refuses unknown files; re-runs are no-ops. Order: check preview → apply preview → apply production, each only with the owner's OK for that migration. Claude never sees DB credentials and never extracts them from Vercel or elsewhere. 0011/0012 were applied by GPT by hand.
+- Same workflow, task `purge-test-account`: removes one disposable account whose login starts with `proverka-`, with everything it created. `check` rolls back and shows exact counts. Refuses if the account published, claimed or reviewed anything outside its own data. Owner OK per use.
 
 ## Quotas
 - Vercel Hobby: 100 deployments / rolling 24 h, team-wide. Automatic Vercel deployments run only for `main`; branch previews are disabled. Verify UI locally or with CI e2e tests. Batch commits. Docs-only changes skip builds via `vercel.json` `ignoreCommand` (`scripts/check-change-scope.mjs`).

@@ -1,7 +1,8 @@
 name: Turso migration
 
 # Manual only. Each run is one owner-approved action on one database: check or apply one migration,
-# or (task purge-imported-drafts) list / delete the articles created by the bulk import.
+# or (task purge-imported-drafts) list / delete the articles created by the bulk import,
+# or (task purge-test-account) remove one disposable «proverka-…» account with everything it created.
 on:
   workflow_dispatch:
     inputs:
@@ -10,9 +11,14 @@ on:
         required: true
         type: choice
         default: migration
-        options: [migration, purge-imported-drafts]
+        options: [migration, purge-imported-drafts, purge-test-account]
       migration:
         description: 'Migration file name without .sql, e.g. 0013_rubric_sociology (task migration only)'
+        required: false
+        default: ''
+        type: string
+      login:
+        description: 'Login of the test account, starts with proverka- (task purge-test-account only)'
         required: false
         default: ''
         type: string
@@ -82,3 +88,9 @@ jobs:
         env:
           MODE: ${{ inputs.mode }}
         run: node scripts/purge-imported-drafts.mjs "$MODE"
+      - name: ${{ inputs.mode }} purge of a test account on ${{ inputs.target }}
+        if: inputs.task == 'purge-test-account'
+        env:
+          LOGIN: ${{ inputs.login }}
+          MODE: ${{ inputs.mode }}
+        run: node scripts/purge-test-account.mjs "$LOGIN" "$MODE"

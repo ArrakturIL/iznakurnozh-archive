@@ -202,3 +202,74 @@ test('media endpoint rejects dangling references, 21st file and rate overflow',a
   for(let i=0;i<8;i++)expect((await upload(first)).status()).toBe(200);
   const limited=await upload(first);expect(limited.status()).toBe(429);expect(Number(limited.headers()['retry-after'])).toBeGreaterThan(0);
 });
+
+test.describe('author can always caption, save and submit',()=>{
+  const origin='https://localhost:4322';
+  test.beforeEach(async({page,context,browserName})=>{
+    test.skip(browserName!=='chromium'||process.env.STAMP_BASELINE==='1');
+    await context.addCookies([{name:'__Host-izna_session',value:process.env.STAMP_TEST_SESSION!,url:origin,secure:true,httpOnly:true}]);
+    await page.goto('/cabinet/new');
+    await page.locator('#article-title').fill('Черновик с картинкой');
+    await page.locator('#article-author').fill('Автор теста');
+    await page.locator('#rubric').selectOption('history');
+    await page.locator('#article-rights input[value="own"]').check();
+    await page.locator('#article-text').fill('Текст.');
+    const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=64;c.height=48;c.getContext('2d')!.fillRect(0,0,64,48);return c.toDataURL('image/png').split(',')[1];}),'base64');
+    await page.locator('[data-media-upload]').setInputFiles({name:'a.png',mimeType:'image/png',buffer:png});
+    await expect(page.locator('[data-media-pending]')).toHaveCount(1);
+    await page.locator('[data-save-draft]').click();
+    await expect(page.locator('[data-media-status]')).toHaveText('Иллюстрации сохранены вместе с черновиком.');
+    await expect(page.locator('[data-submit-article]')).toBeEnabled();
+  });
+
+  test('the middle of a picture opens its caption, not the delete question',async({page})=>{
+    let asked=false;page.on('dialog',d=>{asked=true;void d.dismiss();});
+    for(const width of [375,768,1280]){
+      await page.setViewportSize({width,height:900});
+      await page.locator('.media-tile__open').click();
+      await expect(page.locator('[data-media-detail]')).toBeVisible();
+      await page.locator('[data-media-close]').click();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
+    }
+    expect(asked).toBe(false);
+  });
+
+  test('a file that did not open blocks submission only until the next save, and the page says so',async({page})=>{
+    await page.locator('[data-media-upload]').setInputFiles({name:'bad.png',mimeType:'image/png',buffer:Buffer.from('not an image')});
+    await expect(page.locator('[data-media-status]')).toContainText('bad.png');
+    await expect(page.locator('[data-media-status]')).toContainText('Чтобы отправить материал без этого, сохрани черновик ещё раз.');
+    await expect(page.locator('[data-submit-article]')).toBeDisabled();
+    await page.locator('[data-save-draft]').click();
+    await expect(page.locator('[data-submit-article]')).toBeEnabled();
+    await expect(page.locator('[data-media-status]')).toHaveText('');
+    await page.locator('[data-submit-article]').click();
+    await expect(page).toHaveURL(origin+'/cabinet');
+    await page.locator('.cabinet-table a',{hasText:'Черновик с картинкой'}).first().click();
+    await expect(page.locator('h1')).toHaveText('Черновик с картинкой');
+    await page.goto('/cabinet/new?id='+page.url().split('/').pop());
+    await expect(page.locator('[data-article-status]')).toHaveText('Только просмотр');
+  });
+
+  test('a save pressed while pictures are loading is carried out afterwards',async({page})=>{
+    let release!:()=>void;const held=new Promise<void>(resolve=>{release=resolve;});
+    await page.route('**/api/articles/*/media',async route=>{await held;await route.continue();});
+    await page.reload();
+    await page.locator('#article-title').fill('Новый заголовок');
+    await page.locator('[data-save-draft]').click();
+    await expect(page.locator('[data-article-status]')).toHaveText('Сохраним, как только загрузятся иллюстрации…');
+    release();
+    await expect(page.locator('[data-article-status]')).toHaveText(/^Сохранено в /);
+    await page.reload();
+    await expect(page.locator('#article-title')).toHaveValue('Новый заголовок');
+  });
+});
+
+test('profile address is checked by the browser with a valid pattern',async({page,context,browserName})=>{
+  test.skip(browserName!=='chromium'||process.env.STAMP_BASELINE==='1');
+  await context.addCookies([{name:'__Host-izna_session',value:process.env.STAMP_TEST_SESSION!,url:'https://localhost:4322',secure:true,httpOnly:true}]);
+  await page.goto('/cabinet/profile');
+  const valid=(value:string)=>page.locator('#profile-slug').evaluate((el,v)=>{const input=el as HTMLInputElement;input.value=v;return input.checkValidity();},value);
+  expect(await valid('Плохой адрес')).toBe(false);
+  expect(await valid('-abc')).toBe(false);
+  expect(await valid('good-address-2')).toBe(true);
+});
