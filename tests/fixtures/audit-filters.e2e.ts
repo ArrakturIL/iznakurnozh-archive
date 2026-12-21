@@ -2,7 +2,7 @@ import {expect,test} from '@playwright/test';
 import {createClient} from '@libsql/client';
 import {join} from 'node:path';
 
-test('phone: find old history by categories and a name without knowing the login',async({page,context,browserName})=>{
+test('phone: find old history by categories and a name without knowing the login',async({page,context,browser,browserName})=>{
   test.setTimeout(90000);
   const db=createClient({url:process.env.STAMP_TEST_DB!});
   try{
@@ -24,6 +24,14 @@ test('phone: find old history by categories and a name without knowing the login
         sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,created_at) VALUES(?,'media-staff','article.imported','article',?,'2099-01-01T00:00:00.000Z')",
         args:['audit-demo-import-'+i,'missing-title'],
       })),
+      ...Array.from({length:54},(_,i)=>({
+        sql:"INSERT INTO audit_events(id,event_type,target_type,target_id,created_at) VALUES(?,'fixture.misc','user','media-staff','2080-01-01T00:00:00.000Z')",
+        args:['audit-demo-other-'+i],
+      })),
+      ...[0,1,2].map(i=>({
+        sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description,created_at) VALUES(?,'media-staff','article.purged','article_deleted',?,?,?)",
+        args:['audit-demo-delete-'+i,'012abc'+i+'a01','Причина удаления '+i,'2099-02-01T12:00:0'+i+'.000Z'],
+      })),
       {sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,created_at) VALUES('audit-demo-facebook','audit-demo-19','facebook_link.updated','user','audit-demo-19','2026-12-20T18:10:00.000Z')"},
       {sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description,created_at) VALUES('audit-demo-about','audit-demo-19','page.updated','site_page','about','Версия 2','2026-12-20T14:04:00.000Z')"},
     ],'write');
@@ -38,7 +46,28 @@ test('phone: find old history by categories and a name without knowing the login
     const who=page.getByRole('button',{name:/^Кто/});
     const actions=page.getByRole('button',{name:/^Действие/});
     await expect(rows).toHaveCount(50);
-    await expect(rows.first()).toContainText('импортировал');
+    const deletion=rows.first();
+    await expect(deletion).toContainText('Безвозвратное удаление статей');
+    await expect(deletion).toContainText('3 записи');
+    await expect(deletion.locator('[data-audit-detail]')).toHaveCount(0);
+    await deletion.getByRole('link',{name:/Показать записи/}).focus();
+    await page.keyboard.press('Enter');
+    await expect(deletion.getByRole('link',{name:/Свернуть группу/})).toBeFocused();
+    await expect(deletion.locator('[data-audit-detail]')).toHaveCount(3);
+    await expect(deletion.locator('time').first()).toHaveAttribute('datetime','2099-02-01T12:00:02.000Z');
+    await expect(deletion.locator('[data-audit-detail]').first()).toContainText('Причина удаления 2');
+    await expect(deletion.locator('[data-audit-detail]').last()).toContainText('Причина удаления 0');
+    if(process.env.STAMP_SCREENSHOT_DIR)await page.screenshot({path:join(process.env.STAMP_SCREENSHOT_DIR,browserName+'-audit-expanded.png'),style:'.cat-intro{visibility:hidden!important}'});
+    await deletion.getByRole('link',{name:/Свернуть группу/}).click();
+    await expect(deletion.locator('[data-audit-detail]')).toHaveCount(0);
+    const imported=rows.nth(1);
+    await expect(imported).toContainText('импортировал');
+    await expect(imported).toContainText('64 записи');
+    await imported.getByRole('link',{name:/Показать записи/}).click();
+    await expect(imported.locator('[data-audit-detail]')).toHaveCount(20);
+    await imported.getByRole('link',{name:'Раньше в группе →'}).click();
+    await expect(imported.getByRole('link',{name:'← Позднее в группе'})).toBeVisible();
+    await imported.getByRole('link',{name:/Свернуть группу/}).click();
     await expect(page.getByRole('button',{name:'Администрация'})).toBeHidden();
     const noOverflow=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(375);
     await noOverflow();
@@ -85,6 +114,21 @@ test('phone: find old history by categories and a name without knowing the login
     await page.getByRole('link',{name:'Более ранние'}).click();
     await expect(rows.first()).toBeVisible();
     await expect(page.getByRole('link',{name:'Более поздние'})).toBeVisible();
+    const plain=await browser.newContext({javaScriptEnabled:false,ignoreHTTPSErrors:true,viewport:{width:375,height:950},colorScheme:'light'});
+    try{
+      await plain.addCookies([{name:'__Host-izna_session',value:process.env.MEDIA_TEST_STAFF_SESSION!,url:'https://localhost:4322',secure:true,httpOnly:true,sameSite:'Lax'}]);
+      const accessible=await plain.newPage();
+      await accessible.goto('https://localhost:4322/cabinet/audit?category=publications');
+      const run=accessible.locator('[data-audit-run]').first();
+      await expect(run).toContainText('3 записи');
+      if(process.env.STAMP_SCREENSHOT_DIR)await accessible.screenshot({path:join(process.env.STAMP_SCREENSHOT_DIR,browserName+'-audit-collapsed-light.png'),fullPage:true,style:'.cat-intro{visibility:hidden!important}'});
+      await run.getByRole('link',{name:/Показать записи/}).click();
+      await expect(run.locator('[data-audit-detail]')).toHaveCount(3);
+      await expect(accessible.getByText('Публикации и правки',{exact:true}).first()).toBeVisible();
+      if(process.env.STAMP_SCREENSHOT_DIR)await accessible.screenshot({path:join(process.env.STAMP_SCREENSHOT_DIR,browserName+'-audit-expanded-light.png'),fullPage:true,style:'.cat-intro{visibility:hidden!important}'});
+      await run.getByRole('link',{name:/Свернуть группу/}).click();
+      await expect(run.locator('[data-audit-detail]')).toHaveCount(0);
+    }finally{await plain.close();}
   } finally {
     await db.execute("DELETE FROM audit_events WHERE id GLOB 'audit-demo-*'");
     await db.execute("DELETE FROM users WHERE id GLOB 'audit-demo-*'");
