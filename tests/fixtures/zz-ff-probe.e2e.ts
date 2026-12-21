@@ -22,20 +22,34 @@ test.beforeAll(async()=>{
   }
   db.close();
 });
-for(const [name,style] of Object.entries(css))for(const mode of ['css','dsf1'])test(name+' '+mode,async({browser})=>{
-  const context=await browser.newContext({ignoreHTTPSErrors:true,deviceScaleFactor:mode==='dsf1'?1:3,viewport:{width:375,height:740}});
-  let result='ok';
+type Step='reload'|'dark'|'kbd'|'role'|'nofit';
+const all:Step[]=['reload','dark','kbd','role'];
+const cases:[string,Step[],string][]=[
+  ['none',[],''],['reload',['reload'],''],['dark',['dark'],''],['kbd',['kbd'],''],['role',['role'],''],['all',all,''],
+  ...all.map(s=>['all-minus-'+s,all.filter(x=>x!==s),''] as [string,Step[],string]),
+  ['all nofit',[...all,'nofit'],''],
+  ...Object.entries(css).filter(([,v])=>v).map(([k,v])=>['all '+k,all,v] as [string,Step[],string]),
+];
+for(const [name,steps,style] of cases)test(name,async({page,context})=>{
+  const has=(s:Step)=>steps.includes(s);
+  let result='ok',at='start';
+  page.on('crash',()=>{result='CRASH';});
+  const cookie=()=>context.addCookies([{name:'__Host-izna_session',value:process.env.MEDIA_TEST_STAFF_SESSION!,url:'https://localhost:4322',secure:true,httpOnly:true,sameSite:'Lax'}]);
   try{
-    await context.addCookies([{name:'__Host-izna_session',value:process.env.MEDIA_TEST_STAFF_SESSION!,url:'https://localhost:4322',secure:true,httpOnly:true,sameSite:'Lax'}]);
-    const page=await context.newPage();
-    page.on('crash',()=>{result='CRASH';});
-    if(name==='no-scrollintoview')await page.addInitScript(()=>{Element.prototype.scrollIntoView=()=>{};});
-    await page.goto('https://localhost:4322/cabinet/audit');
+    await page.setViewportSize({width:375,height:740});
+    if(has('dark'))await page.addInitScript(()=>localStorage.setItem('iznakurnozh-theme','dark'));
+    if(has('nofit'))await page.addInitScript(()=>{Element.prototype.scrollIntoView=()=>{};});
+    if(has('reload')){await page.goto('/cabinet/audit');await cookie();await page.reload();}
+    else{await cookie();await page.goto('/cabinet/audit');}
     if(style)await page.addStyleTag({content:style});
-    await page.getByRole('button',{name:/^Кто/}).click();
+    const who=page.getByRole('button',{name:/^Кто/});
+    if(has('kbd')){at='kbd';await who.focus();await page.keyboard.press('Enter');await page.getByRole('button',{name:'Пользователи'}).waitFor();await page.keyboard.press('Escape');}
+    at='open';await who.click();
     await page.getByRole('button',{name:'Администрация',exact:true}).click();
-    for(let i=0;i<8;i++){await page.locator('[data-audit-person]').allTextContents();await page.waitForTimeout(250);}
+    at='list';
+    const list=has('role')?page.getByRole('region',{name:'Имена: Администрация'}):page.locator('[data-audit-panel=staff]');
+    await list.locator('[data-audit-person]').first().waitFor();
+    for(let i=0;i<5;i++){await list.locator('[data-audit-person]').allTextContents();await page.waitForTimeout(200);}
   }catch(error){if(result==='ok')result='ERR '+String(error).split('\n')[0];}
-  console.log('PROBE '+name+' '+mode+' => '+result);
-  await context.close().catch(()=>{});
+  console.log('PROBE '+name+' => '+result+' at '+at);
 });
