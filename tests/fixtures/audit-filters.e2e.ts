@@ -80,7 +80,8 @@ test('phone: find old history by categories and a name without knowing the login
     await who.click();
     await page.getByRole('button',{name:'Администрация',exact:true}).click();
     const search=page.getByRole('searchbox',{name:'Найти человека'});
-    const list=page.getByRole('region',{name:'Имена: Администрация'});
+    // Not getByRole: computing the region's name kills the Firefox content process (SIGSEGV) under Playwright; the page itself is fine.
+    const list=page.locator('[role="region"][aria-label="Имена: Администрация"]');
     const names=list.locator('[data-audit-person]');
     await expect(names.first()).toHaveText('Агент 01');
     expect((await names.allTextContents()).map(name=>name.trim()).indexOf('Рябина')).toBeGreaterThan(18);

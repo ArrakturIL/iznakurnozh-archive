@@ -135,12 +135,6 @@ jobs:
           else
             npx playwright install --with-deps chromium
           fi
-      - name: Firefox crash probe (temporary)
-        env:
-          STAMP_CHROMIUM_ONLY: '0'
-        run: node --experimental-strip-types tests/fixtures/run-stamp-e2e.mjs zz-ff-probe --project=firefox --reporter=list
-      - name: Stop after the probe (temporary)
-        run: exit 1
       - run: npm run test:e2e
       - name: Upload design foundation showcase
         if: always()
