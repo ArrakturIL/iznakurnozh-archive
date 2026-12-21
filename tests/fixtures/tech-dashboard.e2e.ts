@@ -113,7 +113,8 @@ test('only the owner can open the technical dashboard; figures are legible on mo
 });
 
 test('legacy fragments and all technical details remain available without JavaScript',async({browser})=>{
-  const context=await browser.newContext({baseURL:site,ignoreHTTPSErrors:true,javaScriptEnabled:false,viewport:{width:375,height:844}});
+  // Firefox cannot seed the config's localStorage without scripts: newContext() hangs until the test times out.
+  const context=await browser.newContext({storageState:{cookies:[],origins:[]},baseURL:site,ignoreHTTPSErrors:true,javaScriptEnabled:false,viewport:{width:375,height:844}});
   try{
     await context.addCookies([{name:'__Host-izna_session',value:process.env.PRESENCE_TEST_OWNER_SESSION!,url:site,secure:true,httpOnly:true}]);
     const page=await context.newPage();

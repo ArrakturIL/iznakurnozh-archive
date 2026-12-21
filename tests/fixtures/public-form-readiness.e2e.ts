@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 test('sensitive controls stay disabled when scripts cannot initialize', async ({ browser }) => {
   const context = await browser.newContext({
     javaScriptEnabled: false,
+    // Firefox cannot seed the config's localStorage without scripts: newContext() hangs until the test times out.
+    storageState: { cookies: [], origins: [] },
     ignoreHTTPSErrors: true,
     viewport: { width: 384, height: 820 },
   });

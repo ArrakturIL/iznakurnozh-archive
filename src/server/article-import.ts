@@ -133,6 +133,9 @@ export function stripHashtagLines(body:string):{body:string;tags:string[]}{
   });
   return {body:kept.join('\n').replace(/\n{3,}/g,'\n\n').trim(),tags};
 }
+/** Facebook exports a tagged person as «@[<profile id>:2048:Имя]»: readers need the name, and the id is personal data. */
+const MENTION_CODE=/@\[\d+:\d+:([^\]\n]+)\]/gu;
+const plainMentions=(value:string)=>value.replace(MENTION_CODE,'$1');
 /** «#изнакурнож_история» → rubric labelled «История», when the record names no rubric of its own. */
 function rubricFromTags(tags:string[],rubrics:Map<string,string>):string|null{
   for(const tag of tags){const word=tag.slice(1).toLowerCase().replace(/^изнакурнож_/u,'');for(const [slug,label] of rubrics)if(label.toLowerCase()===word)return slug;}
@@ -170,7 +173,9 @@ function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):Impor
   const body=str(r.body);
   if(body===null||!cleanBody(body)){errors.push(unknown.some(k=>/text|content|текст/i.test(k))?'Нет поля body (текст лежит в другом поле — исправь название).':'Нет текста (поле body).');}
   else{
-    const stripped=stripHashtagLines(cleanBody(body));
+    const plain=plainMentions(body);
+    if(plain!==body)warnings.push('Служебные коды упоминаний Facebook заменены именами.');
+    const stripped=stripHashtagLines(cleanBody(plain));
     row.body=stripped.body;tags=stripped.tags;
     if(!row.body)errors.push('Кроме хэштегов, текста нет.');
     else if(tags.length)warnings.push('Сняты хэштеги: '+[...new Set(tags)].slice(0,8).join(' ')+'.');
@@ -182,7 +187,7 @@ function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):Impor
     row.authorUrl=typeof r.author_url==='string'?canonicalFacebookProfile(r.author_url):null;
     if(!row.authorUrl)warnings.push('Ссылка на профиль автора не распознана (нужен личный профиль Facebook) — не сохранена.');
   }
-  const title=str(r.title)?.replace(/\s+/g,' ').trim()??'';
+  const title=plainMentions(str(r.title)??'').replace(/\s+/g,' ').trim();
   row.titleGenerated=r.title_generated===true;
   GIVEN.set(row,{title:!!title,rubric:false});
   if(title)row.title=title;
@@ -215,7 +220,7 @@ function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):Impor
       const postId=postIdFromUrl(row.sourceUrl);
       for(const [i,img] of r.images.entries()){
         const o=img&&typeof img==='object'?img as Record<string,unknown>:{};
-        const file=str(o.file)?.trim()||null,caption=str(o.caption)?.replace(/\s+/g,' ').trim().slice(0,IMAGE_CAPTION_MAX)||null;
+        const file=str(o.file)?.trim()||null,caption=plainMentions(str(o.caption)??'').replace(/\s+/g,' ').trim().slice(0,IMAGE_CAPTION_MAX)||null;
         if(!file){warnings.push(`Фото ${i+1} не скачалось — добавь его вручную по оригиналу.`);row.images.push({file:null,caption});continue;}
         const key=imageKey(file);
         if(!key)warnings.push(`Имя файла «${file.slice(0,60)}» не по образцу <номер поста>_<порядок>.jpg — такой файл не привяжется.`);

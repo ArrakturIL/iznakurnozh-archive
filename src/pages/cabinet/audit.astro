@@ -11,7 +11,7 @@ import '../../styles/cabinet-audit.css';
 import {authEnabled,database} from '../../server/db';
 import {getActiveAccount} from '../../server/account-service';
 import {sessionCookieValue} from '../../server/http';
-import {AUDIT_CATEGORIES,AUDIT_GROUPS,listAuditHistory,readAuditFilter,type AuditFilter,type AuditGroup,type AuditHistory} from '../../server/audit-history';
+import {AUDIT_CATEGORIES,AUDIT_GROUPS,listGroupedAuditHistory,readAuditFilter,type AuditFilter,type AuditGroup,type AuditHistory,type GroupedAuditHistory} from '../../server/audit-history';
 import {can} from '../../server/roles';
 
 export const prerender=false;
@@ -19,13 +19,13 @@ Astro.response.headers.set('Cache-Control','private, no-store');
 Astro.response.headers.set('X-Robots-Tag','noindex, nofollow');
 const filter=readAuditFilter(Astro.url.searchParams);
 let account=null;
-let result:AuditHistory={entries:[],actors:[],older:null,newer:null};
+let result:GroupedAuditHistory={entries:[],actors:[],older:null,newer:null,expanded:null};
 let unavailable=false;
 if(authEnabled()){
   try{
     const db=database();
     account=await getActiveAccount(db,sessionCookieValue(Astro.request));
-    if(account&&can(account.role,'user:manage'))result=await listAuditHistory(db,account.id,filter);
+    if(account&&can(account.role,'user:manage'))result=await listGroupedAuditHistory(db,account.id,filter);
   }catch{unavailable=true;}
 }
 const allowed=!!account&&can(account.role,'user:manage');
@@ -34,7 +34,7 @@ const whoLabel=actor?.name ?? (filter.who?AUDIT_GROUPS[filter.who]:'Все');
 const categoryLabel=filter.category?AUDIT_CATEGORIES[filter.category]:'Все действия';
 const root='/cabinet/audit';
 function urlFor(changes:Partial<AuditFilter>={}){
-  const state={...filter,older:null,newer:null,...changes};
+  const state={...filter,older:null,newer:null,open:null,more:null,less:null,...changes};
   const query=new URLSearchParams();
   for(const [name,value] of Object.entries(state))if(value)query.set(name,value);
   return root+(query.size?'?'+query.toString():'');
@@ -43,9 +43,38 @@ const groups=Object.entries(AUDIT_GROUPS) as [AuditGroup,string][];
 const fmt=new Intl.DateTimeFormat('ru-RU',{
   timeZone:'Asia/Jerusalem',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',
 });
-const numberOfRows=new Intl.NumberFormat('ru-RU').format(result.entries.length);
+const exactTime=new Intl.DateTimeFormat('ru-RU',{
+  timeZone:'Asia/Jerusalem',day:'numeric',month:'long',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',
+});
+const number=new Intl.NumberFormat('ru-RU');
+const numberOfRows=number.format(result.entries.reduce((total,item)=>total+item.count,0));
+const plural=new Intl.PluralRules('ru');
+const groupCount=(count:number)=>number.format(count)+' '+({one:'запись',few:'записи',many:'записей',other:'записей',zero:'записей',two:'записи'}[plural.select(count)]);
+const detailUrl=(anchor:string,changes:Partial<AuditFilter>)=>urlFor({older:filter.older,newer:filter.newer,...changes})+'#'+encodeURIComponent(anchor);
+const formatTime=(at:string,formatter=fmt)=>{
+  const time=new Date(at);
+  return Number.isFinite(time.valueOf())?formatter.format(time):'Дата неизвестна';
+};
+const dateSpan=(from:string,to:string)=>{
+  const start=new Date(from),end=new Date(to);
+  return Number.isFinite(start.valueOf())&&Number.isFinite(end.valueOf())&&start<=end?fmt.formatRange(start,end):formatTime(to);
+};
 const someFilter=Boolean(filter.category||filter.who||filter.actor);
 const labelFor=(type:string)=>Object.hasOwn(EVENT_LABELS,type)?EVENT_LABELS[type]:type;
+const targetFor=(item:AuditHistory['entries'][number])=>{
+  const slug=item.targetType==='site_page'&&isPageSlug(item.targetId)?item.targetId:null;
+  const id=encodeURIComponent(item.targetId);
+  if(slug)return {href:'/cabinet/pages/'+slug,label:EDITABLE_PAGES[slug].label};
+  if(item.targetPublished&&item.targetType==='article')return {href:'/archive/p/'+id,label:item.targetLabel??item.targetId.slice(0,8)};
+  if(item.targetType==='removal_request')return {href:'/cabinet/removals?item='+id,label:item.targetLabel??'Открыть заявление'};
+  if(item.targetLabel&&item.targetType==='article')return {href:'/cabinet/articles/'+id,label:item.targetLabel};
+  return {href:null,label:item.targetLabel??item.targetId.slice(0,8)};
+};
+const summaryLabel=(type:string)=>{
+  if(type==='author_claim.confirmed')return 'Отметки «Моё» на постах из группы';
+  if(type==='article.purged')return 'Безвозвратное удаление статей';
+  return labelFor(type);
+};
 ---
 <CabinetLayout account={account} title="Журнал действий — Изнакурнож">
   <div class="account-shell">
@@ -109,22 +138,47 @@ const labelFor=(type:string)=>Object.hasOwn(EVENT_LABELS,type)?EVENT_LABELS[type
       </div>
       {result.entries.length?<ol class="audit-entries" aria-label="Записи журнала">
         {result.entries.map(item=>{
-          const slug=item.targetType==='site_page'&&isPageSlug(item.targetId)?item.targetId:null;
-          const targetId=encodeURIComponent(item.targetId);
-          const time=new Date(item.createdAt);
+          const target=targetFor(item);
+          if(item.count>1){
+            const anchor='audit-group-'+encodeURIComponent(item.id);
+            const detail=result.expanded?.id===item.id?result.expanded:null;
+            return <li class="audit-entry audit-entry--group" id={anchor} data-audit-row data-audit-run>
+              <a class="audit-run__summary" data-audit-disclosure aria-expanded={!!detail} aria-controls={anchor+'-details'}
+                href={detailUrl(anchor,{open:detail?null:item.id})}>
+                <span class="audit-run__top"><span class="audit-entry__actor">{item.actorName??'Система'}</span><span class="audit-entry__kind">{groupCount(item.count)}</span></span>
+                <strong>{summaryLabel(item.eventType)}</strong>
+                <span class="audit-run__foot"><span>{dateSpan(item.lastAt,item.createdAt)}</span>
+                  <span class="audit-run__toggle">{detail?'Свернуть группу':'Показать записи'} <span aria-hidden="true">{detail?'⌃':'⌄'}</span></span>
+                </span>
+              </a>
+              <div id={anchor+'-details'} class="audit-run__details" hidden={!detail}>
+                {detail&&<><ol class="audit-run__timeline" aria-label="Отдельные события">
+                  {detail.entries.map(event=>{
+                    const link=targetFor(event);
+                    return <li data-audit-detail>
+                      <time datetime={event.createdAt}>{formatTime(event.createdAt,exactTime)}</time>
+                      <div>{link.href?<TextLink href={link.href}>{link.label}</TextLink>:link.label}
+                        {event.description&&<span class="audit-entry__note">{' · '+event.description}</span>}
+                      </div>
+                    </li>;
+                  })}
+                </ol>
+                {(detail.older||detail.newer)&&<nav class="audit-run__pages" aria-label="Страницы внутри группы">
+                  {detail.newer&&<TextLink data-audit-disclosure href={detailUrl(anchor,{open:item.id,less:detail.newer})}>← Позднее в группе</TextLink>}
+                  {detail.older&&<TextLink data-audit-disclosure href={detailUrl(anchor,{open:item.id,more:detail.older})}>Раньше в группе →</TextLink>}
+                </nav>}</>}
+              </div>
+            </li>;
+          }
           return <li class="audit-entry" data-audit-row>
             <div class="audit-entry__meta">
-              <time datetime={item.createdAt}>{Number.isFinite(time.valueOf())?fmt.format(time):'Дата неизвестна'}</time>
+              <time datetime={item.createdAt}>{formatTime(item.createdAt)}</time>
               <span class="audit-entry__kind">{item.categoryLabel}</span>
             </div>
             <span class="audit-entry__actor">{item.actorName??'Система'}</span>
             <strong>{labelFor(item.eventType)}</strong>
             <div class="audit-entry__target">
-              {slug?<TextLink href={'/cabinet/pages/'+slug}>{EDITABLE_PAGES[slug].label}</TextLink>:
-              item.targetPublished&&item.targetType==='article'?<TextLink href={'/archive/p/'+targetId}>{item.targetLabel??item.targetId.slice(0,8)}</TextLink>:
-              item.targetType==='removal_request'?<TextLink href={'/cabinet/removals?item='+targetId}>{item.targetLabel??'Открыть заявление'}</TextLink>:
-              item.targetType==='article'&&item.targetLabel?<TextLink href={'/cabinet/articles/'+targetId}>{item.targetLabel}</TextLink>:
-              item.targetLabel??item.targetId.slice(0,8)}
+              {target.href?<TextLink href={target.href}>{target.label}</TextLink>:target.label}
               {item.description&&<span class="audit-entry__note">{' · '+item.description}</span>}
             </div>
           </li>;
@@ -139,6 +193,42 @@ const labelFor=(type:string)=>Object.hasOwn(EVENT_LABELS,type)?EVENT_LABELS[type
 </CabinetLayout>
 
 <script>
+  function bindAuditRuns(){
+    const list=document.querySelector<HTMLOListElement>('.audit-entries');
+    if(!list||list.dataset.runsBound)return;
+    list.dataset.runsBound='true';
+    let revision=0;
+    list.addEventListener('click',async event=>{
+      if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.altKey||event.shiftKey)return;
+      const link=event.target instanceof Element?event.target.closest<HTMLAnchorElement>('[data-audit-disclosure]'):null;
+      const row=link?.closest<HTMLElement>('[data-audit-run]');
+      if(!row||!link)return;
+      event.preventDefault();
+      const ticket=++revision;
+      list.setAttribute('aria-busy','true');
+      try{
+        const response=await fetch(link.href,{cache:'no-store'});
+        if(!response.ok||response.redirected)throw new Error('Audit navigation changed');
+        const parsed=new DOMParser().parseFromString(await response.text(),'text/html');
+        const replacement=parsed.getElementById(row.id);
+        if(ticket!==revision||!list.isConnected)return;
+        if(!replacement)throw new Error('Audit group changed');
+        for(const other of list.querySelectorAll<HTMLElement>('[data-audit-run]')){
+          const fresh=parsed.getElementById(other.id);
+          const shown=other.querySelector('[aria-expanded="true"]');
+          if(fresh&&(other===row||shown))other.replaceWith(fresh);
+        }
+        history.replaceState(history.state,'',link.href);
+        replacement.querySelector<HTMLElement>('.audit-run__summary')?.focus({preventScroll:true});
+      }catch{
+        if(ticket===revision&&list.isConnected)location.assign(link.href);
+      }finally{
+        if(ticket===revision)list.removeAttribute('aria-busy');
+      }
+    });
+  }
+  bindAuditRuns();
+  document.addEventListener('astro:page-load',bindAuditRuns);
   const normalize=(value:string)=>value.toLocaleLowerCase('ru').replaceAll('ё','е').trim();
   function bindAuditMenus(){
     const filters=document.querySelector<HTMLElement>('[data-audit-filters]');

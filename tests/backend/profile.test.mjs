@@ -132,6 +132,28 @@ test('an unlinked archive author retains a non-account public dossier',async t=>
   assert.equal(await getArchiveOnlyDossier(db,slug),null);
 });
 
+test('dossiers stay complete past two hundred archive authors and a hundred articles',async t=>{
+  const db=await setup(t);
+  const add=(id,author)=>({
+    sql:"INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at) VALUES(?,'owner',?,?,'Подпись','Текст','permission','published','2026-01-01','owner','2026-01-03')",
+    args:[id,author,'Статья '+id],
+  });
+  await db.batch([
+    ...Array.from({length:250},(_,i)=>({sql:'INSERT INTO authors(id,display_name) VALUES(?,?)',args:['bulk-'+String(i).padStart(4,'0'),'Автор '+i]})),
+    ...Array.from({length:250},(_,i)=>add('single-'+i,'bulk-'+String(i).padStart(4,'0'))),
+    ...Array.from({length:120},(_,i)=>add('many-'+i,'bulk-0249')),
+    ...Array.from({length:120},(_,i)=>add('own-'+i,'author-1')),
+  ],'write');
+  const cards=(await listPublicAuthorCards(db)).filter(c=>c.name.startsWith('Автор '));
+  assert.equal(cards.length,250);
+  for(const card of cards){
+    const dossier=await getArchiveOnlyDossier(db,card.slug);
+    assert.ok(dossier,'the register links to a missing page: '+card.slug);
+    assert.equal(dossier.articles.length,card.count);
+  }
+  assert.equal((await publicDossierForUser(db,'owner')).count,121);
+});
+
 test('public projections never include private email; own profile starts with email hidden',async t=>{
  const db=await setup(t);
  const own=await getOwnProfile(db,'owner');

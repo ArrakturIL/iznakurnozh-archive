@@ -85,7 +85,7 @@ try{
   if(existsSync(shareFixture))env.NODE_OPTIONS=[env.NODE_OPTIONS,'--import='+pathToFileURL(shareFixture).href].filter(Boolean).join(' ');
   delete env.TURSO_DATABASE_URL;
   delete env.TURSO_AUTH_TOKEN;
-  const run=spawnSync(process.execPath,['node_modules/@playwright/test/cli.js','test','--config','tests/fixtures/stamp-playwright.config.ts'],{env,stdio:'inherit'});
+  const run=spawnSync(process.execPath,['node_modules/@playwright/test/cli.js','test','--config','tests/fixtures/stamp-playwright.config.ts',...process.argv.slice(2)],{env,stdio:'inherit'});
   process.exitCode=run.status??1;
 }finally{rmSync(dir,{recursive:true,force:true});}
 

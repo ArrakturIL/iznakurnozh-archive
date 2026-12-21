@@ -54,6 +54,24 @@ test('hidden, removed and unverified texts never appear in article, search, auth
  assert.deepEqual(await publishedArticlePaths(db),[]);
 });
 
+test('sitemap lists every published article, however many there are',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'izna-sitemap-'));
+ const db=createClient({url:'file:'+join(dir,'public.sqlite')});
+ t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
+ for(const m of ['0001_initial','0004_author_profiles','0006_rubrics'])await db.executeMultiple(readFileSync('db/migrations/'+m+'.sql','utf8'));
+ await db.execute("INSERT INTO users(id,login,email,password_hash) VALUES('writer','writer','writer@example.org','testhash')");
+ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+ await db.batch(Array.from({length:250},(_,i)=>({
+   sql:"INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,rights_verified_by,rights_verified_at,published_at,status) VALUES(?,'writer',?,'Автор','Текст','permission','writer','2026-01-01',?,?)",
+   args:[id(i),'Статья '+i,'2026-01-01T00:00:'+String(i).padStart(3,'0'),i===249?'hidden':'published'],
+ })),'write');
+ const paths=await publishedArticlePaths(db);
+ assert.equal(paths.length,249);
+ assert.equal(new Set(paths).size,249);
+ assert.equal(paths[0],'/archive/p/'+id(248),'newest first');
+ assert.ok(!paths.includes('/archive/p/'+id(249)));
+});
+
 test('search folds Cyrillic case in titles, bodies and authors and treats glob characters literally',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'izna-cyrillic-'));
  const db=createClient({url:'file:'+join(dir,'public.sqlite')});
