@@ -5,6 +5,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createClient} from '@libsql/client';
 import {loadStaffOverview,listStaffAudit,StaffAccessDenied} from '../../src/server/staff-dashboard.ts';
+import {listReviewQueue} from '../../src/server/moderation-service.ts';
+import {listEditQueue} from '../../src/server/article-edits.ts';
 
 async function fixture(t){
   const dir=mkdtempSync(join(tmpdir(),'izna-dashboard-'));
@@ -46,6 +48,19 @@ test('dashboard counts active work from database, without private contacts',asyn
   assert.equal(admin.pendingRemovalAppeals,0);
   await db.execute({sql:"UPDATE removal_requests SET status='fulfilled' WHERE id='req'"});
   assert.equal((await loadStaffOverview(db,'a')).pendingRemovals,0);
+});
+test('review counters match the queue: own texts and edits count only for the superuser',async t=>{
+  const db=await fixture(t);
+  for(const f of ['0006_rubrics','0009_media_seq','0010_article_edits'])await db.executeMultiple(readFileSync('db/migrations/'+f+'.sql','utf8'));
+  for(const who of ['m','s'])await db.execute({sql:"INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,status) VALUES(?,?,'T','A','B','own','submitted')",args:['own-'+who,who]});
+  await db.execute("INSERT INTO article_edits(id,article_id,created_by,base_version,title,attributed_author_name,body,rights_status,status) VALUES('e','pub','m',1,'T','A','B','own','submitted')");
+  for(const [id,role] of [['m','moderator'],['a','admin'],['s','superuser']]){
+    const seen=(await listReviewQueue(db,{id,username:id,role})).length+(await listEditQueue(db,id,role)).length;
+    const {awaitingReview,inReview}=await loadStaffOverview(db,id);
+    assert.equal(awaitingReview+inReview,seen,role);
+  }
+  assert.equal((await loadStaffOverview(db,'m')).awaitingReview,2);
+  assert.equal((await loadStaffOverview(db,'s')).awaitingReview,4);
 });
 test('audit accessible only to administrators and omits emails and request contact',async t=>{
   const db=await fixture(t);

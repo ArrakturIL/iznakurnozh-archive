@@ -3,7 +3,7 @@
 ---
 <script>
   import {canonicalMediaBody} from '../lib/media';
-  import {editorNavigationWarning,requestEditorJson} from '../lib/editor-client';
+  import {editedBeforeReady,editorNavigationWarning,requestEditorJson} from '../lib/editor-client';
   interface SavedArticle {
     id: string;
     version: number;
@@ -34,7 +34,14 @@
         submit.disabled=pending||!articleId||!version;
         warnOnLeave(pending);
       };
-      form.addEventListener('media:state',syncSubmit);
+      // A save pressed while illustrations load is kept and carried out when they are done.
+      let saveQueued=false;
+      form.addEventListener('media:state',()=>{
+        syncSubmit();
+        if(!saveQueued||mediaBusy())return;
+        saveQueued=false;
+        saveDraft().catch(() => { /* message already shown in the status line */ });
+      });
 
       async function send(url: string, method: 'POST' | 'PATCH', value: object, retry: string): Promise<SavedArticle> {
         const {response,result}=await requestEditorJson<{error?:string;article?:SavedArticle}>(url, {
@@ -122,7 +129,12 @@
       };
       form.addEventListener('submit', (event) => {
         event.preventDefault();
-        if (save.disabled||mediaBusy()) return;
+        if (save.disabled) return;
+        if (mediaBusy()) {
+          saveQueued=true;
+          status.textContent='Сохраним, как только загрузятся иллюстрации…';
+          return;
+        }
         saveDraft().catch(() => { /* message already shown in the status line */ });
       });
       // Used by the illustrations panel to re-save the text after it swaps temporary image marks for real ones.
@@ -151,6 +163,7 @@
           submit.focus({preventScroll:true});
         }
       });
+      if(editedBeforeReady(form,canonicalMediaBody)){inputRevision++;dirty=true;status.textContent='Есть несохранённые изменения';}
       syncSubmit();
     });
   }

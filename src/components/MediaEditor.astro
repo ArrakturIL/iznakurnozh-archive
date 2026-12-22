@@ -243,7 +243,12 @@ function bindMedia(){
       status.textContent=failed.length?'Часть иллюстраций не сохранилась: '+failed.join('; '):'Иллюстрации сохранены вместе с черновиком.';
     }
     editor.addEventListener('article:saved',()=>{void perform(async()=>{
-      if(entries.some(x=>x.pending))await flushPending();else await refresh();
+      if(entries.some(x=>x.pending))await flushPending();
+      else{
+        // Saving again after a failed file is the author's decision to go on without it.
+        if(failedUpload){failedUpload=false;status.textContent='';}
+        await refresh();
+      }
     });});
     body.addEventListener('input',()=>{if(!busy)render();});
 
@@ -280,7 +285,7 @@ function bindMedia(){
         status.textContent=(added?'Добавлено: '+countLabel(added,['иллюстрация','иллюстрации','иллюстраций'])+'. ':'')
           +(added&&!saved_()?'Сохранение на сайте — вместе с черновиком. ':'')
           +(skipped?'Не добавлено: '+countLabel(skipped,['иллюстрация','иллюстрации','иллюстраций'])+' (максимум '+max+'). ':'')
-          +(failed.length?'Не получилось — '+failed.join('; '):'');
+          +(failed.length?'Не получилось — '+failed.join('; ')+(/[.!?]$/.test(failed.at(-1)??'')?'':'.')+(saved_()?' Чтобы отправить материал без этого, сохрани черновик ещё раз.':''):'');
       }).finally(()=>{input.value='';});
     });
     render();void perform(refresh);

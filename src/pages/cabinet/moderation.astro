@@ -53,7 +53,7 @@ const done = Astro.url.searchParams.get('done');
     <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / На проверке</div>
     <header class="account-head"><h1 class="account-title">На проверке</h1><p class="account-intro">Прочитай материал, проверь права и выбери решение.</p></header>
     {!allowed || unavailable ? <AccessState title="Доступ ограничен" type={unavailable?'unavailable':'restricted'} description={unavailable?'Сервис временно недоступен.':'Раздел доступен сотрудникам редакции.'}/> : <>
-      {done && ['approved','changes_requested','rejected'].includes(done) && <p class="account-note" role="status">Решение сохранено. Следующий материал уже в очереди.</p>}
+      {done && ['approved','changes_requested','rejected'].includes(done) && <p class="account-note" role="status">Решение сохранено.{queue.length>0&&' Следующий материал уже в очереди.'}</p>}
       {queue.length ? <div class={'cabinet-master-detail'+(mobileDetail?' cabinet-master-detail--selected':'')}>
         <nav class="cabinet-master-detail__list" aria-label="Материалы в очереди">
           <h2>Ожидают решения · {queue.length}</h2>

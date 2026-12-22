@@ -56,7 +56,7 @@ function pageUrl(n: number) {
         <details class="archive-search__extra" data-archive-extra data-active={!!Astro.url.searchParams.get('year')||dateBy==='original'||Astro.url.searchParams.get('sort')==='old'?'true':'false'} open>
           <summary>Ещё: год оригинала и сортировка</summary>
           <div class="archive-search__filters">
-            <Field id="live-year" label="Год оригинала" hint="Четыре цифры. Если дата оригинала неизвестна, используется год поступления в архив." name="year" type="text" inputmode="numeric" value={Astro.url.searchParams.get('year')??''} error={invalidYear ? 'Укажи год четырьмя цифрами.' : undefined} placeholder="2026"/>
+            <Field id="live-year" label="Год оригинала" hint="Четыре цифры. Если дата оригинала неизвестна, используется год поступления в архив." name="year" type="text" inputmode="numeric" value={Astro.url.searchParams.get('year')??''} error={invalidYear ? 'Укажите год четырьмя цифрами.' : undefined} placeholder="2026"/>
             <SegmentedControl id="live-date" label="Сортировать по" name="date" value={dateBy} options={[{value:'intake',label:'Дате поступления'},{value:'original',label:'Дате оригинала'}]}/>
             <SegmentedControl id="live-sort" label="Порядок" name="sort" value={Astro.url.searchParams.get('sort')==='old'?'old':'new'} options={[{value:'new',label:'Сначала новые'},{value:'old',label:'Сначала старые'}]}/>
           </div>
@@ -64,7 +64,7 @@ function pageUrl(n: number) {
         <SearchSubmit/>
       </form>
       <section id="archive-results" tabindex="-1" aria-label="Результаты поиска" aria-describedby="archive-results-summary">
-        {invalidYear ? <p id="archive-results-summary" role="status" class="result-line">Исправь год, чтобы показать результаты.</p> : (
+        {invalidYear ? <p id="archive-results-summary" role="status" class="result-line">Исправьте год, чтобы показать результаты.</p> : (
           <>
             <p id="archive-results-summary" class="result-line" role="status">Публикаций найдено: {total}{pages > 1 ? ` · страница ${page} из ${pages}` : ''}</p>
             <div class="archive-card-grid">
@@ -76,7 +76,7 @@ function pageUrl(n: number) {
             {!articles.length && (filtered
               ? <EmptyState
                   title={invalidRubric ? 'Рубрика не найдена.' : emptyRubric ? 'В этой рубрике пока нет материалов.' : 'Ничего не найдено.'}
-                  description={emptyRubric ? 'Выбери другую рубрику или вернись ко всему архиву.' : invalidRubric ? 'Выбери рубрику из списка или сбрось фильтры.' : 'Попробуй изменить условия поиска или вернись ко всему архиву.'}>
+                  description={emptyRubric ? 'Выберите другую рубрику или вернитесь ко всему архиву.' : invalidRubric ? 'Выберите рубрику из списка или сбросьте фильтры.' : 'Попробуйте изменить условия поиска или вернитесь ко всему архиву.'}>
                   <Button href="/archive" variant="secondary">{emptyRubric ? 'Весь архив' : 'Сбросить фильтры'}</Button>
                 </EmptyState>
               : <EmptyState title="Пока нет опубликованных материалов." description="Здесь появятся материалы, опубликованные редакцией."/>)}

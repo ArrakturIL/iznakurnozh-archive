@@ -70,6 +70,7 @@ test('unsaved site page survives cancelled navigation and retries a broken respo
  await page.getByRole('link',{name:'Править',exact:true}).click();
  const title=page.locator('#page-title'),exit=page.locator('.account-crumbs a[href="/cabinet/pages"]');
  const save=page.getByRole('button',{name:'Сохранить страницу'}),status=page.locator('[data-page-status]');
+ await expect(page.locator('[data-page-editor][data-bound=true]')).toHaveCount(1);
  await title.fill('Черновик страницы не должен исчезнуть');
  const deniedExit=page.waitForEvent('dialog',{timeout:3500}).then(async d=>{expect(d.type()).toBe('beforeunload');await d.dismiss();});
  await Promise.all([deniedExit,exit.click({noWaitAfter:true})]);
@@ -132,4 +133,22 @@ test('home «О проекте» block is edited from the cabinet and reverts to
   await expect(page.locator('[data-page-status]')).toHaveText('Сохранено · версия 3');
   await g.goto('/');await expect(block).toHaveText(original);
  }finally{await guest.close();}
+});
+
+for(const [name,path,field,session] of [
+ ['site page','/cabinet/pages/about','#page-title','MEDIA_TEST_STAFF_SESSION'],
+ ['article','/cabinet/new','#article-title','STAMP_TEST_SESSION'],
+] as const)test('text typed before the editor script loads still counts as unsaved: '+name,async({page,context})=>{
+ const origin='https://localhost:4322';
+ await context.addCookies([{name:'__Host-izna_session',value:process.env[session]!,url:origin,secure:true,httpOnly:true}]);
+ let release!:()=>void;const held=new Promise<void>(resolve=>{release=resolve;});
+ await page.route('**/src/lib/editor-client.ts*',async route=>{await held;await route.continue();});
+ await page.goto(path,{waitUntil:'commit'});
+ await page.locator(field).fill('Набрано до загрузки скрипта');
+ release();
+ await expect(page.locator('[data-bound=true][data-page-editor],[data-article-ready=true]')).toHaveCount(1);
+ if(name==='article')await expect(page.locator('[data-article-status]')).toHaveText('Есть несохранённые изменения');
+ const left=page.waitForEvent('dialog',{timeout:3500}).then(async d=>{expect(d.type()).toBe('beforeunload');await d.dismiss();});
+ await Promise.all([left,page.locator('.account-crumbs a').first().click({noWaitAfter:true})]);
+ await expect(page.locator(field)).toHaveValue('Набрано до загрузки скрипта');
 });

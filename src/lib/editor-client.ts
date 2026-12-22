@@ -11,6 +11,24 @@ export function editorNavigationWarning() {
   };
 }
 
+// On a slow connection the author can type (or the browser can restore a form)
+// before the editor script runs. Compare the fields with what the server sent.
+export function editedBeforeReady(form: HTMLFormElement, normalize = (value: string) => value) {
+  return [...form.elements].some((control) => {
+    if (control instanceof HTMLTextAreaElement) {
+      return Boolean(control.name) && normalize(control.value) !== normalize(control.defaultValue);
+    }
+    if (control instanceof HTMLSelectElement) {
+      const initial = Math.max(0, [...control.options].findIndex((option) => option.defaultSelected));
+      return Boolean(control.name) && control.selectedIndex !== initial;
+    }
+    if (!(control instanceof HTMLInputElement) || !control.name || control.type === 'file') return false;
+    return control.type === 'radio' || control.type === 'checkbox'
+      ? control.checked !== control.defaultChecked
+      : control.value !== control.defaultValue;
+  });
+}
+
 export async function requestEditorJson<T extends object>(
   url: string, init: RequestInit, retry: string,
 ): Promise<{ response: Response; result: T }> {

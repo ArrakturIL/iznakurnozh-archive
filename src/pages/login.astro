@@ -24,7 +24,7 @@ const enabled = authEnabled();
         <div class="terminal__bar"><span class="terminal__lamp terminal__lamp--g" aria-hidden="true"></span><span class="terminal__lamp" aria-hidden="true"></span><span class="terminal__lamp terminal__lamp--r" aria-hidden="true"></span><span>ЭВМ «АЛДАН» · ПРОВЕРКА ПРОПУСКА</span></div>
         <div class="account-panel__top"><span>Удостоверение личности</span><span>Авторизация</span></div>
         <h2 id="sign-in-heading" class="account-panel__title">Проверка пропуска</h2>
-        <p class="account-note account-note--important" role="status">{enabled ? 'Введите логин и пароль, чтобы войти.' : 'Вход сейчас недоступен. Попробуй позже.'}</p>
+        <p class="account-note account-note--important" role="status">{enabled ? 'Введите логин и пароль, чтобы войти.' : 'Вход сейчас недоступен. Попробуйте позже.'}</p>
         <form class="account-fields" data-auth-api="/api/auth/login" onsubmit="return false" autocomplete="on">
           <div class="account-field">
             <label class="account-field__label" for="login-username">Логин (обязательно)</label>

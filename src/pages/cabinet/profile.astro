@@ -86,7 +86,7 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
 </div>
 <div class="account-field profile-card__wide">
 <FieldLabel class="account-field__label" for="profile-slug" label="Адрес страницы" required/>
-<div class="profile-affix"><span class="profile-affix__prefix" aria-hidden="true">/authors/</span><input class="ui-field__control account-field__input profile-affix__input" id="profile-slug" name="slug" type="text" minlength="3" maxlength="40" pattern="[a-z0-9][a-z0-9-]{1,38}[a-z0-9]" required value={profile.slug} autocomplete="off" spellcheck="false" aria-describedby="profile-slug-error"/></div><FieldError id="profile-slug-error" hidden/>
+<div class="profile-affix"><span class="profile-affix__prefix" aria-hidden="true">/authors/</span><input class="ui-field__control account-field__input profile-affix__input" id="profile-slug" name="slug" type="text" minlength="3" maxlength="40" pattern={'[a-z0-9][a-z0-9\\-]{1,38}[a-z0-9]'} title="Адрес: 3–40 латинских букв, цифр и дефисов." required value={profile.slug} autocomplete="off" spellcheck="false" aria-describedby="profile-slug-error"/></div><FieldError id="profile-slug-error" hidden/>
 <p class="account-field__hint">Латиница, цифры, дефис. Менять можно раз в 30 дней — старый адрес перенаправит на новый.</p>
 </div>
 </div>

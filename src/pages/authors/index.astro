@@ -49,7 +49,7 @@ const visible=authors.filter(author=>authorMatches(author.name,query,letter)).le
       <div class="authors-browse__body">
       <p class="authors-browse__count" data-author-count role="status">{countLabel(visible,authorForms)}</p>
       <div class="authors-browse__empty" data-author-empty hidden={visible>0}>
-        <EmptyState title="Участники не найдены" description="Попробуй другое имя, букву или фильтр."/>
+        <EmptyState title="Участники не найдены" description="Попробуйте другое имя, букву или фильтр."/>
       </div>
       <ul class="author-grid" aria-label="Список участников">{authors.map((author,i)=>
       <li id={'authors-card-'+i} data-author-name={author.name} hidden={!authorMatches(author.name,query,letter)}>

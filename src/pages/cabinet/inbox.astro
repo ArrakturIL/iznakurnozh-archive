@@ -70,7 +70,7 @@ const preview=(m:ContactMessage)=>m.body.replace(/\s+/g,' ').slice(0,90)+(m.body
     </form>
   </dialog>
   <style>
-    .inbox-item__preview{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+    .inbox-item__preview{color:var(--muted);font-size:var(--text-xs);overflow-wrap:anywhere}
     .inbox-dot{color:var(--accent);margin-inline-end:6px;font-size:10px;vertical-align:2px}
     .inbox-unread{color:var(--accent)}
     .inbox-body{white-space:pre-wrap;overflow-wrap:anywhere}

@@ -68,7 +68,7 @@ test('archive explains invalid years and empty rubrics, then restores filtered r
   await page.goto('/archive?year=20xy');
   const year=page.getByRole('textbox',{name:'Год оригинала'});
   await expect(year).toHaveAttribute('aria-invalid','true');
-  await expect(page.getByText('Укажи год четырьмя цифрами.')).toBeVisible();
+  await expect(page.getByText('Укажите год четырьмя цифрами.')).toBeVisible();
   await expect(page.getByText(/Публикаций найдено:/)).toHaveCount(0);
   await page.goto('/archive');
   await page.getByText('Ещё: год оригинала и сортировка').click();
@@ -76,7 +76,7 @@ test('archive explains invalid years and empty rubrics, then restores filtered r
   await page.getByRole('button',{name:'Искать'}).click();
   await expect(page).toHaveURL(url=>url.searchParams.get('year')==='20xy');
   await expect(year).toBeFocused();
-  await expect(year).toHaveAccessibleDescription(/Укажи год четырьмя цифрами/);
+  await expect(year).toHaveAccessibleDescription(/Укажите год четырьмя цифрами/);
   await page.goto('/archive/r/physics');
   await expect(page.getByRole('heading',{name:'В этой рубрике пока нет материалов.'})).toBeVisible();
   await expect(page.getByRole('link',{name:'Весь архив'})).toHaveAttribute('href','/archive');

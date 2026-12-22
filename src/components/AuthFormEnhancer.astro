@@ -39,7 +39,7 @@
             const name=result.field==='passwordConfirm'?'password_confirm':result.field;
             const input=Array.from(form.querySelectorAll<HTMLInputElement>('input[id]')).find(x=>x.name===name);
             const local=input&&document.getElementById(input.id+'-error');
-            if(input&&local){local.textContent=result.error??'Проверь это поле.';local.hidden=false;input.setAttribute('aria-invalid','true');input.focus();}
+            if(input&&local){local.textContent=result.error??'Проверьте это поле.';local.hidden=false;input.setAttribute('aria-invalid','true');input.focus();}
             else status.textContent=result.error??'Не удалось выполнить действие.';
             return;
           }

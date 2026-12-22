@@ -14,7 +14,7 @@
   --signal: #2F6B4F;
   --term-bg: #121614;
   --term-ink: #E2B04A;
-  --term-dim: #907E51;
+  --term-dim: #B8A36B;
   --color-focus: #2F5D8A;
   --control-border: #827660;
   --request-bg: var(--stamp);
@@ -37,7 +37,7 @@
   --signal: #E2B04A;
   --term-bg: #0B0E0C;
   --term-ink: #E2B04A;
-  --term-dim: #907E51;
+  --term-dim: #B8A36B;
   --color-focus: #8DB8E3;
   --control-border: #8C806A;
   --request-bg: var(--stamp);
@@ -68,7 +68,7 @@
 :root {
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
   --space-5: 24px; --space-6: 32px; --space-7: 48px; --space-8: 64px;
-  --text-xs: 12px; --text-sm: 14px; --text-md: 16px; --text-lg: 20px;
+  --text-xs: .875rem; --text-sm: .875rem; --text-md: 16px; --text-lg: 20px;
   --text-xl: 28px; --text-2xl: 40px;
   --type-brand: 400 var(--text-xl)/1.2 var(--f-mark);
   --type-display: 500 var(--text-2xl)/1.2 var(--f-sign);

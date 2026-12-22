@@ -4,11 +4,13 @@
 .post-card:hover{transform:translateY(-2px) rotate(-.6deg);box-shadow:0 6px 18px rgb(0 0 0 / .08)}
 .post-card:hover .post-card__title{color:var(--accent)}
 .post-card:focus-visible{outline:3px solid var(--color-focus);outline-offset:3px}
-.post-card__head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-3);font-family:var(--f-mono);font-size:var(--text-xs);color:var(--muted);padding-bottom:10px;border-bottom:2px solid var(--accent);margin-bottom:14px}
+.post-card__head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-1) var(--space-3);font-family:var(--f-mono);font-size:var(--text-xs);color:var(--muted);padding-bottom:10px;border-bottom:2px solid var(--accent);margin-bottom:14px}
 .post-card__title{font-family:var(--f-body);font-weight:700;font-size:22px;line-height:1.3;margin:0 0 10px;transition:color var(--m150) var(--ease-out)}
-.post-card__excerpt{font-size:var(--text-md);line-height:1.6;margin:0 0 var(--space-4);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.post-card__excerpt{font-size:var(--text-md);line-height:1.6;margin:0 0 var(--space-4);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+/* The ruled lines stay on the card, but never run through the letters. */
+.post-card__head,.post-card>small,.post-card__title,.post-card__excerpt{background:var(--surface)}
 .post-card__photo{position:relative;margin:0 0 14px;aspect-ratio:16/9;overflow:hidden;border-radius:4px;border:1px solid var(--line);background:var(--bg)}
 .post-card__photo img{display:block;width:100%;height:100%;object-fit:cover}
-.post-card__photos{position:absolute;right:8px;bottom:8px;padding:4px 8px;border-radius:3px;background:rgb(18 22 20 / .78);color:#efe6d2;font:600 12px/1 var(--f-mono);letter-spacing:.04em}
-.post-card__meta{font-family:var(--f-mono);font-size:13px;color:var(--muted);display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}
+.post-card__photos{position:absolute;right:8px;bottom:8px;padding:4px 8px;border-radius:3px;background:rgb(18 22 20 / .78);color:#efe6d2;font:600 var(--text-xs)/1 var(--f-mono);letter-spacing:.04em}
+.post-card__meta{font-family:var(--f-mono);font-size:var(--text-xs);color:var(--muted);display:flex;gap:var(--space-2);flex-wrap:wrap;align-items:center}
 @media (prefers-reduced-motion:reduce){.post-card{animation:none}.post-card:hover{transform:none}}

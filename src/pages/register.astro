@@ -25,7 +25,7 @@ const enabled = authEnabled();
         <div class="terminal__bar"><span class="terminal__lamp terminal__lamp--g" aria-hidden="true"></span><span class="terminal__lamp" aria-hidden="true"></span><span class="terminal__lamp terminal__lamp--r" aria-hidden="true"></span><span>ЭВМ «АЛДАН» · РЕГИСТРАЦИЯ ПРОПУСКА</span></div>
         <div class="account-panel__top"><span>Личное дело</span><span>Новый автор</span></div>
         <h2 id="register-heading" class="account-panel__title">Заполнить анкету</h2>
-        <p class="account-note account-note--important" role="status">{enabled ? 'Укажи логин, электронную почту и пароль. После регистрации откроется личный кабинет.' : 'Регистрация сейчас недоступна. Попробуй позже.'}</p>
+        <p class="account-note account-note--important" role="status">{enabled ? 'Укажите логин, электронную почту и пароль. После регистрации откроется личный кабинет.' : 'Регистрация сейчас недоступна. Попробуйте позже.'}</p>
         <form class="account-fields" data-auth-api="/api/auth/register" data-auth-registration-enabled={String(enabled)} method="post" action="/api/auth/register" onsubmit="return false" autocomplete="on">
           {enabled && <p class="account-note" data-auth-readiness>Если форма не загрузилась, обновите страницу и убедитесь, что JavaScript включён. Регистрация недоступна, пока форма не готова.</p>}
           <fieldset class="account-fields registration-controls" data-auth-registration-controls disabled={enabled}>

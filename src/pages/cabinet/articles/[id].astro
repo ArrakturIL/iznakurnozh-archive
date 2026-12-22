@@ -66,7 +66,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
 ---
 <CabinetLayout account={account} title="Карточка материала — Изнакурнож">
  <div class="account-shell account-shell--stack">
-   <div class="account-crumbs"><a href="/cabinet">Мои материалы</a> / Карточка</div>
+   <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Карточка</div>
    {!article||unavailable?<AccessState heading="h1" title="Материал недоступен" type={unavailable?'unavailable':'restricted'} description={unavailable?'Сервис временно недоступен.':'Проверь вход и права доступа.'}/>:<>
      <header class="account-head"><h1 class="account-title">{article.title}</h1><p><StatusChip status={article.status}/> · Обновлено {date(article.updatedAt)}</p></header>
      {article.status==='hidden'&&<p class="account-note account-note--important" role="status">Материал скрыт от посетителей, но сохранён в архиве. Автор и редакция могут ознакомиться с ним.</p>}

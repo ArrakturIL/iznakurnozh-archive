@@ -29,3 +29,12 @@ export function formatLastSeen(value: string | null, now = new Date()): string |
 export function formatLastSeenExact(value: string): string {
  return formatRuDate(value) + ', ' + clock.format(new Date(value)) + ' UTC';
 }
+
+const eventTime = new Intl.DateTimeFormat('ru-RU', {
+ timeZone:'Asia/Jerusalem', day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit',
+});
+/** Moment of an editorial action, in the editors' time zone: the same on every cabinet page. */
+export function formatEventTime(value: string): string {
+ const date = new Date(value);
+ return Number.isNaN(date.getTime()) ? 'Дата неизвестна' : eventTime.format(date);
+}
