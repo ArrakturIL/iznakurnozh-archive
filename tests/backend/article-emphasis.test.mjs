@@ -41,3 +41,9 @@ test('nothing but the marks is lost',()=>{
 test('card excerpt shows no paired marks either',()=>{
  assert.equal(excerptText('**Phase II: **дальнейшее и ***важное***, 10**38'),'Phase II: дальнейшее и важное, 10**38');
 });
+test('a link written as [address](same address) is one link and leads to the target',()=>{
+ const href='https://www.youtube.com/watch?v=N0TTsj2IujI';
+ assert.equal(show('Видео ['+href+']('+href+').'),'Видео ['+href+'].');
+ assert.equal(show('[https://example.org/a](https://example.org/a_(b)?x=1), да'),'[https://example.org/a_(b)?x=1], да');
+ same('[подпись](не адрес)');
+});

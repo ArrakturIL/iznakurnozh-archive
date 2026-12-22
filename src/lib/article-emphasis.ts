@@ -40,5 +40,7 @@ export function emphasisRuns(text:string):EmphasisRun[]{
   });
   return runs;
 }
-export const articleRichParts=(text:string)=>emphasisRuns(text).map(({text,strong,em})=>({strong,em,parts:articleInlineParts(text)}));
+// «[address](address)» is how the exports write a bare link; the second one is where it leads.
+const addressLink=/\[https?:\/\/[^\s\]]+\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/giu;
+export const articleRichParts=(text:string)=>emphasisRuns(text.replace(addressLink,'$1')).map(({text,strong,em})=>({strong,em,parts:articleInlineParts(text)}));
 export const withoutEmphasis=(text:string)=>emphasisRuns(text).map(run=>run.text).join('');
