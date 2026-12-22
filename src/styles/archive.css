@@ -14,7 +14,6 @@ a:hover{color:inherit}
 .archive-search__extra summary:focus-visible{outline:2px solid var(--color-focus);outline-offset:2px}
 .archive-search__filters{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2)}
 .archive-search .ui-search-submit{grid-row:1;grid-column:2}
-.archive-folder .post-card__excerpt{line-height:1.6;background-size:100% 1.6em}
 .archive-folder .ui-folder__tabs{display:block}
 .archive-rubrics__tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr));gap:var(--space-1)}
 .archive-rubrics summary{cursor:pointer;min-height:44px;padding:var(--space-3);font:var(--type-meta);color:var(--ink)}

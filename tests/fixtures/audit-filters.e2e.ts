@@ -4,7 +4,7 @@ import {join} from 'node:path';
 
 test('phone: find old history by categories and a name without knowing the login',async({page,context,browser,browserName})=>{
   test.setTimeout(90000);
-  const db=createClient({url:process.env.STAMP_TEST_DB!});
+  const db=createClient({url:process.env.STAMP_TEST_DB!,timeout:5000});
   try{
     const seed=Array.from({length:20},(_,i)=>({
       id:'audit-demo-'+i,name:i===19?'Рябина':'Агент '+String(i+1).padStart(2,'0'),

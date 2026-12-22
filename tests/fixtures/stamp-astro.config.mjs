@@ -14,8 +14,9 @@ export default defineConfig({
       return `import {createClient} from '@libsql/client';
         const url=process.env.STAMP_TEST_DB;
         if(!url?.startsWith('file:'))throw new Error('Local test database required');
+        // The tests write to the same file: wait for a lock instead of failing at once with SQLITE_BUSY.
         let client;
-        export function database(){return client??=createClient({url});}
+        export function database(){return client??=createClient({url,timeout:5000});}
         export function authEnabled(){return true;}`;
     }
   }]}
