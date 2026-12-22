@@ -2,6 +2,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import type {Client} from '@libsql/client';
 import {AppealConflict,AppealDenied,AppealValidation} from './appeal-service.ts';
+import {authorNoticesReady} from './author-notices.ts';
 import {facebookAuthorsReady} from './facebook-authors.ts';
 
 export async function permanentlyDeleteArticle(
@@ -24,6 +25,7 @@ export async function permanentlyDeleteArticle(
     await tx.execute({sql:"DELETE FROM reviews WHERE article_id=?",args:[articleId]});
     await tx.execute({sql:"DELETE FROM provenance WHERE article_id=?",args:[articleId]});
     if(await facebookAuthorsReady(tx))await tx.execute({sql:"DELETE FROM author_claims WHERE article_id=?",args:[articleId]});
+    if(await authorNoticesReady(tx))await tx.execute({sql:"DELETE FROM article_notice_reads WHERE article_id=?",args:[articleId]});
     // Legal requests remain as separate restricted documents, but no longer link to a deleted article.
     await tx.execute({sql:"UPDATE removal_requests SET article_id=NULL WHERE article_id=?",args:[articleId]});
     // Keep the append-only audit trail without the old target identifier, description or body.

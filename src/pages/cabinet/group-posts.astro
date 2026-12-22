@@ -7,6 +7,7 @@ import Button from '../../components/Button/Button.astro';
 import TextLink from '../../components/TextLink/TextLink.astro';
 import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import {formatRuDate} from '../../lib/ru-date';
+import {countLabel} from '../../lib/plural.ru';
 import {authEnabled,database} from '../../server/db';
 import {getActiveAccount} from '../../server/account-service';
 import {sessionCookieValue} from '../../server/http';
@@ -26,6 +27,7 @@ if(authEnabled()){
   }catch{unavailable=true;Astro.response.status=503;}
 }
 if(!unavailable&&!account)return Astro.redirect('/login');
+const WAITING:[string,string,string]=['пост ждёт','поста ждут','постов ждут'];
 const date=(a:ClaimArticle)=>formatRuDate(a.sourceDate??a.publishedAt);
 const groups:{key:'pending'|'mine'|'notMine';title:string;lead:string;items:ClaimArticle[]}[]=overview?[
   {key:'pending',title:'Ждут ответа',lead:'Пока ответа нет, пост подписан именем из группы.',items:overview.pending},
@@ -34,30 +36,34 @@ const groups:{key:'pending'|'mine'|'notMine';title:string;lead:string;items:Clai
 ]:[];
 ---
 <CabinetLayout account={account} title="Посты из группы — Изнакурнож" description="Посты из группы, найденные по ссылке на профиль в Facebook.">
-  <div class="account-shell account-shell--stack">
+  <div class="account-shell account-shell--stack" data-group-posts>
     <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Посты из группы</div>
     <header class="account-head">
       <h1 class="account-title">Посты из группы</h1>
-      <p class="account-intro">Посты, перенесённые из группы в архив, подписаны именем автора из Facebook. Укажи ссылку на свой профиль: сайт найдёт посты с той же ссылкой, а ты отметишь, какие из них твои.</p>
+      <p class="account-intro">Посты, перенесённые из группы в архив, подписаны именем автора из Facebook. {overview?.facebookUrl?'Твой профиль привязан: новые посты с ним появятся здесь сами, а ты отметишь, какие из них твои.':'Укажи ссылку на свой профиль: сайт найдёт посты с той же ссылкой, а ты отметишь, какие из них твои.'}</p>
     </header>
     {unavailable||!overview ? <AccessState title="Раздел временно недоступен" type="unavailable" description="Обнови страницу чуть позже."/> :
      !overview.ready ? <p class="account-note" role="status">Привязка постов из группы скоро заработает. Сейчас здесь ничего делать не нужно.</p> : <>
-    <section class="account-panel" aria-labelledby="group-link-heading">
+    {overview.facebookUrl ? <section class="account-panel group-posts__linked" aria-labelledby="group-linked-heading" data-group-linked>
+      <h2 class="group-posts__heading" id="group-linked-heading">Профиль Facebook привязан</h2>
+      <p class="account-field__hint" id="group-linked-hint">Кнопка отвяжет профиль, и можно будет указать другой. Посты, которые ты уже отметил как «Моё», останутся твоими.</p>
+      <Button aria-describedby="group-linked-hint"  variant="secondary" data-group-link-clear>Сбросить привязку</Button>
+      <FormStatus data-group-link-status/>
+    </section> : <section class="account-panel" aria-labelledby="group-link-heading">
       <h2 class="group-posts__heading" id="group-link-heading">Мой профиль в Facebook</h2>
       <form class="group-posts__link" data-group-link novalidate>
-        <Field id="group-facebook-url" name="facebook_url" label="Ссылка на профиль" type="url" inputmode="url" autocomplete="url" spellcheck="false" maxlength="300" optional
-          value={overview.facebookUrl??''} placeholder="https://www.facebook.com/имя"
+        <Field id="group-facebook-url" name="facebook_url" label="Ссылка на профиль" type="url" inputmode="url" autocomplete="url" spellcheck="false" maxlength="300"
+          placeholder="https://www.facebook.com/имя"
           hint="В Facebook открой свой профиль и нажми «Копировать ссылку». Подойдёт и ссылка из приложения, и прямой адрес из браузера. Ссылка не показывается на сайте."/>
         <div class="group-posts__actions">
-          <Button type="submit">{overview.facebookUrl?'Сохранить':'Найти мои посты'}</Button>
-          {overview.facebookUrl&&<Button variant="ghost" type="button" data-group-link-clear>Убрать ссылку</Button>}
+          <Button type="submit">Найти мои посты</Button>
           <FormStatus data-group-link-status/>
         </div>
       </form>
-    </section>
+    </section>}
     {overview.facebookUrl&&!overview.pending.length&&!overview.mine.length&&!overview.notMine.length&&
-      <EmptyState title="Постов с этим профилем пока нет" description="Если твои посты из группы появятся в архиве, они будут здесь. Проверь, что ссылка ведёт на твой личный профиль."/>}
-    {overview.pending.length>1&&<div class="group-posts__bulk"><p>{overview.pending.length} постов ждут ответа. Если все они твои, отметь разом.</p><Button variant="secondary" data-claim-all>Все мои</Button></div>}
+      <EmptyState title="Постов с этим профилем пока нет" description="Если твои посты из группы появятся в архиве, они будут здесь. Если привязан не тот профиль, сбрось привязку и укажи ссылку заново."/>}
+    {overview.pending.length>1&&<div class="group-posts__bulk"><p><span data-claim-bulk-count>{countLabel(overview.pending.length,WAITING)}</span> ответа. Если все они твои, отметь разом.</p><Button variant="secondary" data-claim-all>Все мои</Button></div>}
     {groups.map(g=><section class="account-panel group-posts__group" aria-labelledby={'group-'+g.key} data-group={g.key} hidden={!g.items.length}>
       <h2 class="group-posts__heading" id={'group-'+g.key}>{g.title} <span class="group-posts__count" data-group-count>{g.items.length}</span></h2>
       <p class="account-field__hint">{g.lead}</p>
@@ -78,6 +84,8 @@ const groups:{key:'pending'|'mine'|'notMine';title:string;lead:string;items:Clai
   </div>
 </CabinetLayout>
 <script>
+  import {countLabel} from '../../lib/plural.ru';
+  import {navBadgeCount,setNavBadge} from '../../lib/nav-badge';
   const post=async(body:Record<string,unknown>,status:HTMLElement|null)=>{
     if(status){status.textContent='Сохраняю…';status.removeAttribute('data-error');}
     try{
@@ -91,44 +99,62 @@ const groups:{key:'pending'|'mine'|'notMine';title:string;lead:string;items:Clai
       return false;
     }
   };
-  const form=document.querySelector<HTMLFormElement>('[data-group-link]');
-  const input=document.querySelector<HTMLInputElement>('#group-facebook-url');
-  const linkStatus=document.querySelector<HTMLElement>('[data-group-link-status]');
-  const error=document.querySelector<HTMLElement>('#group-facebook-url-error');
-  const save=async(value:string)=>{
-    const buttons=form?.querySelectorAll('button')??[];buttons.forEach(b=>b.disabled=true);
-    if(error){error.hidden=true;error.textContent='';}input?.removeAttribute('aria-invalid');
-    const ok=await post({facebookUrl:value},linkStatus);
-    if(!ok){buttons.forEach(b=>b.disabled=false);if(error&&linkStatus){error.textContent=linkStatus.textContent??'';error.hidden=false;linkStatus.textContent='';}input?.setAttribute('aria-invalid','true');input?.focus();}
-  };
-  form?.addEventListener('submit',e=>{e.preventDefault();void save(input?.value??'');});
-  document.querySelector('[data-group-link-clear]')?.addEventListener('click',()=>void save(''));
-  const claimStatus=document.querySelector<HTMLElement>('[data-claim-status]');
-  const decide=async(id:string,decision:string)=>{
-    const r=await fetch('/api/profile/group-posts',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({articleId:id,decision})});
-    const data=await r.json().catch(()=>({}));
-    if(!r.ok)throw new Error(typeof data.error==='string'?data.error:'Не удалось сохранить. Попробуй ещё раз.');
-  };
-  const section=(key:string)=>document.querySelector<HTMLElement>(`[data-group="${key}"]`);
-  const recount=()=>{for(const sec of document.querySelectorAll<HTMLElement>('[data-group]')){const n=sec.querySelectorAll('[data-claim-item]').length;sec.querySelector('[data-group-count]')!.textContent=String(n);sec.hidden=!n;}
-    const pending=section('pending')?.querySelectorAll('[data-claim-item]').length??0;const bulk=document.querySelector<HTMLElement>('.group-posts__bulk');if(bulk&&pending<2)bulk.hidden=true;};
-  const move=(row:HTMLElement,decision:string)=>{
-    const target=section(decision==='mine'?'mine':'notMine');
-    target?.querySelector('ul')?.prepend(row);
-    for(const b of row.querySelectorAll<HTMLButtonElement>('[data-claim]')){b.hidden=b.dataset.decision===decision;b.disabled=false;}
-    recount();
-  };
-  for(const button of document.querySelectorAll<HTMLButtonElement>('[data-claim]'))button.addEventListener('click',async()=>{
-    const row=button.closest<HTMLElement>('[data-claim-item]')!;const all=row.querySelectorAll('button');all.forEach(b=>b.disabled=true);
-    if(claimStatus){claimStatus.textContent='Сохраняю…';claimStatus.removeAttribute('data-error');}
-    try{await decide(button.dataset.claim!,button.dataset.decision!);move(row,button.dataset.decision!);if(claimStatus)claimStatus.textContent=button.dataset.decision==='mine'?'Отмечено: моё.':'Отмечено: не моё.';}
-    catch(e){all.forEach(b=>b.disabled=false);if(claimStatus){claimStatus.textContent=e instanceof Error?e.message:'Не удалось сохранить.';claimStatus.setAttribute('data-error','');}}
-  });
-  document.querySelector<HTMLButtonElement>('[data-claim-all]')?.addEventListener('click',async event=>{
-    const bulk=event.currentTarget as HTMLButtonElement;bulk.disabled=true;
-    const rows=[...(section('pending')?.querySelectorAll<HTMLElement>('[data-claim-item]')??[])];let done=0;
-    try{for(const row of rows){if(claimStatus)claimStatus.textContent=`Отмечаю ${done+1} из ${rows.length}…`;await decide(row.dataset.claimItem!,'mine');move(row,'mine');done++;}
-      if(claimStatus)claimStatus.textContent=`Отмечено как моё: ${done}.`;}
-    catch(e){bulk.disabled=false;if(claimStatus){claimStatus.textContent=(e instanceof Error?e.message:'Не удалось сохранить.')+` Отмечено: ${done}.`;claimStatus.setAttribute('data-error','');}}
-  });
+  // Astro runs this module once; every client-side visit brings fresh markup that needs its own listeners.
+  function bindGroupPosts(){
+    const root=document.querySelector<HTMLElement>('[data-group-posts]');
+    if(!root||root.dataset.bound==='true')return;
+    root.dataset.bound='true';
+    const form=document.querySelector<HTMLFormElement>('[data-group-link]');
+    const input=document.querySelector<HTMLInputElement>('#group-facebook-url');
+    const linkStatus=document.querySelector<HTMLElement>('[data-group-link-status]');
+    const error=document.querySelector<HTMLElement>('#group-facebook-url-error');
+    const save=async(value:string)=>{
+      const buttons=form?.querySelectorAll('button')??[];buttons.forEach(b=>b.disabled=true);
+      if(error){error.hidden=true;error.textContent='';}input?.removeAttribute('aria-invalid');
+      const ok=await post({facebookUrl:value},linkStatus);
+      if(!ok){buttons.forEach(b=>b.disabled=false);if(error&&linkStatus){error.textContent=linkStatus.textContent??'';error.hidden=false;linkStatus.textContent='';}input?.setAttribute('aria-invalid','true');input?.focus();}
+    };
+    form?.addEventListener('submit',e=>{
+      e.preventDefault();
+      const value=input?.value.trim()??'';
+      if(value){void save(value);return;}
+      if(error){error.textContent='Вставь ссылку на свой профиль в Facebook.';error.hidden=false;}
+      input?.setAttribute('aria-invalid','true');input?.focus();
+    });
+    document.querySelector<HTMLButtonElement>('[data-group-link-clear]')?.addEventListener('click',async event=>{
+      const button=event.currentTarget as HTMLButtonElement;button.disabled=true;
+      if(!await post({facebookUrl:''},linkStatus))button.disabled=false;
+    });
+    const claimStatus=document.querySelector<HTMLElement>('[data-claim-status]');
+    const decide=async(id:string,decision:string)=>{
+      const r=await fetch('/api/profile/group-posts',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({articleId:id,decision})});
+      const data=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(typeof data.error==='string'?data.error:'Не удалось сохранить. Попробуй ещё раз.');
+    };
+    const section=(key:string)=>document.querySelector<HTMLElement>(`[data-group="${key}"]`);
+    const recount=()=>{for(const sec of document.querySelectorAll<HTMLElement>('[data-group]')){const n=sec.querySelectorAll('[data-claim-item]').length;sec.querySelector('[data-group-count]')!.textContent=String(n);sec.hidden=!n;}
+      const pending=section('pending')?.querySelectorAll('[data-claim-item]').length??0;const bulk=document.querySelector<HTMLElement>('.group-posts__bulk');if(bulk){bulk.hidden=pending<2;bulk.querySelector('[data-claim-bulk-count]')!.textContent=countLabel(pending,['пост ждёт','поста ждут','постов ждут']);}};
+    const move=(row:HTMLElement,decision:string)=>{
+      const target=section(decision==='mine'?'mine':'notMine');
+      if(row.closest('[data-group="pending"]'))setNavBadge('claims',Math.max(0,navBadgeCount('claims')-1));
+      target?.querySelector('ul')?.prepend(row);
+      for(const b of row.querySelectorAll<HTMLButtonElement>('[data-claim]')){b.hidden=b.dataset.decision===decision;b.disabled=false;}
+      recount();
+    };
+    for(const button of document.querySelectorAll<HTMLButtonElement>('[data-claim]'))button.addEventListener('click',async()=>{
+      const row=button.closest<HTMLElement>('[data-claim-item]')!;const all=row.querySelectorAll('button');all.forEach(b=>b.disabled=true);
+      if(claimStatus){claimStatus.textContent='Сохраняю…';claimStatus.removeAttribute('data-error');}
+      try{await decide(button.dataset.claim!,button.dataset.decision!);move(row,button.dataset.decision!);if(claimStatus)claimStatus.textContent=button.dataset.decision==='mine'?'Отмечено: моё.':'Отмечено: не моё.';}
+      catch(e){all.forEach(b=>b.disabled=false);if(claimStatus){claimStatus.textContent=e instanceof Error?e.message:'Не удалось сохранить.';claimStatus.setAttribute('data-error','');}}
+    });
+    document.querySelector<HTMLButtonElement>('[data-claim-all]')?.addEventListener('click',async event=>{
+      const bulk=event.currentTarget as HTMLButtonElement;bulk.disabled=true;
+      const rows=[...(section('pending')?.querySelectorAll<HTMLElement>('[data-claim-item]')??[])];let done=0;
+      try{for(const row of rows){if(claimStatus)claimStatus.textContent=`Отмечаю ${done+1} из ${rows.length}…`;await decide(row.dataset.claimItem!,'mine');move(row,'mine');done++;}
+        if(claimStatus)claimStatus.textContent=`Отмечено как моё: ${done}.`;}
+      catch(e){bulk.disabled=false;if(claimStatus){claimStatus.textContent=(e instanceof Error?e.message:'Не удалось сохранить.')+` Отмечено: ${done}.`;claimStatus.setAttribute('data-error','');}}
+    });
+  }
+  document.addEventListener('astro:page-load',bindGroupPosts);
+  bindGroupPosts();
 </script>

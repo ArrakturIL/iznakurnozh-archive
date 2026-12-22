@@ -73,7 +73,7 @@ test('digits, Latin letters and punctuation use the site typefaces',async({brows
 });
 
 test('status tabs and menu tabs keep whole words',async({browser})=>{
- for(const [role,path,selector] of [['author','/cabinet','.cabinet-tabs .ui-folder-tab'],['owner','/cabinet/users','.cabinet-folders__tab']] as const)for(const width of [320,375]){
+ for(const [role,path,selector] of [['author','/cabinet','.cabinet-tabs .ui-folder-tab'],['owner','/cabinet/users','.cabinet-folders__tab .cabinet-folders__label']] as const)for(const width of [320,375]){
   const {context,page}=await open(browser,role,width);
   await visit(page,path);
   const lines=await page.locator(selector).evaluateAll(tabs=>tabs.map(tab=>{

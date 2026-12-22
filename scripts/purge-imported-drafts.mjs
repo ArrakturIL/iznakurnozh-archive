@@ -31,7 +31,7 @@ export async function purgeImportedDrafts(db,{apply}){
   const blocked=targets.filter(t=>!SAFE_STATUSES.has(t.status));
   if(blocked.length)throw Error(`Refusing: ${blocked.length} imported article(s) are published: ${blocked.map(b=>b.id).join(', ')}`);
   if(!apply||!targets.length){report.after=before;return report;}
-  const claims=await hasTable(db,'author_claims');
+  const claims=await hasTable(db,'author_claims'),notices=await hasTable(db,'article_notice_reads');
   const tx=await db.transaction('write');
   try{
     for(const {id} of targets){
@@ -41,6 +41,7 @@ export async function purgeImportedDrafts(db,{apply}){
       for(const table of ['media_files','article_appeals','article_revisions','reviews','provenance'])
         await tx.execute({sql:`DELETE FROM ${table} WHERE article_id=?`,args:[id]});
       if(claims)await tx.execute({sql:'DELETE FROM author_claims WHERE article_id=?',args:[id]});
+      if(notices)await tx.execute({sql:'DELETE FROM article_notice_reads WHERE article_id=?',args:[id]});
       await tx.execute({sql:'UPDATE removal_requests SET article_id=NULL WHERE article_id=?',args:[id]});
       await tx.execute({sql:"UPDATE audit_events SET target_id=?,description=NULL WHERE target_id=? AND target_type='article'",args:[hash(id),id]});
       const gone=await tx.execute({sql:'DELETE FROM articles WHERE id=?',args:[id]});

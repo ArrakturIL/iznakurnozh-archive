@@ -17,6 +17,8 @@ import EditActions from '../../../components/EditActions.astro';
 import {readArticleCase} from '../../../server/article-service';
 import {readArticleHistory} from '../../../server/article-history';
 import {listOwnAppeals,listAppealsForReview} from '../../../server/appeal-service';
+import DecisionSeen from '../../../components/DecisionSeen.astro';
+import {listAuthorNotices,type AuthorNotice} from '../../../server/author-notices';
 import {listRubrics} from '../../../server/public-articles';
 import {can} from '../../../server/roles';
 import {EVENT_LABELS,AUTHOR_DECISION_EVENTS} from '../../../lib/strings.ru';
@@ -28,6 +30,7 @@ let account=null;
 let article=null as Awaited<ReturnType<typeof readArticleCase>>;
 let events=[] as Awaited<ReturnType<typeof readArticleHistory>>;
 let appeals=[] as Awaited<ReturnType<typeof listOwnAppeals>>;
+let notice:AuthorNotice|undefined;
 let rubrics: Awaited<ReturnType<typeof listRubrics>> = [];
 let unavailable=false;
 let edit:ArticleEdit|null=null;
@@ -42,6 +45,8 @@ if(authEnabled()){
        media=await (['published','hidden','removed'].includes(article.status)?listPublishedMedia:listArticleMedia)(database(),id);
        edit=await getLatestEdit(database(),id);
        if (can(account.role,'article:review')) {rubrics=await listRubrics(database());if(edit&&['draft','submitted','under_review','changes_requested'].includes(edit.status))editMedia=await listEditMedia(database(),edit.editId);}
+       if(article.submitterId===account.id)try{notice=(await listAuthorNotices(database(),account.id)).find(item=>item.articleId===id);}
+         catch{/* Decision marks are optional. */}
        events=await readArticleHistory(database(),account.id,id);
        try { appeals=(account.role==='admin'||account.role==='superuser'
          ? await listAppealsForReview(database(),account.id)
@@ -65,6 +70,7 @@ const canAppeal=isAuthor&&!!article&&['hidden','rejected','changes_requested'].i
 const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 ---
 <CabinetLayout account={account} title="Карточка материала — Изнакурнож">
+ <DecisionSeen notice={notice}/>
  <div class="account-shell account-shell--stack">
    <div class="account-crumbs"><a href="/cabinet">Кабинет</a> / Карточка</div>
    {!article||unavailable?<AccessState heading="h1" title="Материал недоступен" type={unavailable?'unavailable':'restricted'} description={unavailable?'Сервис временно недоступен.':'Проверь вход и права доступа.'}/>:<>

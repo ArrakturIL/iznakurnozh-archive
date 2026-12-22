@@ -1,0 +1,17 @@
+---
+/** Round counter next to a cabinet link. `kind` names what is counted, so a page can refresh only its own badges. */
+import {badgeText,type BadgeKind,badgeLabel} from '../lib/nav-badge';
+interface Props { kind: BadgeKind; count: number }
+const {kind,count}=Astro.props;
+---
+<span class="nav-badge" data-nav-badge={kind} data-count={count} role="img"
+  aria-label={badgeLabel(kind,count)} hidden={count===0}>{badgeText(count)}</span>
+<style>
+  .nav-badge{
+    display:inline-block;min-inline-size:1.45em;margin-inline-start:.35em;padding-inline:.3em;
+    border-radius:1em;text-align:center;vertical-align:.07em;
+    font:700 14px/1.45 var(--f-body);font-variant-numeric:tabular-nums;
+    color:var(--bg);background:var(--accent)
+  }
+  .nav-badge[hidden]{display:none}
+</style>

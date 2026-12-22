@@ -11,6 +11,7 @@ import {appealArticle} from '../../src/server/appeal-service.ts';
 import {saveProfile} from '../../src/server/profile-service.ts';
 import {setFacebookLink} from '../../src/server/facebook-authors.ts';
 import {changeUserRole} from '../../src/server/role-service.ts';
+import {listAuthorNotices,markAuthorNoticesSeen} from '../../src/server/author-notices.ts';
 import {purgeTestAccount} from '../../scripts/purge-test-account.mjs';
 
 const AUTHOR='proverka-avtor',EDITOR='proverka-redaktor';
@@ -40,6 +41,8 @@ async function workThrough(db,author,editor){
  const sent=await submitArticle(db,author,draft.id,saved.version);
  await changeUserRole(db,'owner',editor,'user','moderator');
  await reviewArticle(db,editor,draft.id,sent.version,'rejected','Проверочный отказ');
+ await markAuthorNoticesSeen(db,author,draft.id,(await listAuthorNotices(db,author))[0].at);
+ assert.equal(await n(db,'SELECT count(*) n FROM article_notice_reads'),1);
  await appealArticle(db,author,draft.id,'Проверочное обжалование решения.',undefined);
  await saveProfile(db,author,{displayName:'Проверка',slug:'proverka-avtor',position:'',occupation:'',location:'',bio:'',links:[],avatar:{initials:'',color:'violet',emblem:'none'},showEmail:false,version:0});
  await setFacebookLink(db,author,'https://www.facebook.com/proverka.avtor');

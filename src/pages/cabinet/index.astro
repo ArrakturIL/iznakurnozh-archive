@@ -13,7 +13,9 @@ import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import { authEnabled, database } from '../../server/db';
 import { getActiveAccount } from '../../server/account-service';
-import { listOwnArticles } from '../../server/article-service';
+import { getOwnArticle, listOwnArticles } from '../../server/article-service';
+import { listAuthorNotices, type AuthorNotice } from '../../server/author-notices';
+import { DECISION_NOTICES } from '../../lib/decision-notices';
 import { sessionCookieValue } from '../../server/http';
 import { can } from '../../server/roles';
 import { loadStaffOverview } from '../../server/staff-dashboard';
@@ -28,6 +30,7 @@ let claimedPublications = [] as Awaited<ReturnType<typeof listClaimedPublication
 const edits=new Map<string,ArticleEdit|null>();
 let queueCount: number | null = null;
 let claimCount = 0;
+const notices = new Map<string,AuthorNotice>();
 let unavailable = false;
 const enabled = authEnabled();
 if(enabled){
@@ -35,6 +38,12 @@ if(enabled){
     account = await getActiveAccount(database(),sessionCookieValue(Astro.request));
     if(account) {
       ownArticles = await listOwnArticles(database(),account.id);
+      try {
+        for(const notice of await listAuthorNotices(database(),account.id))notices.set(notice.articleId,notice);
+        // The list is capped; a text with news must be on it, or its mark could never be cleared.
+        const listed=new Set(ownArticles.map(item=>item.id));
+        for(const id of notices.keys())if(!listed.has(id)){const item=await getOwnArticle(database(),account.id,id);if(item)ownArticles.push(item);}
+      } catch { /* Decision marks are optional. */ }
       claimedPublications = await listClaimedPublications(database(),account.id);
       try { claimCount = await countPendingClaims(database(),account.id); } catch { /* Group-post hint is optional. */ }
       for(const item of ownArticles)if(['published','hidden','removed'].includes(item.status))edits.set(item.id,await getLatestEdit(database(),item.id));
@@ -63,7 +72,7 @@ const materials = [
   ...ownArticles.map(item=>({...item,claimed:false as const})),
   ...claimedPublications.filter(item=>!submittedIds.has(item.id))
     .map(item=>({...item,claimed:true as const,status:'published'})),
-].sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||b.id.localeCompare(a.id));
+].sort((a,b)=>Number(notices.has(b.id))-Number(notices.has(a.id))||b.updatedAt.localeCompare(a.updatedAt)||b.id.localeCompare(a.id));
 const filtered = materials.filter(item=>filter.match(item.status));
 const dateLabel = (value:string|null) => value ? formatRuDate(value) : '—';
 // Only statuses that actually have materials get a tab (plus «Все» and the one currently open): no wall of «· 0» tabs.
@@ -90,7 +99,7 @@ const visibleCategories = counted.filter(category=>category.key==='all'||categor
             <td data-label="Изменено"><time datetime={item.updatedAt}>{dateLabel(item.updatedAt)}</time></td>
             <td data-label="Действие"><div class="cabinet-table__actions"><Button variant="ghost" size="sm" href={'/archive/p/'+encodeURIComponent(item.id)}>Открыть на сайте</Button></div></td>
           </tr>:<tr>
-            <td data-label="Название"><TextLink class="ui-text-link--target" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>{item.title}</TextLink>{item.status==='changes_requested' && item.changeRequestComment && <p class="account-field__hint">Замечание редакции: {item.changeRequestComment}</p>}</td>
+            <td data-label="Название"><TextLink class="ui-text-link--target" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>{item.title}</TextLink>{notices.has(item.id) && <p class="cabinet-decision-mark" data-decision-mark={item.id}>Новое: {DECISION_NOTICES[notices.get(item.id)!.event]}</p>}{item.status==='changes_requested' && item.changeRequestComment && <p class="account-field__hint">Замечание редакции: {item.changeRequestComment}</p>}</td>
             <td data-label="Статус"><StatusChip status={item.status}/></td>
             <td data-label="Изменено"><time datetime={item.updatedAt}>{dateLabel(item.updatedAt)}</time></td>
             <td data-label="Действие"><div class="cabinet-table__actions">{['draft','changes_requested'].includes(item.status) ? <Button variant="secondary" size="sm" href={'/cabinet/new?id='+encodeURIComponent(item.id)}>Редактировать</Button> : item.status==='published' ? <Button variant="ghost" size="sm" href={'/archive/p/'+encodeURIComponent(item.id)}>Открыть на сайте</Button> : ['submitted','under_review'].includes(item.status)?<TextLink class="ui-text-link--target" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>На проверке</TextLink>:<TextLink class="ui-text-link--target" href={'/cabinet/articles/'+encodeURIComponent(item.id)}>Просмотреть</TextLink>}{['published','submitted','under_review','hidden','removed'].includes(item.status)&&<EditActions article={item} edit={edits.get(item.id)} compact/>}</div></td>

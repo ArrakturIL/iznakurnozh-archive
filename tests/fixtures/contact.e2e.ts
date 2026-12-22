@@ -16,6 +16,12 @@ test('«Связь с нами»: guest writes from the footer, admin reads and 
   expect(await g.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   const send=g.getByRole('button',{name:'Отправить сообщение'});
   await expect(send).toBeEnabled();
+  // Leaving and returning by site links must not leave the form disabled.
+  await g.locator('.site-header').getByRole('link',{name:'О проекте'}).click();
+  await expect(g).toHaveURL(/\/about$/);
+  await g.locator('.site-footer').getByRole('link',{name:'Связь с нами'}).click();
+  await expect(g).toHaveURL(/\/contact$/);
+  await expect(send).toBeEnabled();
   await g.getByLabel('Сообщение').fill('мало');await send.click();
   await expect(g.locator('#c-body-error')).toContainText('от 10');
   await expect(g.getByLabel('Сообщение')).toHaveAttribute('aria-invalid','true');
@@ -31,32 +37,32 @@ test('«Связь с нами»: guest writes from the footer, admin reads and 
   await m.goto('/cabinet/inbox');await expect(m.getByText('Сообщения читают только администраторы.')).toBeVisible();
   expect((await moderator.request.post('/api/admin/contact',{headers:{origin},data:{id:'00000000-0000-0000-0000-000000000000',action:'read'}})).status()).toBe(403);
   await expect(m.getByRole('link',{name:'Сообщения',exact:true})).toHaveCount(0);
-  await expect(m.locator('[data-contact-badge]')).toHaveCount(0);
+  await expect(m.locator('[data-nav-badge=contact]')).toHaveCount(0);
 
   // The count is shared across admins, on both navigation variants.
   const ownerPage=await owner.newPage();
   await ownerPage.goto('/cabinet');
-  const ownerBadge=ownerPage.locator('.cabinet-nav__body [data-contact-badge]');
+  const ownerBadge=ownerPage.locator('.cabinet-nav__body [data-nav-badge=contact]');
   await expect(ownerBadge).toHaveText('1');
   await page.setViewportSize({width:1280,height:850});
   await page.goto('/cabinet');
-  await expect(page.locator('.cabinet-nav__body [data-contact-badge]')).toHaveText('1',{timeout:2000});
+  await expect(page.locator('.cabinet-nav__body [data-nav-badge=contact]')).toHaveText('1',{timeout:2000});
   if(process.env.INBOX_SHOTS)await page.screenshot({path:process.env.INBOX_SHOTS+'/inbox-1280.png',scale:'css',animations:'disabled',style:'.cat-intro,astro-dev-toolbar{visibility:hidden!important}'});
   await page.setViewportSize({width:375,height:800});
   const management=page.locator('[data-folder-tab="management"]');
-  await expect(management.locator('[data-contact-badge]')).toBeVisible();
+  await expect(management.locator('[data-nav-badge=tab]')).toBeVisible();
   await management.click();
   const mobileLink=page.locator('.cabinet-folders__link[href="/cabinet/inbox"]');
-  await expect(mobileLink.locator('[data-contact-badge]')).toHaveText('1');
+  await expect(mobileLink.locator('[data-nav-badge=contact]')).toHaveText('1');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   if(process.env.INBOX_SHOTS)await page.screenshot({path:process.env.INBOX_SHOTS+'/inbox-375.png',scale:'css',animations:'disabled',style:'.cat-intro,astro-dev-toolbar{visibility:hidden!important}'});
   await mobileLink.click();
   const mobileItem=page.locator('[data-inbox-item]').filter({hasText:'Читатель Тестов'});
   await expect(mobileItem).toHaveAttribute('data-unread','true');
-  await expect(management.locator('[data-contact-badge]')).toHaveText('1');
+  await expect(management.locator('[data-nav-badge=tab]')).toHaveText('1');
   await mobileItem.click();
   await expect(page.locator('[data-inbox-detail]')).not.toHaveAttribute('data-unread','true');
-  await expect(management.locator('[data-contact-badge]')).toBeHidden();
+  await expect(management.locator('[data-nav-badge=tab]')).toBeHidden();
   await ownerPage.reload();
   await expect(ownerBadge).toBeHidden();
   await page.setViewportSize({width:1280,height:850});

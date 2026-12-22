@@ -32,6 +32,8 @@
 .cabinet-table{width:100%;border-collapse:collapse;font:15px/1.5 var(--f-body);text-align:left}
 .cabinet-table th{font:var(--text-xs)/1.5 var(--f-mono);text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--line);padding:12px 8px}
 .cabinet-table td{border-bottom:1px solid var(--line);padding:14px 8px;vertical-align:middle}
+/* Unread editors' decision in the author's list. */
+.cabinet-decision-mark{margin:4px 0 0;color:var(--accent);font:700 var(--text-xs)/1.4 var(--f-body)}
 .cabinet-table td:first-child{min-width:9em;font-weight:600;overflow-wrap:anywhere}
 .cabinet-head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
 .cabinet-editor{display:grid;grid-template-columns:minmax(0,720px) minmax(200px,1fr);gap:24px;align-items:start}
@@ -175,7 +177,7 @@
 }
 .cabinet-folders__index{flex:none;color:var(--muted);font:12px/1.15 var(--f-mono);font-variant-numeric:tabular-nums;letter-spacing:0}
 .cabinet-folders__label{min-width:0;overflow-wrap:anywhere}
-.cabinet-folders__tab [data-contact-badge]{position:absolute;inset-block-start:-.45em;inset-inline-end:1px}
+.cabinet-folders__tab [data-nav-badge]{font-size:12px;position:absolute;inset-block-start:-.45em;inset-inline-end:1px}
 .cabinet-folders__tab[aria-expanded=true]{
   background:color-mix(in srgb,var(--kraft) 20%,var(--surface));
   border-bottom-color:transparent;box-shadow:inset 0 2px var(--accent);z-index:1
