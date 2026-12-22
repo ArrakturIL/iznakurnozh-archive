@@ -77,7 +77,12 @@ test('article links stay clickable and compact without altering figures or text'
  await expect(body.getByRole('link',{name:'Открыть ссылку · Wikipedia',exact:true})).toHaveAttribute('href','https://ru.wikipedia.org/wiki/Test');
  expect(await body.locator('.article-body__text').first().textContent()).toBe('Первый абзац.\nИсточник · example.org\nТакже: Открыть ссылку · Wikipedia.\nНовая строка: <strong>текст</strong>.');
  expect(await body.innerText()).not.toContain(href);
- await expect(body.locator('strong')).toHaveCount(0);
+ await expect(body.locator('.article-body__text').first().locator('strong')).toHaveCount(0);
+ // Asterisk marks become emphasis; a power written with asterisks stays as typed.
+ await expect(body.locator('strong')).toHaveText(['Миф: ']);
+ await expect(body.locator('em')).toHaveText(['кажется']);
+ expect(await body.locator('.article-body__text').nth(1).textContent()).toBe('Текст между рисунками.\nМиф: то, что кажется правдой, 10**38.');
+ expect(await body.locator('strong').evaluate(el=>getComputedStyle(el).fontWeight)).toBe('700');
  await expect(body.locator('a[data-figure]')).toHaveCount(5);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
  await page.route('https://example.org/**',route=>route.fulfill({body:'External target fixture'}));
