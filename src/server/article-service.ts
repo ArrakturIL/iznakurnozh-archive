@@ -31,6 +31,11 @@ export interface OwnArticle {
   changeRequestComment: string | null;
 }
 
+/** Longest text of an article, in characters. */
+export const ARTICLE_BODY_MAX = 200_000;
+/** JSON request with such a text: Cyrillic takes two bytes, rarer signs three, line breaks and quotes are escaped. */
+export const DRAFT_JSON_BYTES = ARTICLE_BODY_MAX * 4 + 16_384;
+
 export class ArticleValidationError extends Error {
   constructor(message = 'Проверь поля публикации.') { super(message); this.name = 'ArticleValidationError'; }
 }
@@ -69,7 +74,7 @@ export function validateDraft(input: DraftInput) {
   return {
     title: boundedText(input.title, 1, 250),
     author: boundedText(input.author, 1, 150),
-    body: boundedText(input.body, 1, 200_000),
+    body: boundedText(input.body, 1, ARTICLE_BODY_MAX),
     sourceUrl: validateOptionalUrl(input.sourceUrl),
     publishedAt: validateOptionalDate(input.publishedAt),
     rightsStatus: input.rightsStatus as OwnArticle['rightsStatus'],

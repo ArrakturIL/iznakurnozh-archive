@@ -8,8 +8,13 @@ import '../tokens/tokens.css';
 import '../tokens/reset.css';
 import '../tokens/typography.css';
 import '../styles/shell.css';
-interface Props { title: string; description?: string; canonicalPath?: string; clientNavigation?: boolean; }
+import {DEFAULT_SHARE_IMAGE,SITE_NAME,shareTitle,type SharePreview} from '../lib/share-preview';
+import {publicSiteOrigin} from '../server/public-site-origin';
+interface Props { title: string; description?: string; canonicalPath?: string; clientNavigation?: boolean; preview?: SharePreview; }
 const { title, clientNavigation = true, description = 'Архив текстов группы «Изнакурнож»' } = Astro.props;
+const origin = publicSiteOrigin(Astro.request,Astro.site);
+const shareType = Astro.props.preview?.type ?? 'website';
+const shareImage = Astro.props.preview?.image ?? DEFAULT_SHARE_IMAGE;
 ---
 <!doctype html>
 <html lang="ru" data-theme="light">
@@ -20,6 +25,19 @@ const { title, clientNavigation = true, description = 'Архив текстов
     <meta name="description" content={description} />
     <title>{title}</title>
     {Astro.props.canonicalPath && <link rel="canonical" href={new URL(Astro.props.canonicalPath,Astro.site ?? Astro.url.origin)}/>}
+    <meta property="og:site_name" content={SITE_NAME} />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:type" content={shareType} />
+    <meta property="og:title" content={shareTitle(title)} />
+    <meta property="og:description" content={description} />
+    {/* Only for a page with a canonical address: scrapers replace the sent link with og:url. */}
+    {Astro.props.canonicalPath && <meta property="og:url" content={new URL(Astro.props.canonicalPath,origin).href} />}
+    <meta property="og:image" content={new URL(shareImage.path,origin).href} />
+    <meta property="og:image:type" content={shareImage.type} />
+    <meta property="og:image:width" content={String(shareImage.width)} />
+    <meta property="og:image:height" content={String(shareImage.height)} />
+    <meta property="og:image:alt" content={shareImage.alt} />
+    <meta name="twitter:card" content="summary_large_image" />
     <script is:inline>
       (function () {
         var theme;

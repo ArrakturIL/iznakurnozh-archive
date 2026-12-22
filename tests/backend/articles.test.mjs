@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { createClient } from '@libsql/client';
 import {
   createDraft, getOwnArticle, listOwnArticles, updateDraft, submitArticle,
-  ArticleValidationError, DraftNotEditableError,
+  ArticleValidationError, DraftNotEditableError, ARTICLE_BODY_MAX, DRAFT_JSON_BYTES,
 } from '../../src/server/article-service.ts';
+import { readJsonObject } from '../../src/server/http.ts';
 
 const draft = (overrides = {}) => ({
   title: '  Архивная история  ',
@@ -113,4 +114,16 @@ test('last change request is readable only by its submitter, with actual updated
   assert.equal((await listOwnArticles(db,'other')).length,0);
   await db.execute({sql:"UPDATE articles SET status='submitted' WHERE id=?",args:[article.id]});
   assert.equal((await getOwnArticle(db,'owner',article.id)).changeRequestComment,null);
+});
+
+test('the longest allowed Cyrillic text passes the request limit and is saved', async t => {
+  const db = await fixture(t);
+  const body = 'Ж'.repeat(ARTICLE_BODY_MAX - 2000) + '\n"'.repeat(1000);
+  const request = new Request('https://archive.example/api/articles', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(draft({ body })),
+  });
+  const input = await readJsonObject(request, DRAFT_JSON_BYTES);
+  assert.ok(input);
+  assert.equal((await createDraft(db, 'owner', input)).body.length, ARTICLE_BODY_MAX);
+  await assert.rejects(() => createDraft(db, 'owner', draft({ body: 'Ж'.repeat(ARTICLE_BODY_MAX + 1) })), ArticleValidationError);
 });
