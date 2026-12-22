@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { getOwnArticle, updateDraft, ArticleValidationError, DraftNotEditableError, type DraftInput } from '../../../server/article-service';
+import { DRAFT_JSON_BYTES, getOwnArticle, updateDraft, ArticleValidationError, DraftNotEditableError, type DraftInput } from '../../../server/article-service';
 import { database } from '../../../server/db';
 import { jsonResult, readJsonObject, validWriteOrigin } from '../../../server/http';
 import { requireAccount } from '../../../server/require-account';
@@ -23,7 +23,7 @@ export const PATCH: APIRoute = async ({ request, params }) => {
   const account = await requireAccount(request);
   if (account instanceof Response) return account;
   if (!isId(params.id)) return jsonResult(404, { error: 'Публикация не найдена.' });
-  const input = await readJsonObject(request, 300_000);
+  const input = await readJsonObject(request, DRAFT_JSON_BYTES);
   if (!input) return jsonResult(400, { error: 'Неверный формат черновика.' });
   try {
     const article = await updateDraft(database(), account.id, params.id, input.version as number, input as unknown as DraftInput);

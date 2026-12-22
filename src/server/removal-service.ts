@@ -17,8 +17,10 @@ function normalizeUrl(value: unknown): string {
   if (typeof value !== 'string' || value.length > 2048) throw new RemovalValidationError();
   try {
     const url = new URL(value.trim());
-    if (url.protocol !== 'https:' || url.username || url.password || url.hash) throw new Error('bad url');
+    if (url.protocol !== 'https:' || url.username || url.password) throw new Error('bad url');
     if (!url.hostname.includes('.')) throw new Error('bad host');
+    // «…/archive/p/<id>#content» is the same text; the fragment must not cost the claimant the form.
+    url.hash = '';
     return url.toString();
   } catch { throw new RemovalValidationError('Укажите корректную ссылку HTTPS на текст.'); }
 }
@@ -130,7 +132,11 @@ export async function resolveRemoval(
           WHERE id=? AND status='published'`,
         args:[target],
       });
-      if (update.rowsAffected !== 1) throw new RemovalConflictError();
+      if (update.rowsAffected !== 1) {
+        // Another claim or an editor has already hidden it: the claim is still justified, so it can be granted.
+        const article=await tx.execute({sql:'SELECT status FROM articles WHERE id=?',args:[target]});
+        if (article.rows[0]?.status !== 'hidden') throw new RemovalConflictError();
+      }
     }
     const update=await tx.execute({
       sql:`UPDATE removal_requests SET status=?,resolved_by=?,resolved_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')

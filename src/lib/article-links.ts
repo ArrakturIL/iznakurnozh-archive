@@ -60,3 +60,36 @@ export function articleInlineParts(text:string):ArticleInline[]{
   if(cursor<text.length)parts.push({kind:'text',text:text.slice(cursor)});
   return parts;
 }
+
+export type ArticleTextPart = ArticleInline & {strong:boolean};
+
+// Imported posts keep Facebook's Markdown: «**слово**», often with a stray space inside the marks,
+// and «[адрес](тот же адрес)». Marks count only when a line has an even number of them;
+// «2**N», lone «***» separators and unpaired marks stay as written.
+const strongMark=/(?<!\*)\*{2,3}(?!\*)/gu;
+const insideWord=/[\p{L}\p{N}]/u;
+const linkOfItself=/\[(https?:\/\/[^\s\]]+)\]\(\1\)/giu;
+
+export function articleTextParts(text:string):ArticleTextPart[]{
+  const source=text.replace(linkOfItself,'$1');
+  const parts:ArticleTextPart[]=[];
+  let plain='';
+  const flush=()=>{for(const part of articleInlineParts(plain))parts.push({...part,strong:false});plain='';};
+  for(const line of source.split(/(?<=\n)/u)){
+    const marks=[...line.matchAll(strongMark)].filter(mark=>
+      !(insideWord.test(line[mark.index-1]??'')&&insideWord.test(line[mark.index+mark[0].length]??'')));
+    if(!marks.length||marks.length%2||/^[\s*]*$/u.test(line)){plain+=line;continue;}
+    let cursor=0;
+    for(let i=0;i<marks.length;i+=2){
+      const [open,close]=[marks[i],marks[i+1]];
+      const inner=line.slice(open.index+open[0].length,close.index);
+      plain+=line.slice(cursor,open.index);
+      if(inner.trim()){flush();for(const part of articleInlineParts(inner))parts.push({...part,strong:true});}
+      else plain+=inner;
+      cursor=close.index+close[0].length;
+    }
+    plain+=line.slice(cursor);
+  }
+  flush();
+  return parts;
+}

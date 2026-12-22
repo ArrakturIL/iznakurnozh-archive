@@ -3,13 +3,13 @@ import {database} from '../../../../server/db';
 import {requireAccount} from '../../../../server/require-account';
 import {jsonResult,readJsonObject,validWriteOrigin} from '../../../../server/http';
 import {openEdit,saveEdit,changeEditStatus,withdrawArticle,EditConflict} from '../../../../server/article-edits';
-import {ArticleValidationError,type DraftInput} from '../../../../server/article-service';
+import {ArticleValidationError,DRAFT_JSON_BYTES,type DraftInput} from '../../../../server/article-service';
 export const prerender=false;
 export const POST:APIRoute=async({request,params})=>{
  if(!validWriteOrigin(request))return jsonResult(403,{error:'Запрос отклонён.'});
  const account=await requireAccount(request);if(account instanceof Response)return account;
  const id=params.id;if(!id||! /^[a-f0-9-]{36}$/i.test(id))return jsonResult(404,{error:'Материал не найден.'});
- const data=await readJsonObject(request,300000);if(!data)return jsonResult(400,{error:'Неверные данные.'});
+ const data=await readJsonObject(request,DRAFT_JSON_BYTES);if(!data)return jsonResult(400,{error:'Неверные данные.'});
  try{
   const db=database();
   if(data.action==='open')return jsonResult(200,{article:await openEdit(db,account.id,id)});
