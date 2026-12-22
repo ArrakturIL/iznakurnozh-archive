@@ -18,6 +18,7 @@ test('first visit: the cat plays over the page, cannot be dismissed, never block
   await page.setViewportSize({ width: 1280, height: 860 });
   await page.goto('/');
   await expect(overlay(page)).toBeAttached({ timeout: 15_000 });
+  await expect(overlay(page)).toHaveAttribute('data-cat-phase','enter');
   expect(await page.evaluate(() => localStorage.getItem('iznakurnozh-cat-seen'))).not.toBeNull();
 
   // Clicks and keys go through to the page; the cat stays.
@@ -26,9 +27,13 @@ test('first visit: the cat plays over the page, cannot be dismissed, never block
   await page.keyboard.press('Escape');
   await expect(overlay(page)).toBeAttached();
 
+  // The cat sits, turns to the viewer and recognizes them before speaking.
+  for (const phase of ['sit','turn','recognize']) {
+    await expect(overlay(page)).toHaveAttribute('data-cat-phase', phase, { timeout: 12000 });
+  }
   // Greeting appears in the middle of the screen.
   await expect(bubble(page)).toHaveClass(/cat-intro__bubble--on/, { timeout: 20_000 });
-  await expect(bubble(page)).toHaveText(/Знакомое лицо/);
+  await expect(bubble(page)).toHaveText('Мнэ-э… Знакомое лицо. Проходите. Я, кажется, даже рад вас видеть.');
   const box = await bubble(page).boundingBox();
   expect(box).not.toBeNull();
   expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -38,6 +43,7 @@ test('first visit: the cat plays over the page, cannot be dismissed, never block
   expect(await centreHitsOverlay(page)).toBe(false);
 
   // Leaves by itself, and does not come back while the visitor keeps visiting.
+  await expect(overlay(page)).toHaveAttribute('data-cat-phase','exit',{timeout:16000});
   await expect(overlay(page)).toHaveCount(0, { timeout: 40_000 });
   await page.reload();
   await page.waitForLoadState('load');
@@ -74,12 +80,51 @@ test('phone: the cat fits the screen, adds no sideways scroll and the page still
   await expect(overlay(page)).toHaveCount(0, { timeout: 40_000 });
 });
 
-test('reduced motion: the cat sits still and greets, then fades out', async ({ browser }) => {
+test('reduced motion: no cat and no request for animation resources', async ({ browser }) => {
   const context = await browser.newContext({ baseURL: test.info().project.use.baseURL, reducedMotion: 'reduce', viewport: { width: 1280, height: 860 } });
   const page = await context.newPage();
+  const assets: string[] = [];
+  page.on('request', request => {
+    if (/\/cat-vasily(?:-live)?\//.test(new URL(request.url()).pathname)) assets.push(request.url());
+  });
   await page.goto('/');
-  await expect(overlay(page)).toHaveClass(/cat-intro--still/, { timeout: 15_000 });
-  await expect(bubble(page)).toHaveClass(/cat-intro__bubble--on/);
-  await expect(overlay(page)).toHaveCount(0, { timeout: 15_000 });
+  await page.waitForLoadState('networkidle');
+  await expect(overlay(page)).toHaveCount(0);
+  expect(assets).toEqual([]);
   await context.close();
+});
+
+for (const width of [375,1280]) {
+  test(`recording: complete animation at ${width}px`, async ({browser},info)=>{
+    const viewport={width,height:800};
+    const context=await browser.newContext({baseURL:info.project.use.baseURL,viewport,
+      colorScheme:'dark',recordVideo:{dir:info.outputDir,size:viewport}});
+    const page=await context.newPage();
+    const video=page.video()!;
+    try {
+      await page.goto('/');
+      await expect(overlay(page)).toHaveAttribute('data-cat-renderer',/^(mesh|canvas)$/,{timeout:15_000});
+      await expect(bubble(page)).toHaveClass(/cat-intro__bubble--on/,{timeout:20_000});
+      await expect(overlay(page)).toHaveCount(0,{timeout:35_000});
+    } finally {
+      await context.close();
+      await video.saveAs(info.outputPath(`vasily-${width}.webm`));
+    }
+  });
+}
+
+test('without WebGL the software mesh still advances through the turn and speaks',async({page})=>{
+  await page.setViewportSize({width:375,height:840});
+  await page.addInitScript(()=>{
+    const context=HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext=function(type:string,...args:unknown[]){
+      if(type==='webgl'||type==='webgl2'||type==='experimental-webgl')return null;
+      return Reflect.apply(context,this,[type,...args]);
+    } as typeof context;
+  });
+  await page.goto('/');
+  await expect(overlay(page)).toHaveAttribute('data-cat-renderer','canvas',{timeout:15_000});
+  await expect(overlay(page)).toHaveAttribute('data-cat-phase','turn',{timeout:20_000});
+  await expect(bubble(page)).toHaveClass(/cat-intro__bubble--on/,{timeout:20_000});
+  await expect(overlay(page)).toHaveCount(0,{timeout:35_000});
 });

@@ -135,7 +135,15 @@ jobs:
           else
             npx playwright install --with-deps chromium
           fi
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --grep-invert recording
+      - name: Record the isolated Vasily performance at phone and desktop widths
+        run: npm run test:e2e -- tests/cat-intro.spec.ts --grep 'recording'
+      - name: Upload Vasily movement evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: vasily-motion
+          path: test-results/cat-intro-*/vasily-*.webm
+          if-no-files-found: error
       - name: Upload design foundation showcase
         if: always()
         uses: actions/upload-artifact@v4
