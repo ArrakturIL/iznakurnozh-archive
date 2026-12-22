@@ -49,7 +49,7 @@ try{
 <script>
 import {formatEventTime} from '../../../lib/ru-date';
 import {renderPageMarkdown} from '../../../lib/page-markdown';
-import {editorNavigationWarning,requestEditorJson} from '../../../lib/editor-client';
+import {editedBeforeReady,editorNavigationWarning,requestEditorJson} from '../../../lib/editor-client';
 import type {PageRevision,SitePage} from '../../../server/site-page-service';
 function bind(){
  document.querySelectorAll<HTMLElement>('[data-page-editor]').forEach(root=>{
@@ -84,7 +84,9 @@ function bind(){
    }catch(e){status.textContent=e instanceof Error?e.message:'Не удалось сохранить страницу.';}
    finally{busy=false;syncWarning();title.readOnly=false;body.readOnly=false;root.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=false);}
   };
-  form.addEventListener('input',()=>{dirty=true;syncWarning();render();});
+  const changed=()=>{dirty=true;syncWarning();render();};
+  form.addEventListener('input',changed);
+  if(editedBeforeReady(form))changed();
   form.addEventListener('submit',event=>{event.preventDefault();void save({title:title.value,body:body.value});});
   history.addEventListener('click',event=>{const button=event.target instanceof Element?event.target.closest<HTMLButtonElement>('[data-revert]'):null;if(button&&!busy&&confirm('Вернуть эту версию? Будет создана новая редакция.'))void save({revertTo:Number(button.dataset.revert)});});
  });

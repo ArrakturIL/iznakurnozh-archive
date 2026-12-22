@@ -222,6 +222,17 @@ test.describe('author can always caption, save and submit',()=>{
     await expect(page.locator('[data-submit-article]')).toBeEnabled();
   });
 
+  // The database is shared with the later browsers, which expect the author to have no drafts.
+  test.afterEach(async({browserName})=>{
+    if(browserName!=='chromium'||process.env.STAMP_BASELINE==='1')return;
+    const {createClient}=await import('@libsql/client');
+    const db=createClient({url:process.env.STAMP_TEST_DB!});
+    try{
+      const own="(SELECT id FROM articles WHERE submitter_id='stamp-user' AND title IN ('Черновик с картинкой','Новый заголовок'))";
+      await db.batch(['media_files','article_revisions','reviews','provenance'].map(table=>`DELETE FROM ${table} WHERE article_id IN ${own}`).concat(`DELETE FROM articles WHERE id IN ${own}`),'write');
+    }finally{db.close();}
+  });
+
   test('the middle of a picture opens its caption, not the delete question',async({page})=>{
     let asked=false;page.on('dialog',d=>{asked=true;void d.dismiss();});
     for(const width of [375,768,1280]){

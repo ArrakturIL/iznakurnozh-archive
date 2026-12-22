@@ -3,7 +3,7 @@
 ---
 <script>
   import {canonicalMediaBody} from '../lib/media';
-  import {editorNavigationWarning,requestEditorJson} from '../lib/editor-client';
+  import {editedBeforeReady,editorNavigationWarning,requestEditorJson} from '../lib/editor-client';
   interface SavedArticle {
     id: string;
     version: number;
@@ -163,6 +163,7 @@
           submit.focus({preventScroll:true});
         }
       });
+      if(editedBeforeReady(form,canonicalMediaBody)){inputRevision++;dirty=true;status.textContent='Есть несохранённые изменения';}
       syncSubmit();
     });
   }
