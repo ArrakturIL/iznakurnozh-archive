@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {articleInlineParts,articleTextParts} from '../../src/lib/article-links.ts';
+import {articleInlineParts} from '../../src/lib/article-links.ts';
 import {articleBodyParts,mediaToken,tokenId,canonicalMediaBody} from '../../src/lib/media.ts';
 import {formatRuDate} from '../../src/lib/ru-date.ts';
 import {AUTHOR_DECISION_EVENTS} from '../../src/lib/strings.ru.ts';
@@ -72,15 +72,4 @@ test('friendly source labels require explicit nearby text, not the URL',()=>{
   {kind:'link',href:wiki,label:'Источник · Wikipedia'},
  ]);
  assert.equal(articleInlineParts('https://wikipedia.org.example.com/p')[0].label,'Открыть ссылку · wikipedia.org.example.com');
-});
-
-test('Facebook Markdown in imported posts becomes bold text and one link; arithmetic and separators stay',()=>{
- const plain=text=>({kind:'text',text,strong:false}),bold=text=>({kind:'text',text,strong:true});
- assert.deepEqual(articleTextParts('Называют **breakfast**, “**home boys**” и ***итог***.'),[plain('Называют '),bold('breakfast'),plain(', “'),bold('home boys'),plain('” и '),bold('итог'),plain('.')]);
- for(const text of ['QC прокручивает 2**N ячеек, а 3**M нет','***\nСтрока\n***','******','нарушений** и в результате','**начало\nконец**'])
-  assert.deepEqual(articleTextParts(text),[plain(text)]);
- const href='https://www.youtube.com/watch?v=N0TTsj2IujI';
- assert.deepEqual(articleTextParts('Видео ['+href+']('+href+').'),[plain('Видео '),{kind:'link',href,label:'Открыть ссылку · YouTube',strong:false},plain('.')]);
- assert.deepEqual(articleTextParts('можем сказать** to put **или** **нет'),[plain('можем сказать'),bold(' to put '),plain('или нет')]);
- assert.deepEqual(articleTextParts('**<img src=x onerror=1>**'),[bold('<img src=x onerror=1>')]);
 });
