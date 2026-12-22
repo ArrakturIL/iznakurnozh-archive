@@ -65,3 +65,22 @@ test('ordinary admin cannot reverse owner rejection of removal',async t=>{
  await decideRemovalAppeal(db,'s',ap.id,'upheld','I reconsidered the prior ruling');
  assert.equal((await lookupRemoval(db,id,code)).status,'pending');
 });
+
+test('a second claim on an already hidden text can be granted, and a link with a fragment is accepted',async t=>{
+ const db=await fixture(t);const article='00000000-0000-4000-8000-000000000001';
+ await db.execute({sql:"INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at) VALUES(?,'u','Text','Author','Body','own','published','2026-01-01','a','2026-01-02')",args:[article]});
+ const url='https://example.org/archive/p/'+article,codes=[createRemovalClaimCode(),createRemovalClaimCode()];
+ const first=await requestRemoval(db,{sourceUrl:url,contact:'one@example.org'},'https://example.org',codes[0]);
+ const second=await requestRemoval(db,{sourceUrl:url+'#content',contact:'two@example.org'},'https://example.org',codes[1]);
+ const stored=(await db.execute({sql:'SELECT article_id,source_url FROM removal_requests WHERE id=?',args:[second]})).rows[0];
+ assert.equal(stored.article_id,article);assert.equal(stored.source_url,url);
+ await resolveRemoval(db,'m',first,'hide','Rights confirmed');
+ const version=(await db.execute('SELECT version FROM articles')).rows[0].version;
+ await resolveRemoval(db,'m',second,'hide','Rights confirmed too');
+ assert.equal((await lookupRemoval(db,second,codes[1])).status,'fulfilled');
+ const row=(await db.execute('SELECT status,version FROM articles')).rows[0];
+ assert.equal(row.status,'hidden');assert.equal(row.version,version);
+ const third=await requestRemoval(db,{sourceUrl:url,contact:'three@example.org'},'https://example.org');
+ await db.execute("UPDATE articles SET status='draft'");
+ await assert.rejects(()=>resolveRemoval(db,'m',third,'hide','Not public at all'),RemovalConflictError);
+});
