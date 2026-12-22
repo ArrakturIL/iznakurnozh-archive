@@ -2,6 +2,7 @@
 import TextLink from '../../../components/TextLink/TextLink.astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import ArticleBody from '../../../components/ArticleBody.astro';
+import {articlePreview} from '../../../lib/share-preview';
 import {listPublishedMedia} from '../../../server/media-service';
 import AuthorTeaser from '../../../components/AuthorTeaser.astro';
 import '../../../styles/post.css';
@@ -48,8 +49,9 @@ if (article && sessionCookieValue(Astro.request)) {
 }
 if (!article && !unavailable) Astro.response.status = 404;
 if (article || unavailable) Astro.response.headers.delete('X-Robots-Tag');
+const share = article ? articlePreview(article,media) : null;
 ---
-<BaseLayout title={article ? `${article.title} — Изнакурнож` : unavailable ? 'Материал временно недоступен — Изнакурнож' : 'Материал недоступен — Изнакурнож'} canonicalPath={article ? '/archive/p/'+article.id : undefined}>
+<BaseLayout title={article ? `${article.title} — Изнакурнож` : unavailable ? 'Материал временно недоступен — Изнакурнож' : 'Материал недоступен — Изнакурнож'} canonicalPath={article ? '/archive/p/'+article.id : undefined} description={share?.description} preview={share?.preview}>
   <div class="crumbs"><a href="/">Главная</a> / <a href="/archive">Архив</a> / Материал</div>
   {resultsPath && <p class="case__return"><a href={resultsPath}>Вернуться к результатам</a></p>}
   {article ? (
