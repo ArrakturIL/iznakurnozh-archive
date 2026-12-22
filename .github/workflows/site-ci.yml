@@ -91,7 +91,7 @@ jobs:
       - name: Test Facebook author cards and «Моё / Не моё» on fresh SQLite
         run: node --experimental-strip-types --test tests/backend/facebook-authors.test.mjs
       - name: Test purge of imported drafts on fresh SQLite
-        run: node --experimental-strip-types --test tests/backend/purge-imports.test.mjs tests/backend/purge-test-account.test.mjs
+        run: node --experimental-strip-types --test tests/backend/purge-imports.test.mjs tests/backend/purge-test-account.test.mjs tests/backend/purge-articles.test.mjs
       - name: Test draft lifecycle against local SQLite
         run: node --experimental-strip-types --test tests/backend/articles.test.mjs
       - name: Test moderation queue and role management
