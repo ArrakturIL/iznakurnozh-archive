@@ -77,6 +77,7 @@ const preview=(m:ContactMessage)=>m.body.replace(/\s+/g,' ').slice(0,90)+(m.body
     .inbox-contact{overflow-wrap:anywhere}
   </style>
   <script>
+    import {setNavBadge} from '../../lib/nav-badge';
     const post=async(id:string,action:'read'|'delete')=>{
       const r=await fetch('/api/admin/contact',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,action})});
       const data=await r.json().catch(()=>({}));
@@ -99,11 +100,7 @@ const preview=(m:ContactMessage)=>m.body.replace(/\s+/g,' ').slice(0,90)+(m.body
             if(left===null)return;
             const summary=document.querySelector<HTMLElement>('[data-inbox-unread]');
             if(summary){summary.hidden=left===0;summary.textContent=' · новых '+left;}
-            document.querySelectorAll<HTMLElement>('[data-contact-badge]').forEach(badge=>{
-              badge.hidden=left===0;
-              badge.textContent=left>99?'99+':String(left);
-              badge.setAttribute('aria-label','Новых сообщений: '+left);
-            });
+            setNavBadge('contact',left);
           }).catch(()=>{});
         });
         observer.observe(detail);

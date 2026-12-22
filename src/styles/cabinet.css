@@ -175,7 +175,7 @@
 }
 .cabinet-folders__index{flex:none;color:var(--muted);font:12px/1.15 var(--f-mono);font-variant-numeric:tabular-nums;letter-spacing:0}
 .cabinet-folders__label{min-width:0;overflow-wrap:anywhere}
-.cabinet-folders__tab [data-contact-badge]{position:absolute;inset-block-start:-.45em;inset-inline-end:1px}
+.cabinet-folders__tab [data-nav-badge]{position:absolute;inset-block-start:-.45em;inset-inline-end:1px}
 .cabinet-folders__tab[aria-expanded=true]{
   background:color-mix(in srgb,var(--kraft) 20%,var(--surface));
   border-bottom-color:transparent;box-shadow:inset 0 2px var(--accent);z-index:1

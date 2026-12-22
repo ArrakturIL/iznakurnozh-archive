@@ -64,40 +64,46 @@ if(authEnabled()){try{enabled=await contactReady(database());}catch{enabled=fals
   [data-contact-done][hidden]{display:none}
 </style>
 <script>
-  const form=document.querySelector<HTMLFormElement>('[data-contact-form]');
-  const controls=form?.querySelector<HTMLFieldSetElement>('[data-contact-controls]');
-  const message=form?.querySelector<HTMLElement>('[data-contact-message]');
-  const done=form?.querySelector<HTMLElement>('[data-contact-done]');
-  const body=form?.querySelector<HTMLTextAreaElement>('#c-body');
-  const bodyError=form?.querySelector<HTMLElement>('#c-body-error');
-  const showError=(text:string)=>{if(bodyError){bodyError.textContent=text;bodyError.hidden=false;}body?.setAttribute('aria-invalid','true');};
-  const clearError=()=>{if(bodyError){bodyError.hidden=true;bodyError.textContent='';}body?.removeAttribute('aria-invalid');};
-  if(form&&controls&&form.dataset.formEnabled==='true'){
-    controls.disabled=false;
-    body?.addEventListener('input',clearError);
-    form.addEventListener('submit',async event=>{
-      event.preventDefault();
-      const text=(body?.value??'').trim();
-      if(text.length<Number(body?.minLength||10)){showError('Напишите хотя бы пару слов (от '+(body?.minLength||10)+' знаков).');body?.focus();return;}
-      clearError();
-      const data=Object.fromEntries(new FormData(form).entries());
-      controls.disabled=true;if(message){message.textContent='Отправляю…';message.removeAttribute('data-error');}
-      try{
-        const r=await fetch('/api/contact',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-        const res=await r.json().catch(()=>({}));
-        if(!r.ok){
-          const error=typeof res.error==='string'?res.error:r.status===429?'Слишком много сообщений подряд. Попробуйте через час.':'Не удалось отправить. Попробуйте позже.';
-          if(res.field==='body'){showError(error);body?.focus();if(message)message.textContent='';}
-          else if(message){message.textContent=error;message.setAttribute('data-error','');}
-          controls.disabled=false;return;
+  // Astro runs this module once; every client-side visit brings a fresh, still disabled form.
+  function bindContactForm(){
+    const form=document.querySelector<HTMLFormElement>('[data-contact-form]');
+    const controls=form?.querySelector<HTMLFieldSetElement>('[data-contact-controls]');
+    const message=form?.querySelector<HTMLElement>('[data-contact-message]');
+    const done=form?.querySelector<HTMLElement>('[data-contact-done]');
+    const body=form?.querySelector<HTMLTextAreaElement>('#c-body');
+    const bodyError=form?.querySelector<HTMLElement>('#c-body-error');
+    const showError=(text:string)=>{if(bodyError){bodyError.textContent=text;bodyError.hidden=false;}body?.setAttribute('aria-invalid','true');};
+    const clearError=()=>{if(bodyError){bodyError.hidden=true;bodyError.textContent='';}body?.removeAttribute('aria-invalid');};
+    if(form&&controls&&form.dataset.formEnabled==='true'&&form.dataset.bound!=='true'){
+      form.dataset.bound='true';
+      controls.disabled=false;
+      body?.addEventListener('input',clearError);
+      form.addEventListener('submit',async event=>{
+        event.preventDefault();
+        const text=(body?.value??'').trim();
+        if(text.length<Number(body?.minLength||10)){showError('Напишите хотя бы пару слов (от '+(body?.minLength||10)+' знаков).');body?.focus();return;}
+        clearError();
+        const data=Object.fromEntries(new FormData(form).entries());
+        controls.disabled=true;if(message){message.textContent='Отправляю…';message.removeAttribute('data-error');}
+        try{
+          const r=await fetch('/api/contact',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+          const res=await r.json().catch(()=>({}));
+          if(!r.ok){
+            const error=typeof res.error==='string'?res.error:r.status===429?'Слишком много сообщений подряд. Попробуйте через час.':'Не удалось отправить. Попробуйте позже.';
+            if(res.field==='body'){showError(error);body?.focus();if(message)message.textContent='';}
+            else if(message){message.textContent=error;message.setAttribute('data-error','');}
+            controls.disabled=false;return;
+          }
+          form.reset();controls.hidden=true;if(message)message.textContent='';
+          if(done){done.hidden=false;done.querySelector<HTMLElement>('[data-contact-done-title]')?.focus();}
+        }catch{
+          if(message){message.textContent='Нет связи с сайтом. Проверьте интернет и попробуйте ещё раз.';message.setAttribute('data-error','');}
+          controls.disabled=false;
         }
-        form.reset();controls.hidden=true;if(message)message.textContent='';
-        if(done){done.hidden=false;done.querySelector<HTMLElement>('[data-contact-done-title]')?.focus();}
-      }catch{
-        if(message){message.textContent='Нет связи с сайтом. Проверьте интернет и попробуйте ещё раз.';message.setAttribute('data-error','');}
-        controls.disabled=false;
-      }
-    });
-    form.querySelector('[data-contact-again]')?.addEventListener('click',()=>{if(done)done.hidden=true;controls.hidden=false;controls.disabled=false;body?.focus();});
+      });
+      form.querySelector('[data-contact-again]')?.addEventListener('click',()=>{if(done)done.hidden=true;controls.hidden=false;controls.disabled=false;body?.focus();});
+    }
   }
+  document.addEventListener('astro:page-load',bindContactForm);
+  bindContactForm();
 </script>
