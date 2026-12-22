@@ -16,6 +16,7 @@ const { title, clientNavigation = true, description = 'Архив текстов
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="description" content={description} />
     <title>{title}</title>
     {Astro.props.canonicalPath && <link rel="canonical" href={new URL(Astro.props.canonicalPath,Astro.site ?? Astro.url.origin)}/>}

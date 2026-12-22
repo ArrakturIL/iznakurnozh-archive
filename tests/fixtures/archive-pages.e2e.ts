@@ -134,18 +134,54 @@ test('public dossiers and the About contact block retain their section spacing',
  }
 });
 
-test('illustrated home cards do not stretch their text-only neighbors',async({page,browserName})=>{
+test('cards in a row share one height and the ruled lines run unbroken under the text',async({page,browserName})=>{
+ test.skip(browserName!=='chromium');
+ for(const path of ['/','/archive'])for(const width of [375,820,1280]){
+  await page.setViewportSize({width,height:900});
+  await page.goto(path);
+  const cards=page.locator('.archive-card-grid .post-card');
+  expect(await cards.count()).toBeGreaterThan(1);
+  expect(await cards.locator('.post-card__photo').count()).toBeGreaterThan(0);
+  await page.evaluate(()=>document.fonts.ready);
+  const seen=await cards.evaluateAll(list=>list.map(card=>{
+   const box=card.getBoundingClientRect(),rule=parseFloat(getComputedStyle(card,'::before').backgroundSize.split(' ')[1]);
+   const top=box.top+card.clientTop+parseFloat(getComputedStyle(card,'::before').top);
+   const parts=[...card.querySelectorAll('.post-card__head,small,.post-card__title,.post-card__excerpt')].filter(part=>part.getBoundingClientRect().height>0);
+   return {
+    top:Math.round(box.top),height:box.height,
+    // An opaque plate behind the words would cut the lines off at the text edge.
+    plates:parts.filter(part=>getComputedStyle(part).backgroundColor!=='rgba(0, 0, 0, 0)').map(part=>part.className||part.tagName),
+    // Every text block starts and ends on a line, so a line never crosses the letters.
+    drift:parts.flatMap(part=>{const r=part.getBoundingClientRect();return [r.top-top,r.bottom-top]}).map(y=>Math.abs(y-Math.round(y/rule)*rule)),
+   };
+  }));
+  const rows=Map.groupBy(seen,card=>card.top);
+  for(const row of rows.values()){
+   const heights=row.map(card=>card.height);
+   expect(Math.max(...heights)-Math.min(...heights),`${path} ${width}`).toBeLessThan(1);
+  }
+  expect(seen.flatMap(card=>card.plates),`${path} ${width}`).toEqual([]);
+  expect(Math.max(...seen.flatMap(card=>card.drift)),`${path} ${width}`).toBeLessThan(1);
+ }
+});
+
+test('a browser that darkens pages by force leaves both site themes as designed',async({page,browserName})=>{
  test.skip(browserName!=='chromium');
  await page.setViewportSize({width:1280,height:900});
- await page.goto('/');
- const cards=page.locator('.archive-card-grid .post-card');
- await expect(cards).toHaveCount(6);
- expect(await cards.locator('.post-card__photo').count()).toBeGreaterThan(0);
- const blank=await cards.evaluateAll(list=>list.map(card=>{
-  const meta=card.querySelector('.post-card__excerpt')!;
-  return Math.round(card.getBoundingClientRect().bottom-meta.getBoundingClientRect().bottom);
- }));
- expect(Math.max(...blank)).toBeLessThanOrEqual(54);
+ const cdp=await page.context().newCDPSession(page);
+ for(const theme of ['light','dark']){
+  await page.goto('/');
+  await page.evaluate(value=>localStorage.setItem('iznakurnozh-theme',value),theme);
+  await page.reload();
+  await page.evaluate(()=>document.fonts.ready);
+  const card=page.locator('.archive-card-grid .post-card').first();
+  await card.scrollIntoViewIfNeeded();
+  await cdp.send('Emulation.setAutoDarkModeOverride',{enabled:false});
+  const plain=await card.screenshot({scale:'css'});
+  await cdp.send('Emulation.setAutoDarkModeOverride',{enabled:true});
+  const forced=await card.screenshot({scale:'css'});
+  expect(forced.equals(plain),theme).toBe(true);
+ }
 });
 
 test('authors: searchable beyond the old cap with a side alphabet and place restored after a dossier',async({page,browserName})=>{

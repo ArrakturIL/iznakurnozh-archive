@@ -1,6 +1,7 @@
 :root,
 :root[data-theme='light'] {
-  color-scheme: light;
+  /* `only`: browsers with forced darkening must not repaint the light theme. */
+  color-scheme: only light;
   --bg: #F3ECDD;
   --surface: #FBF7EE;
   --ink: #1F1D1A;
@@ -23,7 +24,7 @@
   --case-tab-ink: var(--ink);
 }
 :root[data-theme='dark'] {
-  color-scheme: dark;
+  color-scheme: only dark;
   --bg: #121614;
   --surface: #1B201D;
   --ink: #E8E2D2;
