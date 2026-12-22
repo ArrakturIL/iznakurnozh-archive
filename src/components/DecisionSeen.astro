@@ -1,0 +1,21 @@
+---
+/** Tells the server that the author opened the page with these decisions. A separate request, because links are prefetched. */
+import type {AuthorNotice} from '../server/author-notices';
+interface Props {notice?:AuthorNotice}
+const {notice}=Astro.props;
+---
+{notice&&<span hidden data-decision-seen={notice.articleId} data-through={notice.at}></span>}
+<script>
+  import {setNavBadge} from '../lib/nav-badge';
+  function markDecisionSeen(){
+    const mark=document.querySelector<HTMLElement>('[data-decision-seen]');
+    if(!mark||mark.dataset.bound==='true')return;
+    mark.dataset.bound='true';
+    fetch('/api/articles/'+encodeURIComponent(mark.dataset.decisionSeen!)+'/seen',{method:'POST',credentials:'same-origin',
+      headers:{'Content-Type':'application/json'},body:JSON.stringify({through:mark.dataset.through})})
+      .then(async r=>{if(r.ok)setNavBadge('decisions',(await r.json()).unread);})
+      .catch(()=>{/* The mark stays unread and is sent on the next visit. */});
+  }
+  document.addEventListener('astro:page-load',markDecisionSeen);
+  markDecisionSeen();
+</script>

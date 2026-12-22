@@ -9,7 +9,7 @@ import {pathToFileURL} from 'node:url';
 export const TEST_LOGIN=/^proverka-[a-z0-9-]{3,40}$/;
 const hash=id=>createHash('sha256').update(id).digest('hex').slice(0,16);
 // Rows that belong to the account alone. Any other table that still points at it stops the purge.
-const PERSONAL=['sessions','profiles','slug_redirects','facebook_links','author_claims'];
+const PERSONAL=['sessions','profiles','slug_redirects','facebook_links','author_claims','article_notice_reads'];
 
 async function rows(db,sql,args=[]){return (await db.execute({sql,args})).rows;}
 async function tables(db){

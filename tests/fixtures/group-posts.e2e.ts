@@ -58,8 +58,8 @@ test('group posts: alternate profile link finds imported posts, «Моё» moves
   const link=(facebookUrl:string)=>staff.request.post('/api/profile/group-posts',{headers:{origin},data:{facebookUrl}});
   expect((await link('facebook.com/archive.author')).status()).toBe(200);
   const s=await staff.newPage();await s.goto('/cabinet/users');
-  await expect(s.locator('[data-folder-tab=mine] [data-nav-badge=claims]')).toHaveText('2');
-  await expect(s.locator('[data-folder-tab=management] [data-nav-badge=claims]')).toHaveCount(0);
+  await expect(s.locator('[data-folder-tab=mine] [data-nav-badge=tab]')).toHaveText('2');
+  await expect(s.locator('[data-folder-tab=management] [data-nav-badge=tab]')).toBeHidden();
   expect(await s.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   if(process.env.CLAIM_SHOTS)await s.screenshot({path:process.env.CLAIM_SHOTS+'/staff-tab-375.png',animations:'disabled',style:'.cat-intro,astro-dev-toolbar{visibility:hidden!important}'});
   expect((await link('')).status()).toBe(200);

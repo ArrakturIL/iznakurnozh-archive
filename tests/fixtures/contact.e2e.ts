@@ -50,7 +50,7 @@ test('«Связь с нами»: guest writes from the footer, admin reads and 
   if(process.env.INBOX_SHOTS)await page.screenshot({path:process.env.INBOX_SHOTS+'/inbox-1280.png',scale:'css',animations:'disabled',style:'.cat-intro,astro-dev-toolbar{visibility:hidden!important}'});
   await page.setViewportSize({width:375,height:800});
   const management=page.locator('[data-folder-tab="management"]');
-  await expect(management.locator('[data-nav-badge=contact]')).toBeVisible();
+  await expect(management.locator('[data-nav-badge=tab]')).toBeVisible();
   await management.click();
   const mobileLink=page.locator('.cabinet-folders__link[href="/cabinet/inbox"]');
   await expect(mobileLink.locator('[data-nav-badge=contact]')).toHaveText('1');
@@ -59,10 +59,10 @@ test('«Связь с нами»: guest writes from the footer, admin reads and 
   await mobileLink.click();
   const mobileItem=page.locator('[data-inbox-item]').filter({hasText:'Читатель Тестов'});
   await expect(mobileItem).toHaveAttribute('data-unread','true');
-  await expect(management.locator('[data-nav-badge=contact]')).toHaveText('1');
+  await expect(management.locator('[data-nav-badge=tab]')).toHaveText('1');
   await mobileItem.click();
   await expect(page.locator('[data-inbox-detail]')).not.toHaveAttribute('data-unread','true');
-  await expect(management.locator('[data-nav-badge=contact]')).toBeHidden();
+  await expect(management.locator('[data-nav-badge=tab]')).toBeHidden();
   await ownerPage.reload();
   await expect(ownerBadge).toBeHidden();
   await page.setViewportSize({width:1280,height:850});

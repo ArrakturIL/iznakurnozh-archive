@@ -4,8 +4,7 @@ import TextLink from './TextLink/TextLink.astro';
 import FormStatus from './FormStatus/FormStatus.astro';
 import Button from './Button/Button.astro';
 import NavBadge from './NavBadge.astro';
-import {countUnreadContact} from '../server/contact-service';
-import {countPendingClaims} from '../server/facebook-authors';
+import {NO_COUNTERS,loadNavCounters} from '../server/nav-counters';
 import type {BadgeKind} from '../lib/nav-badge';
 import {database} from '../server/db';
 import type { PublicAccount } from '../server/account-service';
@@ -18,17 +17,19 @@ const admin = !!account && can(account.role,'user:manage');
 const pages = !!account && can(account.role,'pages:edit');
 const importer = !!account && can(account.role,'article:import');
 const inbox = !!account && can(account.role,'contact:read');
-// An unavailable counter must not hide the cabinet navigation.
-const safely=async(count:()=>Promise<number>)=>{try{return await count();}catch{return 0;}};
-const [unread,claims]=await Promise.all([
-  inbox?safely(()=>countUnreadContact(database())):0,
-  account?safely(()=>countPendingClaims(database(),account.id)):0,
-]);
-interface Badge { kind:BadgeKind; count:number; section:string; url:string }
-const badges:Badge[]=[
-  {kind:'claims',count:claims,section:'mine',url:'/cabinet/group-posts'},
-  ...(inbox?[{kind:'contact' as const,count:unread,section:'management',url:'/cabinet/inbox'}]:[]),
-];
+let counters=NO_COUNTERS;
+if(account){
+  try{counters=await loadNavCounters(database(),account);}
+  catch{/* An unavailable database must not hide the cabinet navigation. */}
+}
+const badges:Record<string,{kind:BadgeKind;count:number}>={
+  '/cabinet':{kind:'decisions',count:counters.decisions},
+  '/cabinet/group-posts':{kind:'claims',count:counters.claims},
+  '/cabinet/moderation':{kind:'review',count:counters.review},
+  '/cabinet/removals':{kind:'removals',count:counters.removals},
+  '/cabinet/appeals':{kind:'appeals',count:counters.appeals},
+  '/cabinet/inbox':{kind:'contact',count:counters.contact},
+};
 const sections = [
   {id:'mine',heading:'Моё дело',links:[{url:'/cabinet/profile',text:'Профиль'},{url:'/cabinet',text:'Мои материалы'},{url:'/cabinet/new',text:'Новый материал'},{url:'/cabinet/group-posts',text:'Посты из группы'}]},
   ...(editor ? [{id:'editorial',heading:'Редакция',links:[
@@ -52,7 +53,7 @@ const fileIndex = (index: number) => String(index + 1).padStart(2, '0');
         data-folder-tab={section.id}
         aria-controls={'cabinet-folder-'+section.id}
         aria-expanded={section===activeSection?'true':'false'}
-      ><span class="cabinet-folders__index" aria-hidden="true" data-file-index={fileIndex(index)}></span><span class="cabinet-folders__label">{section.heading}</span>{badges.filter(b=>b.section===section.id).map(b=><NavBadge kind={b.kind} count={b.count}/>)}</a>)}
+      ><span class="cabinet-folders__index" aria-hidden="true" data-file-index={fileIndex(index)}></span><span class="cabinet-folders__label">{section.heading}</span><NavBadge kind="tab" count={section.links.reduce((sum,link)=>sum+(badges[link.url]?.count??0),0)}/></a>)}
     </div>}
     {sections.map(section=><div
       class="cabinet-folders__sheet"
@@ -62,13 +63,13 @@ const fileIndex = (index: number) => String(index + 1).padStart(2, '0');
       role="group"
       hidden={section!==activeSection}
     >
-      {section.links.map((link, index)=>link.url==='/cabinet/tech' ? <div class="cabinet-folders__power-recess"><AldanPowerLink active={currentUrl===link.url}/></div> : <a href={link.url} class="cabinet-folders__link" aria-current={currentUrl===link.url?'page':undefined}><span class="cabinet-folders__index" aria-hidden="true" data-file-index={fileIndex(index)}></span><span class="cabinet-folders__label">{link.text}</span>{badges.filter(b=>b.url===link.url).map(b=><NavBadge kind={b.kind} count={b.count}/>)}</a>)}
+      {section.links.map((link, index)=>link.url==='/cabinet/tech' ? <div class="cabinet-folders__power-recess"><AldanPowerLink active={currentUrl===link.url}/></div> : <a href={link.url} class="cabinet-folders__link" aria-current={currentUrl===link.url?'page':undefined}><span class="cabinet-folders__index" aria-hidden="true" data-file-index={fileIndex(index)}></span><span class="cabinet-folders__label">{link.text}</span>{badges[link.url]&&<NavBadge {...badges[link.url]}/>}</a>)}
     </div>)}
   </div>
   <div class="cabinet-nav__body">
     {sections.map(section=><div class="cabinet-nav__group">
       <h2 class="cabinet-nav__heading">{section.heading}</h2>
-      <div class="cabinet-nav__links">{section.links.map(link=>link.url==='/cabinet/tech' ? <AldanPowerLink active={currentUrl===link.url}/> : <TextLink href={link.url} aria-current={currentUrl===link.url?'page':undefined} class="cabinet-nav__link">{link.text}{badges.filter(b=>b.url===link.url).map(b=><NavBadge kind={b.kind} count={b.count}/>)}</TextLink>)}</div>
+      <div class="cabinet-nav__links">{section.links.map(link=>link.url==='/cabinet/tech' ? <AldanPowerLink active={currentUrl===link.url}/> : <TextLink href={link.url} aria-current={currentUrl===link.url?'page':undefined} class="cabinet-nav__link">{link.text}{badges[link.url]&&<NavBadge {...badges[link.url]}/>}</TextLink>)}</div>
     </div>)}
   </div>
   <div class="cabinet-nav__identity">
