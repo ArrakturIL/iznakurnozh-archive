@@ -226,7 +226,7 @@ test.describe('author can always caption, save and submit',()=>{
   test.afterEach(async({browserName})=>{
     if(browserName!=='chromium'||process.env.STAMP_BASELINE==='1')return;
     const {createClient}=await import('@libsql/client');
-    const db=createClient({url:process.env.STAMP_TEST_DB!});
+    const db=createClient({url:process.env.STAMP_TEST_DB!,timeout:5000});
     try{
       const own="(SELECT id FROM articles WHERE submitter_id='stamp-user' AND title IN ('Черновик с картинкой','Новый заголовок'))";
       await db.batch(['media_files','article_revisions','reviews','provenance'].map(table=>`DELETE FROM ${table} WHERE article_id IN ${own}`).concat(`DELETE FROM articles WHERE id IN ${own}`),'write');

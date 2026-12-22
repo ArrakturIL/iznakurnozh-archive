@@ -187,7 +187,7 @@ test('a browser that darkens pages by force leaves both site themes as designed'
 test('authors: searchable beyond the old cap with a side alphabet and place restored after a dossier',async({page,browserName})=>{
  test.skip(browserName!=='chromium');
  const {createClient}=await import('@libsql/client');
- const db=createClient({url:process.env.STAMP_TEST_DB!});
+ const db=createClient({url:process.env.STAMP_TEST_DB!,timeout:5000});
  const tag='authors-index-fixture-';
  const people=[
    ...Array.from({length:103},(_,i)=> 'Артём Тестовый '+String(i+1).padStart(3,'0')),
@@ -255,7 +255,7 @@ test('authors: searchable beyond the old cap with a side alphabet and place rest
 test('register: two-line navigation, four filters, and a public dossier with zero articles',async({page,browserName})=>{
  test.skip(browserName!=='chromium');
  const {createClient}=await import('@libsql/client');
- const db=createClient({url:process.env.STAMP_TEST_DB!});
+ const db=createClient({url:process.env.STAMP_TEST_DB!,timeout:5000});
  try{
   await db.execute("INSERT INTO users(id,login,email,password_hash) VALUES('register-test-unpublished','участник-проверка','not-public@example.test','fixture')");
   for(const width of [375,1280]){

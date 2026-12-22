@@ -15,7 +15,7 @@ test('only the owner can open the technical dashboard; figures are legible on mo
     'MEDIA_TEST_STAFF_SESSION','PAGE_TEST_MOD_SESSION','STAMP_TEST_SESSION','PRESENCE_TEST_OWNER_SESSION',
   ]){
     const context=await browser.newContext({baseURL:site,ignoreHTTPSErrors:true,viewport:{width:375,height:844}});
-    const fixture = token==='PRESENCE_TEST_OWNER_SESSION' ? createClient({url:process.env.STAMP_TEST_DB!}) : null;
+    const fixture = token==='PRESENCE_TEST_OWNER_SESSION' ? createClient({url:process.env.STAMP_TEST_DB!,timeout:5000}) : null;
     try {
       if(fixture){
         const timestamp=new Date().toISOString();
