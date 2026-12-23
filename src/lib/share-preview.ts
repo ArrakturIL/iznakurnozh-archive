@@ -1,4 +1,4 @@
-import {excerptText} from './excerpt.ts';
+import {excerptText,withoutRepeatedTitle} from './excerpt.ts';
 import {figureAlt,mediaUrl,referencedMedia,resolveMediaRef,type MediaItem} from './media.ts';
 
 export const SITE_NAME='Изнакурнож';
@@ -20,7 +20,7 @@ export const shareTitle=(title:string)=>title.replace(/ — Изнакурнож
  * `media` must be the public list, so a photo nobody can open is never offered.
  */
 export function articlePreview(article:{title:string;author:string;body:string},media:readonly MediaItem[]):{description:string;preview:SharePreview}{
-  const author=article.author.trim(),text=excerptText(article.body,200);
+  const author=article.author.trim(),text=excerptText(withoutRepeatedTitle(article.title,article.body),200);
   const shown=referencedMedia(article.body).map(ref=>resolveMediaRef(ref,media));
   const photo=shown.find(item=>item&&Math.min(item.width,item.height)>=MIN_SIDE);
   return {

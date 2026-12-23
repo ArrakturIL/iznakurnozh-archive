@@ -17,10 +17,10 @@ import './BackToTop.css';
     button.hidden = window.scrollY < Math.min(280, window.innerHeight * 0.45);
     if (button.hidden) return;
 
-    // Leave room for the archive's footer links and the import's sticky action bar.
+    // Leave room for the footer and the import's sticky action bar.
     const viewportBottom = window.innerHeight;
     let clearance = 0;
-    for (const selector of ['.site-footer__actions', '.import-commit:not([hidden])']) {
+    for (const selector of ['.site-footer', '.visit-counter', '.site-footer__actions', '.import-commit:not([hidden])']) {
       const rect = document.querySelector(selector)?.getBoundingClientRect();
       if (rect && rect.height > 0 && rect.top > viewportBottom / 2 && rect.top < viewportBottom) {
         clearance = Math.max(clearance, viewportBottom - rect.top);

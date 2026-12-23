@@ -2,6 +2,7 @@
 import TextLink from '../../../components/TextLink/TextLink.astro';
 import BaseLayout from '../../../layouts/BaseLayout.astro';
 import ArticleBody from '../../../components/ArticleBody.astro';
+import {withoutRepeatedTitle} from '../../../lib/excerpt';
 import {articlePreview} from '../../../lib/share-preview';
 import {listPublishedMedia} from '../../../server/media-service';
 import SeriesNav from '../../../components/SeriesNav.astro';
@@ -75,7 +76,7 @@ const share = article ? articlePreview(article,media) : null;
         </dl>
         <h1 class="post__title">{article.title}</h1>
         {connections&&<SeriesNav {...connections} compact/>}
-        <ArticleBody archivedCopy={archivedCopy} body={article.body} items={media} title={article.title} staff={staff}/>
+        <ArticleBody archivedCopy={archivedCopy} body={withoutRepeatedTitle(article.title,article.body)} items={media} title={article.title} staff={staff}/>
         {connections&&<SeriesNav {...connections}/>}
         {author&&<AuthorTeaser profile={author}/>}
         <p><a href={`/removal?url=${encodeURIComponent(Astro.url.origin + '/archive/p/' + article.id)}`}>Заявление об изъятии текста</a></p>

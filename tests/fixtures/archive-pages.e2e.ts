@@ -18,7 +18,7 @@ test('home stays short and the catalogue pages through every post',async({page,b
     const cards=page.locator('.archive-card-grid .post-card');
     await expect(cards).toHaveCount(24);
     const summary=page.locator('#archive-results-summary');
-    await expect(summary).toHaveText(/^Публикаций найдено: (\d+) · страница 1 из 2$/);
+    await expect(summary).toHaveText(/^Публикаций найдено: (\d+) · страница 1 из 2 Сначала недавно поступившие$/);
     const total=Number((await summary.textContent())!.match(/\d+/)![0]);
     expect(total).toBeGreaterThan(24);
     const pager=page.getByRole('navigation',{name:'Страницы каталога'});
@@ -28,7 +28,7 @@ test('home stays short and the catalogue pages through every post',async({page,b
 
     await pager.getByRole('link',{name:/Дальше/}).click();
     await expect(page).toHaveURL(url=>url.pathname==='/archive' && url.searchParams.get('page')==='2');
-    await expect(summary).toHaveText(`Публикаций найдено: ${total} · страница 2 из 2`);
+    await expect(summary).toHaveText(`Публикаций найдено: ${total} · страница 2 из 2 Сначала недавно поступившие`);
     await expect(cards).toHaveCount(total-24);
     await expect(page.getByRole('navigation',{name:'Страницы каталога'}).getByRole('link',{name:'Страница 2'})).toHaveAttribute('aria-current','page');
     await expect(page.locator('#archive-results')).toBeFocused();
@@ -38,7 +38,7 @@ test('home stays short and the catalogue pages through every post',async({page,b
     await cards.last().click();
     await page.getByRole('link',{name:'Вернуться к результатам'}).click();
     await expect(page).toHaveURL(url=>url.searchParams.get('page')==='2');
-    await expect(summary).toHaveText(`Публикаций найдено: ${total} · страница 2 из 2`);
+    await expect(summary).toHaveText(`Публикаций найдено: ${total} · страница 2 из 2 Сначала недавно поступившие`);
   }
   // Filtering starts over from the first page; a page past the end shows the last one.
   await page.goto('/archive?page=2');
@@ -47,7 +47,7 @@ test('home stays short and the catalogue pages through every post',async({page,b
   await page.getByRole('link',{name:'История',exact:true}).click();
   await expect(page).toHaveURL(url=>!url.searchParams.has('page'));
   await page.goto('/archive?page=99');
-  await expect(page.locator('#archive-results-summary')).toHaveText(/страница 2 из 2$/);
+  await expect(page.locator('#archive-results-summary')).toHaveText(/страница 2 из 2 Сначала недавно поступившие$/);
 });
 
 async function snapshot(page:Page,name:string){
@@ -190,8 +190,8 @@ test('authors: searchable beyond the old cap with a side alphabet and place rest
  const db=createClient({url:process.env.STAMP_TEST_DB!,timeout:5000});
  const tag='authors-index-fixture-';
  const people=[
-   ...Array.from({length:103},(_,i)=> 'Артём Тестовый '+String(i+1).padStart(3,'0')),
-   'Белов Тестовый','Бочаров Тестовый','Ёлкин Последний','Яков Тестовый',
+   ...Array.from({length:103},(_,i)=> 'Тестовый Артёмов '+String(i+1).padStart(3,'0')),
+   'Тестовый Белов','Тестовый Бочаров','Последний Ёлкин','Тестовый Яковлев',
  ];
  try{
   await db.batch(people.flatMap((name,index)=>{
@@ -208,14 +208,14 @@ test('authors: searchable beyond the old cap with a side alphabet and place rest
   const index=page.getByRole('navigation',{name:'Алфавит участников'});
   await search.fill('елкин');
   await expect(cards).toHaveCount(1);
-  await expect(cards.first()).toContainText('Ёлкин Последний');
+  await expect(cards.first()).toContainText('Последний Ёлкин');
   await search.fill('тестовый');
   await index.getByRole('link',{name:'Б',exact:true}).click();
   await expect(cards).toHaveCount(2);
   await expect(cards.first()).toContainText('Белов');
   await index.getByRole('link',{name:'А',exact:true}).click();
   await expect(cards).toHaveCount(103);
-  const target=page.getByRole('link',{name:/Артём Тестовый 075/});
+  const target=page.getByRole('link',{name:/Тестовый Артёмов 075/});
   await target.evaluate(el=>el.scrollIntoView({block:'center'}));
   const y=await page.evaluate(()=>scrollY);
   expect(y).toBeGreaterThan(900);
@@ -230,7 +230,7 @@ test('authors: searchable beyond the old cap with a side alphabet and place rest
   expect(Number.isFinite(anchorTop)).toBe(true);
 
   await expect(page).toHaveURL(/\/authors\/.+/);
-  await expect(page.getByRole('heading',{name:'Артём Тестовый 075'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Тестовый Артёмов 075'})).toBeVisible();
   await page.goBack();
   await expect(search).toHaveValue('тестовый');
   await expect(cards).toHaveCount(103);

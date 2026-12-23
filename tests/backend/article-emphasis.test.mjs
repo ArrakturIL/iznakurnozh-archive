@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {articleRichParts,withoutEmphasis} from '../../src/lib/article-emphasis.ts';
-import {excerptText} from '../../src/lib/excerpt.ts';
+import {excerptText,withoutRepeatedTitle} from '../../src/lib/excerpt.ts';
 // Bold runs are shown as <…>, italic ones as /…/, links as [address].
 const show=text=>articleRichParts(text).map(run=>{
  let s=run.parts.map(p=>p.kind==='text'?p.text:'['+p.href+']').join('');
@@ -46,4 +46,21 @@ test('a link written as [address](same address) is one link and leads to the tar
  assert.equal(show('Видео ['+href+']('+href+').'),'Видео ['+href+'].');
  assert.equal(show('[https://example.org/a](https://example.org/a_(b)?x=1), да'),'[https://example.org/a_(b)?x=1], да');
  same('[подпись](не адрес)');
+});
+test('a space inside the written address does not leave the markup on the page',()=>{
+ const href='https://example.org/acsm%20msse/a.aspx';
+ assert.equal(show('*34. [https://example.org/acsm msse/a.aspx]('+href+')*'),'/34. ['+href+']/');
+ // Words the author put into the brackets are never dropped.
+ assert.match(show('[https://example.org/a читать здесь](https://example.org/a)'),/читать здесь/);
+});
+test('a bracket that closes before the next word ends the address',()=>{
+ assert.equal(show('Латвии (http://example.org/databases/Latvia/)и т.д.'),'Латвии ([http://example.org/databases/Latvia/])и т.д.');
+ assert.equal(show('(http://example.org/list.php)Списки'),'([http://example.org/list.php])Списки');
+ assert.equal(show('https://example.org/a_(b)/c и (https://example.org/a_(b)).'),'[https://example.org/a_(b)/c] и ([https://example.org/a_(b)]).');
+});
+test('the first line that only repeats the title is not shown twice',()=>{
+ assert.equal(withoutRepeatedTitle('Пиво из бочки?','**Пиво из бочки?**\n\nТекст.\nЕщё'),'Текст.\nЕщё');
+ assert.equal(withoutRepeatedTitle('Ёж. Часть 1','\nЕЖ - часть 1\r\n\r\nТекст'),'Текст');
+ for(const body of ['Пиво из бочки? Отвечаю.\nТекст','Пиво из бочки?','[[рис. 1]]\nПиво из бочки?','\n\nТекст',''])
+  assert.equal(withoutRepeatedTitle('Пиво из бочки?',body),body);
 });
