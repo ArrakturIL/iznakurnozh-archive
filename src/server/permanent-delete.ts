@@ -4,6 +4,7 @@ import type {Client} from '@libsql/client';
 import {AppealConflict,AppealDenied,AppealValidation} from './appeal-service.ts';
 import {authorNoticesReady} from './author-notices.ts';
 import {facebookAuthorsReady} from './facebook-authors.ts';
+import {rememberPurgedSource} from './purged-sources.ts';
 
 export async function permanentlyDeleteArticle(
   db:Pick<Client,'transaction'>,actorId:string,articleId:string,expectedVersion:number,confirmation:unknown,reason:unknown,
@@ -16,7 +17,7 @@ export async function permanentlyDeleteArticle(
   try{
     const actor=await tx.execute({sql:"SELECT role,status FROM users WHERE id=?",args:[actorId]});
     if(actor.rows[0]?.status!=='active'||actor.rows[0]?.role!=='superuser')throw new AppealDenied();
-    const a=await tx.execute({sql:"SELECT id,version FROM articles WHERE id=?",args:[articleId]});
+    const a=await tx.execute({sql:"SELECT id,version,source_url FROM articles WHERE id=?",args:[articleId]});
     if(!a.rows[0]||Number(a.rows[0].version)!==expectedVersion)throw new AppealConflict();
     // Dependent editorial copies are removed in the same transaction.
     await tx.execute({sql:"DELETE FROM media_files WHERE article_id=?",args:[articleId]});
@@ -36,6 +37,7 @@ export async function permanentlyDeleteArticle(
     await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,?,?,?,?)",
       args:[randomUUID(),actorId,'article.purged','article_deleted',
         createHash('sha256').update(articleId).digest('hex').slice(0,16),reason.trim()]});
+    await rememberPurgedSource(tx,a.rows[0].source_url,reason.trim());
     await tx.commit();
   }catch(err){await tx.rollback().catch(()=>{});throw err;}
 }

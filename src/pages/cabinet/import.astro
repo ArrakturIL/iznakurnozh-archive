@@ -106,7 +106,7 @@ const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text?:string,cls?:string)
 const postsWord=(n:number)=>countLabel(n,['пост','поста','постов']);
 const photoWord=(n:number)=>countLabel(n,['фото','фото','фото']);
 interface Source{key:string;kind:'export'|'zip'|'image';name:string;photos:File[];note:string;hasExport?:boolean}
-interface Checked{text:string;preview:ImportPreview;match:PhotoMatch}
+interface Checked{text:string;restore:string[];preview:ImportPreview;match:PhotoMatch}
 interface Job{title:string;articleId:string|null;href:string|null;photos:RowPhotos['photos'];done:number;failed:number;state:HTMLElement;row:HTMLElement|null;phase:'wait'|'photos'|'publish'|'published'|'updated'|'review'|'error';updatedId?:string;replace?:{id:string;sourceUrl:string;version:number}}
 function bind(){
  const root=document.querySelector<HTMLElement>('[data-import]');
@@ -121,6 +121,8 @@ function bind(){
  const steps=[...root.querySelectorAll<HTMLElement>('[data-step]')],filters=[...root.querySelectorAll<HTMLButtonElement>('[data-filter]')];
  const warn=editorNavigationWarning();
  let sources:Source[]=[],exportName:string|null=null,reading=0,busy=false,checked:Checked|null=null,filter='all';
+ // Links of deleted posts the owner asked back; any change of the export forgets them.
+ const restore=new Set<string>();
  const thumbs=new Map<File,string>();
  const photos=()=>{const m=new Map<string,File>();for(const s of sources)for(const f of s.photos)if(!m.has(photoStem(f.name)))m.set(photoStem(f.name),f);return m;};
  const rights=()=>root.querySelector<HTMLInputElement>('[name=rights_status]:checked')?.value??'';
@@ -239,6 +241,14 @@ function bind(){
   if(rp?.photos.length)li.append(drawPhotos(rp,pool));
   const notes=el('ul',undefined,'import-row__notes');
   if(r.duplicate){const item=el('li',replacing?'Пост уже опубликован. Новый набор заменит старую галерею.':r.duplicate.reason,'import-note import-note--skip');if(r.duplicate.id){item.append(' ');const a=el('a','Открыть: '+r.duplicate.title);a.href='/cabinet/articles/'+encodeURIComponent(r.duplicate.id);item.append(a);}notes.append(item);}
+  if(r.purged&&r.sourceUrl){
+   const link=r.sourceUrl,back=r.purged==='kept';
+   const item=el('li',back?'Импорт его не вернёт, пока ты не решишь иначе.':'Пост вернётся на сайт.','import-note import-note--purged');
+   const b=el('button',back?'Вернуть пост':'Не возвращать','ui-button ui-button--secondary ui-button--sm');b.type='button';
+   b.setAttribute('aria-label',(back?'Вернуть пост: ':'Не возвращать: ')+r.title);
+   b.addEventListener('click',()=>{if(busy)return;if(back)restore.add(link);else restore.delete(link);void runCheck(r.line);});
+   item.append(b);notes.append(item);
+  }
   for(const c of r.changes??[])notes.append(el('li',c,'import-note import-note--ok'));
   for(const e of r.errors)notes.append(el('li',e,'import-note import-note--error'));
   if(rp?.unchanged)notes.append(el('li','Такие же фото уже опубликованы: порядок и подписи совпадают.','import-note import-note--ok'));
@@ -283,11 +293,10 @@ function bind(){
   if(!response.ok)throw Error(body.error||'Не получилось. Повтори.');
   return body;
  };
- form.addEventListener('submit',async event=>{
-  event.preventDefault();if(check.disabled)return;
+ const runCheck=async(focusLine?:number)=>{
   busy=true;checked=null;run.hidden=true;sync();status.textContent='Проверяем…';
   try{
-   const snapshot=text.value,pool=photos(),{preview}=await call<{preview:ImportPreview}>({mode:'preview',text:snapshot,withGalleries:pool.size>0});
+   const snapshot=text.value,back=[...restore],pool=photos(),{preview}=await call<{preview:ImportPreview}>({mode:'preview',text:snapshot,withGalleries:pool.size>0,restore:back});
    const match=matchPhotos(preview.rows,[...pool.values()].map(f=>f.name));
    for(const r of preview.rows){
     const rp=match.rows.get(r.line);
@@ -307,11 +316,13 @@ function bind(){
    if(snapshot!==text.value||now.size!==pool.size||[...pool].some(([k,f])=>now.get(k)!==f)){
     result.hidden=true;status.textContent='Выбор изменился — проверь ещё раз.';return;
    }
-   checked={text:snapshot,preview,match};draw(checked);
+   checked={text:snapshot,restore:back,preview,match};draw(checked);
    status.textContent=preview.counts.create||preview.counts.update||match.uploads?'Проверено. Посмотри записи ниже.':'Отправлять нечего: исправь ошибки или убери повторы.';
   }catch(e){status.textContent=e instanceof Error?e.message:'Проверка не удалась.';}
   finally{busy=false;sync();}
- });
+  if(focusLine!==undefined)rows.querySelector<HTMLElement>(`[data-line="${focusLine}"] .import-row__notes button`)?.focus();
+ };
+ form.addEventListener('submit',event=>{event.preventDefault();if(check.disabled)return;restore.clear();void runCheck();});
  const meter=(done:number,total:number)=>{const k=total?Math.round(done/total*METER):METER;runMeter.textContent='['+'█'.repeat(k)+'░'.repeat(METER-k)+']';runCount.textContent=done+'/'+total;runCount.setAttribute('aria-valuemax',String(total));runCount.setAttribute('aria-valuenow',String(done));};
  const refreshDrafts=async()=>{
   try{const html=await (await fetch(location.pathname,{credentials:'same-origin'})).text();const next=new DOMParser().parseFromString(html,'text/html').querySelector('[data-import-drafts]');const cur=root.querySelector('[data-import-drafts]');if(next&&cur)cur.replaceWith(document.importNode(next,true));}catch{/* the list updates on the next visit */}
@@ -341,7 +352,7 @@ function bind(){
   if(create&&!rights()){commitStatus.textContent='Выбери основание для публикации.';root.querySelector<HTMLInputElement>('[name=rights_status]')?.focus();return;}
   busy=true;sync();commitStatus.textContent=create||update?'Записываем…':'';
   let created:{id:string;title:string}[]=[],updated:{id:string;title:string;version:number}[]=[];
-  try{if(create||update)({created,updated}=await call<{created:{id:string;title:string}[];updated:{id:string;title:string;version:number}[]}>({mode:'commit',text:c.text,rightsStatus:rights(),expectedCreate:create,expectedUpdate:update}));}
+  try{if(create||update)({created,updated}=await call<{created:{id:string;title:string}[];updated:{id:string;title:string;version:number}[]}>({mode:'commit',text:c.text,rightsStatus:rights(),expectedCreate:create,expectedUpdate:update,restore:c.restore}));}
   catch(e){commitStatus.textContent=e instanceof Error?e.message:'Импорт не выполнен.';if(e instanceof Error&&/изменился/.test(e.message))invalidate();busy=false;sync();return;}
   const pool=photos(),jobs:Job[]=[];let k=0;
   for(const r of c.preview.rows){

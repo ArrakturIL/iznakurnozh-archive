@@ -79,7 +79,7 @@ jobs:
       - name: Test welcome cat schedule and frames
         run: node --experimental-strip-types --test tests/backend/cat-intro.test.mjs
       - name: Test figure grouping and Russian dates
-        run: node --experimental-strip-types --test tests/backend/article-view-polish.test.mjs tests/backend/article-emphasis.test.mjs tests/backend/share-preview.test.mjs
+        run: node --experimental-strip-types --test tests/backend/article-view-polish.test.mjs tests/backend/article-emphasis.test.mjs tests/backend/share-preview.test.mjs tests/backend/article-connections.test.mjs
       - name: Test editable site pages, escaping and revision audit
         run: node --experimental-strip-types --test tests/backend/site-pages.test.mjs
       - name: Test card excerpts and photo covers on fresh SQLite
@@ -91,7 +91,7 @@ jobs:
       - name: Test Facebook author cards and «Моё / Не моё» on fresh SQLite
         run: node --experimental-strip-types --test tests/backend/facebook-authors.test.mjs
       - name: Test purge of imported drafts on fresh SQLite
-        run: node --experimental-strip-types --test tests/backend/purge-imports.test.mjs tests/backend/purge-test-account.test.mjs
+        run: node --experimental-strip-types --test tests/backend/purge-imports.test.mjs tests/backend/purge-test-account.test.mjs tests/backend/purge-articles.test.mjs
       - name: Test draft lifecycle against local SQLite
         run: node --experimental-strip-types --test tests/backend/articles.test.mjs
       - name: Test moderation queue and role management

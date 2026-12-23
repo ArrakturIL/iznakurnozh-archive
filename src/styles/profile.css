@@ -55,7 +55,6 @@
 .author-teaser__row .ui-text-link{--text-link-fg:var(--accent)}
 @media(max-width:640px){.author-teaser{padding:var(--space-4)}.author-teaser__row{gap:var(--space-3)}}
 /* ---- Profile editor (cabinet) ---- */
-.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .profile-edit-wrap{container-type:inline-size}
 .profile-edit{display:block}
 @container (min-width:1000px){.profile-edit[data-mode=edit]{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:start}.profile-edit .profile-edit__preview{position:sticky;top:20px;margin-top:0}.profile-edit .profile-bar__peek{display:none}}

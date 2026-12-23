@@ -126,7 +126,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
      {isOwner&&<section class="account-panel">
        <details>
          <summary><strong>Безвозвратное удаление</strong></summary>
-         <p>Это удалит статью, редакции, историю рецензирования и обжалования из рабочей базы. Заявления об изъятии и минимальная запись в журнале останутся для учёта. Отменить действие нельзя.</p>
+         <p>Это удалит статью, редакции, историю рецензирования и обжалования из рабочей базы. Заявления об изъятии и минимальная запись в журнале останутся для учёта. Импорт запомнит, что пост удалён, и не вернёт его без твоей команды. Отменить действие нельзя.</p>
          <form class="account-fields" data-case-api={'/api/admin/articles/'+encodeURIComponent(article.id)+'/purge'} data-dangerous>
            <input type="hidden" name="version" value={article.version}/>
            <Field label="Причина полного удаления" multiline name="reason" id="purge-reason"  required minlength="10" maxlength="2000"></Field>

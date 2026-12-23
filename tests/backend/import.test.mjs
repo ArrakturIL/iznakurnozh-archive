@@ -6,6 +6,7 @@ import {parseImportText,previewImport,commitImport,canonicalSourceUrl,titleFromB
 import {submitArticle,getOwnArticle} from '../../src/server/article-service.ts';
 import {readArticleHistory} from '../../src/server/article-history.ts';
 import {can} from '../../src/server/roles.ts';
+import {permanentlyDeleteArticle} from '../../src/server/permanent-delete.ts';
 
 function fresh(t){
  const s=new DatabaseSync(':memory:');t.after(()=>s.close());
@@ -399,4 +400,43 @@ test('facebook mention codes become plain names on import, and a repeated import
  assert.equal(again.rows[0].action,'update');
  await commitImport(db,'owner',{text:rec(2,{body:coded}),rightsStatus:'permission',expectedCreate:0,expectedUpdate:1});
  assert.equal(s.prepare('SELECT body FROM articles').get().body,clean);
+});
+
+test('a post deleted for good is skipped with date and reason, comes back only when asked, and is forgotten once back',async t=>{
+ const {s,db}=fresh(t);
+ const text=[rec(1),rec(2)].join('\n');
+ const {created}=await commitImport(db,'owner',{text,rightsStatus:'permission',expectedCreate:2});
+ for(const a of created)await permanentlyDeleteArticle(db,'owner',a.id,1,'УДАЛИТЬ','Не научная статья');
+ const other=[rec(1,{source_url:'https://m.facebook.com/groups/iznakurnozh/permalink/1001/?ref=x',body:'Другой текст'}),rec(2),rec(3)].join('\n');
+ const p=await previewImport(db,'owner',other);
+ assert.deepEqual(p.counts,{create:1,update:0,skip:2,error:0});
+ assert.equal(p.rows[0].purged,'kept');
+ assert.match(p.rows[0].duplicate.reason,/удалён навсегда \d+ \S+ \d{4}.*Не научная статья/);
+ assert.ok(!JSON.stringify(s.prepare('SELECT * FROM purged_sources').all()).includes('1001'),'no readable link is stored');
+ await assert.rejects(commitImport(db,'owner',{text:other,rightsStatus:'permission',expectedCreate:3}),{status:409});
+ const restore=[G+'1002/'];
+ const back=await previewImport(db,'owner',other,false,restore);
+ assert.deepEqual([back.counts.create,back.rows[1].purged,back.rows[0].purged],[2,'restored','kept']);
+ await commitImport(db,'owner',{text:other,rightsStatus:'permission',expectedCreate:2,restore});
+ const after=await previewImport(db,'owner',other);
+ assert.deepEqual(after.rows.map(r=>[r.action,r.purged]),[['skip','kept'],['skip',null],['skip',null]]);
+});
+
+test('a removal request outranks asking a deleted post back; before migration 0019 deletion and import work as before',async t=>{
+ const {s,db}=fresh(t);
+ let {created}=await commitImport(db,'owner',{text:rec(1),rightsStatus:'permission',expectedCreate:1});
+ await permanentlyDeleteArticle(db,'owner',created[0].id,1,'УДАЛИТЬ','Просьба автора');
+ s.exec(`INSERT INTO removal_requests(id,source_url,reason,status) VALUES('rr','${G}1001','просьба автора','fulfilled')`);
+ assert.equal((await previewImport(db,'owner',rec(1),false,[G+'1001'])).rows[0].duplicate.status,'removal');
+ s.exec('DROP TABLE purged_sources');
+ ({created}=await commitImport(db,'owner',{text:rec(2),rightsStatus:'permission',expectedCreate:1}));
+ await permanentlyDeleteArticle(db,'owner',created[0].id,1,'УДАЛИТЬ','Ошибка загрузки');
+ assert.equal((await previewImport(db,'owner',rec(2))).counts.create,1);
+});
+
+test('migration 0019 knows the four posts deleted on 22.12.2026',async t=>{
+ const {db}=fresh(t);
+ const posts=['1322384041152448','1322497817807737','1445642128826638','1809725685751612'];
+ const p=await previewImport(db,'owner',posts.map((n,i)=>rec(i+1,{source_url:'https://facebook.com/groups/iznakurnozh/permalink/'+n+'/'})).join('\n'));
+ assert.deepEqual(p.rows.map(r=>r.purged),['kept','kept','kept','kept']);
 });

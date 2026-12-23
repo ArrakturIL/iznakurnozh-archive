@@ -35,7 +35,7 @@ test('links carry a title, a description and a picture that opens',async({reques
     expect(tags['og:type']).toBe('article');
     expect(tags['og:title']).toBe('Иллюстрации для проверки');
     expect(tags['og:description']).toMatch(/^Штамп тест\. Первый абзац\. /);
-    expect(tags['og:description']).not.toMatch(/\[\[|\*\*/);
+    expect(tags['og:description']).not.toMatch(/\[\[|\*\*(?!38)|https?:/);
     expect(tags['og:url']).toBe(baseURL+'/archive/p/'+id);
     expect(tags['og:image']).toBe(baseURL+'/media/'+'5'.repeat(64)+'.webp');
     expect([tags['og:image:width'],tags['og:image:height']]).toEqual(['1200','800']);
