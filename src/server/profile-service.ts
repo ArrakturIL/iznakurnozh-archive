@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import {DEFAULT_STAMP_COLOR,isStampColor} from '../lib/stamp-inks.ts';
 import type { Client } from '@libsql/client';
+import {compareAuthors} from '../lib/author-directory.ts';
 import { can, isRole, type Role } from './roles.ts';
 import {archiveAuthorAliasesReady} from './facebook-authors.ts';
 import {
@@ -291,7 +292,7 @@ export async function listPublicAuthorCards(db:Pick<Client,'execute'>):Promise<P
     return {name,slug,position:linked&&!hidden?String(row.position??''):'',
       initials:avatar.initials||name.split(/\s+/u).map(p=>p[0]??'').slice(0,2).join('').toUpperCase(),
       color:avatar.color,emblem:avatar.emblem,count:Number(row.n),linked,hidden};
-  }).sort((a,b)=>a.name.localeCompare(b.name,'ru'));
+  }).sort((a,b)=>compareAuthors(a.name,b.name));
 }
 export type RegisterCategory='author'|'member'|'staff';
 export type RegisterCard=PublicAuthorCard & {category:RegisterCategory};
@@ -313,7 +314,7 @@ export async function listPublicRegisterCards(db:Pick<Client,'execute'>):Promise
       color:avatar.color,emblem:avatar.emblem,count,linked:true,hidden:false,
       category:row.role!=='user'?'staff':count>0?'author':'member'};
   });
-  return [...archived,...accounts].sort((a,b)=>a.name.localeCompare(b.name,'ru')||(a.slug??'').localeCompare(b.slug??''));
+  return [...archived,...accounts].sort((a,b)=>compareAuthors(a.name,b.name)||(a.slug??'').localeCompare(b.slug??''));
 }
 /** Email is fetched in this separate query; never join it into a profile or page response. */
 export async function revealPublicEmail(db:Pick<Client,'execute'>,slug:string):Promise<string|null> {

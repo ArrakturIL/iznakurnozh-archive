@@ -8,6 +8,12 @@ const closingPairs = {')':'(', ']':'[', '}':'{'} as const;
 
 function urlEnd(candidate:string):number {
   const balance:Record<string,number>={'(':0,'[':0,'{':0};
+  // «(https://example.org/a/)и так далее»: a bracket opened before the address closes it, even with no space after.
+  let depth=0;
+  for(let i=0;i<candidate.length;i++){
+    if(candidate[i]==='(')depth++;
+    else if(candidate[i]===')'&&--depth<0){candidate=candidate.slice(0,i);break;}
+  }
   for(const char of candidate){
     if(char in balance)balance[char]++;
     else if(char in closingPairs)balance[closingPairs[char as keyof typeof closingPairs]]--;

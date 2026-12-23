@@ -2,6 +2,13 @@ import {tokenId} from './media.ts';
 import {withoutEmphasis} from './article-emphasis.ts';
 // A bare address with its «Источник:», which would point at nothing.
 const ADDRESS=/(?:(?<![\p{L}\p{N}])(?:источник|оригинал)\s*:\s*)?(https?:\/\/(?:[^\s<>"'«»„“”‘’()[\]]|\([^\s()]*\))+)/giu;
+const lettersOf=(value:string)=>value.normalize('NFC').toLocaleLowerCase('ru').replaceAll('ё','е').replace(/[^\p{L}\p{N}]+/gu,'');
+/** Imported posts often open with their own title; under the heading that line would only repeat it. */
+export function withoutRepeatedTitle(title:string,body:string):string{
+  const first=/^\s*([^\r\n]*)(?:\r?\n|$)\s*/u.exec(body);
+  if(!first||!lettersOf(first[1])||lettersOf(withoutEmphasis(first[1]))!==lettersOf(title))return body;
+  return body.slice(first[0].length)||body;
+}
 /**
  * Plain text for a card: photo marks dropped, Markdown reduced to its words, cut on a word with «…».
  * The card never shows `[[рис. 1]]`, `**`, `#` or link addresses.

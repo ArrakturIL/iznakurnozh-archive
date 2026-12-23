@@ -16,6 +16,10 @@ type Props = Awaited<ReturnType<typeof loadArchive>>;
 const {canonicalSlug,current,missing,invalidRubric,invalidYear,selected,filtered,articles,total,page,pages,rubrics,unavailable}=Astro.props;
 const returnPath = archiveReturnPath(Astro.url.pathname + Astro.url.search);
 const dateBy = Astro.url.searchParams.get('date') === 'original' ? 'original' : 'intake';
+const oldFirst = Astro.url.searchParams.get('sort') === 'old';
+const order = dateBy === 'original'
+  ? (oldFirst ? 'Сначала старые по дате оригинала' : 'Сначала новые по дате оригинала')
+  : (oldFirst ? 'Сначала давно поступившие' : 'Сначала недавно поступившие');
 const emptyRubric = !!current && current.count === 0;
 function articleHref(id:string) {
   return '/archive/p/'+encodeURIComponent(id)+(returnPath ? '?from='+encodeURIComponent(returnPath) : '');
@@ -66,7 +70,7 @@ function pageUrl(n: number) {
       <section id="archive-results" tabindex="-1" aria-label="Результаты поиска" aria-describedby="archive-results-summary">
         {invalidYear ? <p id="archive-results-summary" role="status" class="result-line">Исправьте год, чтобы показать результаты.</p> : (
           <>
-            <p id="archive-results-summary" class="result-line" role="status">Публикаций найдено: {total}{pages > 1 ? ` · страница ${page} из ${pages}` : ''}</p>
+            <p id="archive-results-summary" class="result-line" role="status">Публикаций найдено: {total}{pages > 1 ? ` · страница ${page} из ${pages}` : ''}{total > 1 && <Fragment>{' '}<span data-archive-order>{order}</span></Fragment>}</p>
             <div class="archive-card-grid">
               {articles.map(article => (
                 <ArchiveCard article={article} placement="archive" href={articleHref(article.id)}/>

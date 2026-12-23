@@ -6,9 +6,22 @@ export function authorQuery(value:string):string{
 }
 const folded=(text:string)=>text.normalize('NFC').toLowerCase().replace(/ё/g,'е');
 
-/** Cyrillic (including Ё), Latin and other scripts use their first displayed letter. */
+/**
+ * People sign as «Имя Фамилия», so the surname is the last word. Notes in brackets, numbers and initials
+ * («Иванов И. П.») are passed over; a one-word name stands for itself.
+ */
+export function authorSurname(name:string):string{
+  const full=name.normalize('NFC').trim();
+  const words=full.replace(/\([^)]*\)/gu,' ').split(/\s+/u).filter(word=>/\p{L}/u.test(word));
+  return (words.filter(word=>!/^(?:\p{L}\.)+$/u.test(word)).pop()??words[0]??full).replace(/^[^\p{L}]+/u,'')||full;
+}
+export function compareAuthors(a:string,b:string):number{
+  return authorSurname(a).localeCompare(authorSurname(b),'ru')||a.localeCompare(b,'ru');
+}
+
+/** The surname's first letter; Cyrillic (including Ё), Latin and other scripts stay as written. */
 export function authorInitial(name:string):string{
-  const first=Array.from(name.trim().normalize('NFC'))[0]?.toUpperCase()??'';
+  const first=Array.from(authorSurname(name))[0]?.toUpperCase()??'';
   return /^\p{L}$/u.test(first)?first:'#';
 }
 

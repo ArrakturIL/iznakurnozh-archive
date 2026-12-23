@@ -111,7 +111,7 @@ jobs:
       - name: Test visitor counter on fresh and populated SQLite
         run: node --experimental-strip-types --test tests/backend/visit-counter.test.mjs
       - name: Test optional author profiles against local SQLite
-        run: node --experimental-strip-types --test tests/backend/profile.test.mjs
+        run: node --experimental-strip-types --test tests/backend/profile.test.mjs tests/backend/author-directory.test.mjs
       - name: Test distributed public-write rate limits
         run: node --experimental-strip-types --test tests/backend/rate-limit.test.mjs
       - name: Offline rate-limit burst load test

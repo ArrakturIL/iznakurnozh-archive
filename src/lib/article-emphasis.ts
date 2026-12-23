@@ -40,7 +40,10 @@ export function emphasisRuns(text:string):EmphasisRun[]{
   });
   return runs;
 }
-// «[address](address)» is how the exports write a bare link; the second one is where it leads.
-const addressLink=/\[https?:\/\/[^\s\]]+\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/giu;
-export const articleRichParts=(text:string,archivedCopy?:ArchivedCopy)=>emphasisRuns(text.replace(addressLink,'$1')).map(({text,strong,em})=>({strong,em,parts:articleInlineParts(text,archivedCopy)}));
+// «[address](address)» is how the exports write a bare link; the second one is where it leads. The first may hold
+// a space that the second spells %20; any other words in the brackets are the author's and stay.
+const addressLink=/\[(https?:\/\/[^\]\n]+)\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/giu;
+const bareLinks=(text:string)=>text.replace(addressLink,(whole,label:string,address:string)=>
+  !/\s/u.test(label)||label.replace(/\s/gu,'%20')===address?address:whole);
+export const articleRichParts=(text:string,archivedCopy?:ArchivedCopy)=>emphasisRuns(bareLinks(text)).map(({text,strong,em})=>({strong,em,parts:articleInlineParts(text,archivedCopy)}));
 export const withoutEmphasis=(text:string)=>emphasisRuns(text).map(run=>run.text).join('');

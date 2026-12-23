@@ -2,7 +2,7 @@
 import type {Client} from '@libsql/client';
 import {addressesIn} from '../lib/article-links.ts';
 import {groupPostId} from '../lib/group-post.ts';
-import {partMark,seriesNeighbours,type SeriesNeighbours} from '../lib/article-series.ts';
+import {seriesNeighbours,type SeriesNeighbours} from '../lib/article-series.ts';
 import {publicPredicate} from './public-articles.ts';
 
 /** `posts`: Facebook post id → the article that keeps this post. */
@@ -22,7 +22,6 @@ export async function articleConnections(db:Pick<Client,'execute'>,article:{id:s
       if(post&&wanted.includes(post)&&!posts.has(post))posts.set(post,{id:String(row.id),title:String(row.title)});
     }
   }
-  if(!partMark(article.title))return {posts,previous:null,next:null};
   // A claimed post moves to the member's author card while its siblings may stay on the archive one; the signature is kept.
   const siblings=await db.execute({
     sql:`SELECT a.id,a.title FROM articles a JOIN articles own ON own.id=?
