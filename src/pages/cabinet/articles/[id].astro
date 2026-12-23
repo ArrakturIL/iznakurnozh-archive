@@ -4,6 +4,7 @@ import FormStatus from '../../../components/FormStatus/FormStatus.astro';
 import SelectField from '../../../components/SelectField/SelectField.astro';
 import Field from '../../../components/Field/Field.astro';
 import Button from '../../../components/Button/Button.astro';
+import ButtonRow from '../../../components/ButtonRow/ButtonRow.astro';
 import CabinetLayout from '../../../layouts/CabinetLayout.astro';
 import ArticleBody from '../../../components/ArticleBody.astro';
 import {listArticleMedia,listPublishedMedia} from '../../../server/media-service';
@@ -88,14 +89,13 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
              <option value="">Без рубрики</option>
              {rubrics.map(r=><option value={r.slug} selected={r.slug===article.rubricSlug}>{r.label}</option>)}
            </SelectField>
-           <Button variant="primary"  type="submit">Изменить рубрику</Button>
-           <FormStatus data-case-status/>
+           <ButtonRow><Button variant="primary"  type="submit">Изменить рубрику</Button><FormStatus data-case-status/></ButtonRow>
          </form>}
        {isAuthor&&<EditActions article={article} edit={edit}/>}
        {staff&&edit&&['draft','submitted','under_review','changes_requested'].includes(edit.status)&&<details><summary>Правка опубликованного: <StatusChip status={edit.status}/>{article.status!=='published'?' · Заморожена':''}</summary>{['submitted','under_review'].includes(edit.status)&&(account?.role==='superuser'||!isAuthor)&&<p><a href={'/cabinet/moderation?item='+edit.editId}>Очередь редакции</a></p>}<ArticleEditDiff original={article} edit={edit} oldMedia={media} newMedia={editMedia} rubrics={rubrics}/></details>}
        <ArticleBody body={article.body} items={media} title={article.title} staff className="cabinet-prose"/>
-       {['draft','changes_requested'].includes(article.status)&&isAuthor&&<Button variant="secondary" size="sm" href={'/cabinet/new?id='+encodeURIComponent(article.id)}>Редактировать</Button>}
-       {article.status==='published'&&<Button variant="ghost" size="sm" href={'/archive/p/'+encodeURIComponent(article.id)}>Посмотреть публичную страницу</Button>}
+       <ButtonRow>{['draft','changes_requested'].includes(article.status)&&isAuthor&&<Button variant="secondary" size="sm" href={'/cabinet/new?id='+encodeURIComponent(article.id)}>Редактировать</Button>}
+       {article.status==='published'&&<Button variant="ghost" size="sm" href={'/archive/p/'+encodeURIComponent(article.id)}>Посмотреть публичную страницу</Button>}</ButtonRow>
      </section>
      {history.length>0&&<section class="account-panel">
        <h2 class="account-panel__title">История решений</h2>
@@ -107,8 +107,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
        {canAppeal&&<form class="account-fields" data-case-api={'/api/articles/'+encodeURIComponent(article.id)+'/appeal'}>
          <Field label="Почему ты не согласен с решением?" multiline  name="explanation" id="appeal-explanation" rows={4} minlength="10" maxlength="2000" required placeholder="Укажи, какое решение оспариваешь и что редакция могла не учесть."></Field>
          <Field label="Ссылка на подтверждение" optional  name="evidenceUrl" id="appeal-evidence" type="url" placeholder="https://"/>
-         <Button variant="primary" type="submit" >Оспорить решение</Button>
-         <FormStatus data-case-status/>
+         <ButtonRow><Button variant="primary" type="submit" >Оспорить решение</Button><FormStatus data-case-status/></ButtonRow>
        </form>}
        {!canAppeal&&appeals.length===0&&<p>Для этого материала нет открытых обжалований.</p>}
      </section>}
@@ -119,8 +118,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
          <input type="hidden" name="version" value={article.version}/>
          <Field label="Основание восстановления" multiline id="restore-reason"  name="reason" required minlength="10" maxlength="2000"></Field>
          <label><input name="rightsConfirmed" type="checkbox" value="true" required/> Права на публикацию проверены повторно</label>
-         <Button variant="primary"  type="submit">Восстановить публикацию</Button>
-         <FormStatus data-case-status/>
+         <ButtonRow><Button variant="primary"  type="submit">Восстановить публикацию</Button><FormStatus data-case-status/></ButtonRow>
        </form>
      </section>}
      {isOwner&&<section class="account-panel">
@@ -131,8 +129,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
            <input type="hidden" name="version" value={article.version}/>
            <Field label="Причина полного удаления" multiline name="reason" id="purge-reason"  required minlength="10" maxlength="2000"></Field>
            <Field label="Введи УДАЛИТЬ" name="confirmation" id="purge-confirm"  required pattern="УДАЛИТЬ" autocomplete="off"/>
-           <Button variant="danger" type="submit" >Удалить навсегда</Button>
-           <FormStatus data-case-status/>
+           <ButtonRow><Button variant="danger" type="submit" >Удалить навсегда</Button><FormStatus data-case-status/></ButtonRow>
          </form>
        </details>
      </section>}

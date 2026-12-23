@@ -3,6 +3,7 @@ import FormStatus from '../components/FormStatus/FormStatus.astro';
 import FieldError from '../components/FieldError/FieldError.astro';
 import TextLink from '../components/TextLink/TextLink.astro';
 import Button from '../components/Button/Button.astro';
+import ButtonRow from '../components/ButtonRow/ButtonRow.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/account.css';
 import AuthCaretEnhancer from '../components/AuthCaretEnhancer.astro';
@@ -34,10 +35,10 @@ const enabled = authEnabled();
             <label class="account-field__label" for="login-password">Пароль (обязательно)</label>
             <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="login-password" name="password" type="password" autocomplete="current-password" required  aria-describedby="login-password-error" /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span><FieldError id="login-password-error" hidden/>
           </div>
-          <div class="account-form__actions">
+          <ButtonRow class="account-form__actions">
             <Button type="submit" disabled={!enabled}>Войти в архив</Button>
             <TextLink class="ui-text-link--target" href="/register">Нет пропуска? Оформить пропуск</TextLink>
-          </div>
+          </ButtonRow>
         </form>
         <FormStatus error data-auth-status/>
       </section>

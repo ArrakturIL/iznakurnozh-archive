@@ -14,6 +14,7 @@ import { can } from '../server/roles';
 import { authEnabled } from '../server/db';
 import { renderPageMarkdown } from '../lib/page-markdown';
 import Button from '../components/Button/Button.astro';
+import ButtonRow from '../components/ButtonRow/ButtonRow.astro';
 /** The home page is a doorway, not the catalogue: the newest few, then the archive. */
 const HOME_RECENT = 6;
 
@@ -68,7 +69,7 @@ const editable = !!account && can(account.role, 'pages:edit');
           ))}
         </div>
         {!articles.length && <p>Опубликованных материалов пока нет.</p>}
-        {totals.documents > articles.length && <div class="section__more"><Button href="/archive" variant="secondary">{`Весь архив: ${totals.documents} ${plural(totals.documents,['документ','документа','документов'])} →`}</Button></div>}
+        {totals.documents > articles.length && <ButtonRow align="center" class="section__more"><Button href="/archive" variant="secondary">{`Весь архив: ${totals.documents} ${plural(totals.documents,['документ','документа','документов'])} →`}</Button></ButtonRow>}
       </section>
       <section class="about" id="about">
         <div><h2 class="section__title">{about.title}</h2><div class="about__body" data-home-about set:html={renderPageMarkdown(about.body)}/>{editable && <a class="about__link" href="/cabinet/pages/home-about">Править блок →</a>}</div>

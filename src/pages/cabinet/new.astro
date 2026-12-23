@@ -5,6 +5,7 @@ import SegmentedControl from '../../components/SegmentedControl/SegmentedControl
 import SelectField from '../../components/SelectField/SelectField.astro';
 import Field from '../../components/Field/Field.astro';
 import Button from '../../components/Button/Button.astro';
+import ButtonRow from '../../components/ButtonRow/ButtonRow.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import '../../styles/account.css';
@@ -55,13 +56,13 @@ const editable = !stale && !!account && !unavailable && (!requestedId || !!artic
     </header>
     {stale&&<p class="account-note account-note--important">Исходный материал изменился. Отмени правку и создай новую.</p>}
     {edit&&<p class="account-note account-note--important">Ты правишь опубликованный материал. Читатели видят прежнюю версию, пока редакция не одобрит изменения.</p>}
-    {original&&['published','submitted','under_review'].includes(original.status)&&<EditActions article={original} edit={edit}/>}
+    {original&&['published','submitted','under_review'].includes(original.status)&&<EditActions article={original} edit={edit} inEditor/>}
     <div class="cabinet-editor">
       <section class="account-panel" aria-labelledby="new-article-heading">
         
         <h2 id="new-article-heading" class="account-panel__title">Текст и сведения</h2>
         <p class="editor-context" role="status">{!enabled ? 'Редактор сейчас отключён.' : unavailable ? 'Редактор временно недоступен.' : !account ? 'Чтобы сохранить статью, войди в аккаунт.' : requestedId && !article ? 'Черновик не найден или недоступен.' : article && !editable ? 'Материал уже отправлен на проверку или опубликован. Редактировать его сейчас нельзя.' : 'Заполни карточку и текст, сохрани черновик и отправь на проверку.'}</p>
-        {enabled && !unavailable && !account && <p><Button href="/login" variant="secondary">Войти в архив</Button></p>}
+        {enabled && !unavailable && !account && <ButtonRow><Button href="/login" variant="secondary">Войти в архив</Button></ButtonRow>}
         <form class="account-fields" data-article-editor data-article-id={article?.id ?? ''} data-article-version={article?.version ?? ''} data-edit-id={edit?.editId??''} data-editor-editable={editable?'true':'false'} onsubmit="return false">
           <fieldset class="cabinet-editor__fields" disabled={!editable}>
           <div class="article-card">
@@ -83,11 +84,11 @@ const editable = !stale && !!account && !unavailable && (!requestedId || !!artic
           <Field id="article-text" label="Текст статьи" name="body" multiline rows={12} required hint="Абзацы разделяй пустой строкой." value={article?.body??''}/>
           {editable&&<MediaEditor articleId={article?.id??''}/>}
           </fieldset>
-          <div class="cabinet-editor__actions"><EditorToolbar>
+          <EditorToolbar>
             <Button variant="secondary" data-save-draft formnovalidate type="submit" disabled={!editable}>{edit?'Сохранить правку':'Сохранить черновик'}</Button>
             <Button variant="primary" data-submit-article type="button" disabled>{edit?'Отправить правку на проверку':'Отправить на проверку'}</Button>
             <FormStatus data-article-status tabindex="-1">{!editable?'Только просмотр':edit?'Правка открыта':article?'Черновик открыт':'Ещё не сохранено'}</FormStatus>
-          </EditorToolbar></div>
+          </EditorToolbar>
         </form>
       </section>
       <aside class="account-side cabinet-editor__side" aria-label="Проверка редакцией">

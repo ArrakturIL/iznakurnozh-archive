@@ -5,5 +5,5 @@ a:hover{color:inherit}
 .lost__stamp{position:absolute;left:30px;bottom:-6px;font-size:24px;animation-delay:200ms}
 .lost__title{font-family:var(--f-sign);text-transform:uppercase;letter-spacing:.08em;font-weight:500;font-size:34px;margin:8px 0 14px}
 .lost p{font-size:18px;line-height:1.65;color:var(--muted);margin:0 0 24px;max-width:52ch}
-.lost__links{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+.lost__links{margin-top:24px}
 @media (max-width:640px){.lost{padding:40px 0 24px;gap:28px}.lost__code{font-size:120px}.lost__title{font-size:26px}}

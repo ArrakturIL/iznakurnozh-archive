@@ -4,6 +4,7 @@ import FieldHint from '../components/FieldHint/FieldHint.astro';
 import FieldError from '../components/FieldError/FieldError.astro';
 import TextLink from '../components/TextLink/TextLink.astro';
 import Button from '../components/Button/Button.astro';
+import ButtonRow from '../components/ButtonRow/ButtonRow.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/account.css';
 import AuthCaretEnhancer from '../components/AuthCaretEnhancer.astro';
@@ -46,10 +47,10 @@ const enabled = authEnabled();
             <span class="auth-caret-field" data-auth-caret-field><input class="account-field__input" data-auth-caret-input id="register-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="8" maxlength="256" required  aria-describedby="register-password-confirm-error" /><span class="auth-caret-block" data-auth-caret aria-hidden="true" hidden></span></span><FieldError id="register-password-confirm-error" hidden/>
           </div>
           </fieldset>
-          <div class="account-form__actions">
+          <ButtonRow class="account-form__actions">
             <Button type="submit" disabled>Оформить пропуск</Button>
             <TextLink class="ui-text-link--target" href="/login">Пропуск уже есть? Ко входу</TextLink>
-          </div>
+          </ButtonRow>
         </form>
         <FormStatus error data-auth-status/>
       </section>

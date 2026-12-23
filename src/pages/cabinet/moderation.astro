@@ -5,6 +5,7 @@ import Field from '../../components/Field/Field.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
 import TextLink from '../../components/TextLink/TextLink.astro';
 import Button from '../../components/Button/Button.astro';
+import ButtonRow from '../../components/ButtonRow/ButtonRow.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import ArticleBody from '../../components/ArticleBody.astro';
 import ArticleEditDiff from '../../components/ArticleEditDiff.astro';
@@ -77,12 +78,12 @@ const done = Astro.url.searchParams.get('done');
               <Field label="Комментарий автору" multiline  id={'reason-'+selected.id} name="reason" required minlength="5" maxlength="2000" rows={3} placeholder="Напиши коротко, почему текст можно публиковать и как проверены права. Если нужны правки или текст отклонён, объясни автору причину."></Field>
             </div>
             {canModerate(account?.role??'user','approved') && <label><input name="rightsConfirmed" type="checkbox" value="yes"/> Я проверил права на публикацию.</label>}
-            <div class="cabinet-decision__actions">
-              {selected.status==='submitted'&&!stale&&<Button variant="secondary"  type="submit" name="action" value="take" formnovalidate>Взять на проверку</Button>}
+            <ButtonRow>
               {!stale&&canModerate(account?.role??'user','approved') && <Button variant="primary"  type="submit" name="action" value="approved">{selected.edit?'Одобрить правку':'Опубликовать'}</Button>}
+              {selected.status==='submitted'&&!stale&&<Button variant="secondary" type="submit" name="action" value="take" formnovalidate>Взять на проверку</Button>}
               <Button variant="secondary"  type="submit" name="action" value="changes_requested">Вернуть на правки</Button>
               <Button variant="danger"  type="submit" name="action" value="rejected" data-confirm="Отклонить этот материал?">Отклонить</Button>
-            </div>
+            </ButtonRow>
             <FormStatus class="account-field__hint" data-review-status/>
           </form>:<p>Материал скрыт или изъят. Решения по правке недоступны.</p>}
         </section>}
@@ -92,10 +93,10 @@ const done = Astro.url.searchParams.get('done');
   <dialog id="moderation-confirm" class="cabinet-dialog" aria-labelledby="moderation-confirm-title">
     <h2 id="moderation-confirm-title">Отклонить материал?</h2>
     <p>Отклонённый материал или правка не будут опубликованы. Укажи понятную причину отказа. Автоматические уведомления пока не подключены.</p>
-    <form method="dialog" class="cabinet-decision__actions">
+    <ButtonRow as="form" method="dialog">
       <Button variant="secondary"  value="cancel" type="submit">Отмена</Button>
       <Button variant="danger"  value="confirm" type="submit">Отклонить</Button>
-    </form>
+    </ButtonRow>
   </dialog>
   <ModerationEnhancer/>
 </CabinetLayout>

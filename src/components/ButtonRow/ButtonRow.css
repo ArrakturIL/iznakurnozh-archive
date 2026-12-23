@@ -1,0 +1,13 @@
+.ui-button-row{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);min-width:0}
+.ui-button-row--end{justify-content:flex-end}
+.ui-button-row--center{justify-content:center}
+.ui-button-row[hidden]{display:none}
+.ui-button-row>.ui-form-status{flex:0 1 auto}
+/* A borderless button that opens a row lines up by its text, not by its invisible box. */
+@media(min-width:641px){.ui-button-row>.ui-button--ghost:first-child{margin-inline-start:calc(-1 * var(--space-3) - 1px)}}
+/* Phones: buttons fill the row, the main action takes a row of its own, small buttons in lists stay side by side. */
+@media(max-width:640px){
+  .ui-button-row:not(.ui-button-row--fit)>.ui-button{flex:1 1 auto}
+  .ui-button-row:not(.ui-button-row--fit)>.ui-button--primary:not(.ui-button--sm){flex-basis:100%}
+  .ui-button-row:not(.ui-button-row--fit)>:not(.ui-button){flex:1 1 100%}
+}

@@ -1,5 +1,6 @@
 ---
 import Button from "../components/Button/Button.astro";
+import ButtonRow from '../components/ButtonRow/ButtonRow.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/about.css';
 import {database,authEnabled} from '../server/db';
@@ -29,13 +30,13 @@ const editable=!!account&&can(account.role,'pages:edit');
         <div class="request__head"><span>Обратная связь</span><span>Редакция архива</span></div>
         <h2 class="request__title" id="about-contact-h">Связь с нами</h2>
         <p>Если заметили ошибку, хотите предложить материал или задать вопрос об архиве, напишите редакции. Регистрация не нужна.</p>
-        <Button class="request__btn" href="/contact">Написать в редакцию</Button>
+        <ButtonRow><Button class="request__btn" href="/contact">Написать в редакцию</Button></ButtonRow>
       </section>
       <section class="request" aria-labelledby="req-h">
         <div class="request__head"><span>Форма № 7-И</span><span>Отдел хранения</span></div>
         <h2 class="request__title" id="req-h">Заявление об изъятии текста</h2>
         <p>Автор или правообладатель может обратиться с просьбой скрыть материал. Регистрация не требуется.</p>
-        <Button class="request__btn" href="/removal">Открыть заявление</Button>
+        <ButtonRow><Button class="request__btn" href="/removal">Открыть заявление</Button></ButtonRow>
       </section>
     </div>
   </div>

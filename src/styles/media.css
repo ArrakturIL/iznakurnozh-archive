@@ -50,7 +50,5 @@
 .media-panel__link{min-height:36px;padding:4px 6px;border:0;background:none;color:var(--accent);font:var(--text-xs)/1 var(--f-mono);cursor:pointer;text-decoration:underline}
 .media-panel__more summary{cursor:pointer;font:var(--text-xs)/1.4 var(--f-mono);color:var(--muted);padding:4px 0}
 .media-panel__more[open] summary{margin-bottom:6px}
-.media-panel__actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.media-panel__actions .ui-button[hidden]{display:none}
 
 .media-progress{display:grid;gap:6px;padding:12px;border:1px solid var(--kraft);border-radius:4px;background:var(--surface);font:var(--text-xs)/1.4 var(--f-mono);overflow-wrap:anywhere}.media-progress[hidden]{display:none}.media-progress progress{width:100%;height:14px;accent-color:var(--accent)}.media-progress span{font-weight:600}.media-tile__caption{display:block;font:var(--text-xs)/1.4 var(--f-mono);overflow-wrap:anywhere;margin-top:5px}

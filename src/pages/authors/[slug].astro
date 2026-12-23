@@ -2,6 +2,7 @@
 import {formatRuDate} from '../../lib/ru-date';
 import Field from '../../components/Field/Field.astro';
 import Button from '../../components/Button/Button.astro';
+import ButtonRow from '../../components/ButtonRow/ButtonRow.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import AuthorDossier from '../../components/AuthorDossier.astro';
 import StampAvatar from '../../components/StampAvatar.astro';
@@ -62,8 +63,8 @@ if(dossier&&authEnabled()){
             </header>
             <form class="profile-moderation__form" data-profile-moderate data-user-id={dossier.profile.userId} data-action={dossier.profile.hidden?'restore':'hide'}>
               <Field label="Причина решения" id="profile-moderate-reason" name="reason" maxlength="1000" required={!dossier.profile.hidden} multiline rows={3}/>
-              <Button variant={dossier.profile.hidden?'secondary':'danger'} type="submit">{dossier.profile.hidden?'Восстановить профиль':'Скрыть профиль'}</Button>
-              <span data-profile-moderate-status role="status"></span>
+              <ButtonRow><Button variant={dossier.profile.hidden?'secondary':'danger'} type="submit">{dossier.profile.hidden?'Восстановить профиль':'Скрыть профиль'}</Button>
+              <span data-profile-moderate-status role="status"></span></ButtonRow>
             </form>
           </dialog>
         </div>}
@@ -163,5 +164,4 @@ if(dossier&&authEnabled()){
   .profile-moderation__header h2{margin:0;font:500 24px var(--f-sign)}
   .profile-moderation__header form{margin-inline-start:auto}
   .profile-moderation__form{display:grid;gap:12px}
-  .profile-moderation__form :global(.ui-button){justify-self:start}
 </style>

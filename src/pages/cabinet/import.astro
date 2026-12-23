@@ -3,6 +3,7 @@ import AccessState from '../../components/AccessState/AccessState.astro';
 import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import Field from '../../components/Field/Field.astro';
 import Button from '../../components/Button/Button.astro';
+import ButtonRow from '../../components/ButtonRow/ButtonRow.astro';
 import SegmentedControl from '../../components/SegmentedControl/SegmentedControl.astro';
 import EditorToolbar from '../../components/EditorToolbar/EditorToolbar.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
@@ -49,29 +50,29 @@ const example='{"n": 1, "title": "Заголовок", "title_generated": false,
   <summary>Вставить текст выгрузки вручную</summary>
   <Field id="import-text" label="Текст выгрузки" name="text" multiline rows={7} spellcheck="false" fieldClass="import-text" placeholder='Ответ Muse целиком: записи {"title": "…", "author": "…", "author_url": "…", "body": "…"} и текст между ними.'/>
  </details>
- <div class="import-source__foot">
+ <ButtonRow class="import-source__foot">
   <Button type="submit" data-import-check disabled>Проверить</Button>
   <FormStatus data-import-status/>
   <details class="import-format"><summary>Формат записи</summary><pre><code>{example}</code></pre>
    <p>Обязательны <code>author</code> и <code>body</code>. <code>author_url</code> — профиль автора в Facebook: по нему участник сайта найдёт свои посты. Фото — в ZIP (туда же можно положить и саму выгрузку .jsonl, одну на архив), имя файла <code>&lt;номер поста из ссылки&gt;_&lt;порядок&gt;.jpg</code>; подписи — в <code>"images": [{'{'}"file": "1234567890_1.jpg", "caption": "…"{'}'}]</code>. Дата — <code>ГГГГ-ММ-ДД</code>. Рубрики: {rubrics.map(r=>r.slug).join(', ')}. Строки из одних хэштегов снимаются. До {IMPORT_MAX_ITEMS} записей за раз; повторы и изъятые тексты пропускаются. Рубрику можно указать слагом или по-русски («Социология»). Без рубрики можно — её можно поставить потом.</p></details>
- </div>
+ </ButtonRow>
 </form>
 <section class="import-card" data-import-result hidden aria-labelledby="import-summary-heading">
  <h2 class="visually-hidden" id="import-summary-heading">Результат проверки</h2>
  <p class="import-summary-line" id="import-summary" data-import-summary></p>
  <div class="import-filters" role="group" aria-label="Показать записи" data-import-filters>
-  <button type="button" class="import-filter" data-filter="all" aria-pressed="true">Все <span data-count="all"></span></button>
-  <button type="button" class="import-filter import-filter--create" data-filter="create" aria-pressed="false">Будут созданы <span data-count="create"></span></button>
-  <button type="button" class="import-filter import-filter--update" data-filter="update" aria-pressed="false">Обновятся <span data-count="update"></span></button>
-  <button type="button" class="import-filter import-filter--skip" data-filter="skip" aria-pressed="false">Пропуск <span data-count="skip"></span></button>
-  <button type="button" class="import-filter import-filter--error" data-filter="error" aria-pressed="false">Ошибки <span data-count="error"></span></button>
+  <Button variant="secondary" size="sm" class="import-filter" data-filter="all" aria-pressed="true">Все <span data-count="all"></span></Button>
+  <Button variant="secondary" size="sm" class="import-filter import-filter--create" data-filter="create" aria-pressed="false">Будут созданы <span data-count="create"></span></Button>
+  <Button variant="secondary" size="sm" class="import-filter import-filter--update" data-filter="update" aria-pressed="false">Обновятся <span data-count="update"></span></Button>
+  <Button variant="secondary" size="sm" class="import-filter import-filter--skip" data-filter="skip" aria-pressed="false">Пропуск <span data-count="skip"></span></Button>
+  <Button variant="secondary" size="sm" class="import-filter import-filter--error" data-filter="error" aria-pressed="false">Ошибки <span data-count="error"></span></Button>
  </div>
  <ol class="import-rows" data-import-rows></ol>
  <details class="import-ignored-box" data-import-unmatched hidden><summary data-import-unmatched-title></summary><ul class="import-ignored" data-import-unmatched-list></ul></details>
  <details class="import-ignored-box" data-import-ignored hidden><summary>Пропущенный текст между записями</summary><ul class="import-ignored" data-import-ignored-list></ul></details>
  <div class="import-commit" data-import-commit-bar>
   <div class="import-commit__rights" data-import-rights><SegmentedControl id="import-rights" label="Основание для публикации" name="rights_status" required value="" options={[{value:'permission',label:'Есть разрешение автора / правообладателя'},{value:'review',label:'Нужно уточнить права'},{value:'own',label:'Я автор этих текстов'}]}/></div>
-  <div class="import-commit__actions"><FormStatus data-import-commit-status/><Button type="button" data-import-commit disabled>Опубликовать</Button></div>
+  <ButtonRow align="end"><FormStatus data-import-commit-status/><Button type="button" data-import-commit disabled>Опубликовать</Button></ButtonRow>
  </div>
 </section>
 <section class="import-card import-run" data-import-run hidden aria-labelledby="import-run-title">
@@ -87,8 +88,8 @@ const example='{"n": 1, "title": "Заголовок", "title_generated": false,
 </section>
 <div data-import-drafts>{waiting.length>0&&<section class="import-card import-pending" aria-label="Не опубликованы">
  <p class="import-pending__text">Импортированные, но не опубликованные: <strong>{waiting.length}</strong>. Без рубрики можно.</p>
- <Button type="button" data-import-submit-all data-ids={waiting.join(' ')}>Опубликовать</Button>
- <FormStatus data-import-submit-status/>
+ <ButtonRow><Button type="button" data-import-submit-all data-ids={waiting.join(' ')}>Опубликовать</Button>
+ <FormStatus data-import-submit-status/></ButtonRow>
 </section>}</div>
 </div>:<AccessState type={unavailable?'unavailable':'restricted'} title={unavailable?'Раздел недоступен':'Доступ ограничен'} description={unavailable?'Сервис временно недоступен.':'Импорт доступен только суперпользователю.'}/>}
 </div>

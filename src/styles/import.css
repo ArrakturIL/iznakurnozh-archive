@@ -22,7 +22,6 @@
 .import-drop__text{display:grid;gap:2px;min-width:0}
 .import-drop__title{font:600 15px/1.3 var(--f-body);color:var(--ink)}
 .import-drop__hint{font:var(--text-xs)/1.4 var(--f-mono);color:var(--muted);overflow-wrap:anywhere}
-.import-source__foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px}
 .import-source__foot .ui-form-status{flex:1 1 220px;margin:0}
 .import-format{flex-basis:100%;font-size:14px}
 .import-format summary{cursor:pointer;font:var(--text-xs)/1.4 var(--f-mono);color:var(--muted);width:max-content;max-width:100%}
@@ -30,11 +29,8 @@
 
 .import-summary-line{margin:0;font:var(--text-xs)/1.4 var(--f-mono);color:var(--muted)}
 .import-filters{display:flex;flex-wrap:wrap;gap:8px}
-.import-filter{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font:600 14px/1 var(--f-body);cursor:pointer}
 .import-filter span{font:var(--text-xs)/1 var(--f-mono);color:var(--muted)}
-.import-filter[aria-pressed='true']{background:var(--ink);border-color:var(--ink);color:var(--surface)}
 .import-filter[aria-pressed='true'] span{color:inherit}
-.import-filter:focus-visible{outline:2px solid var(--color-focus,var(--accent));outline-offset:2px}
 .import-filter--create::before,.import-filter--update::before,.import-filter--skip::before,.import-filter--error::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--signal)}
 .import-filter--skip::before{background:var(--kraft)}
 .import-filter--update::before{background:var(--ink)}
@@ -64,7 +60,6 @@
 
 .import-commit{position:sticky;bottom:0;z-index:2;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px;margin:0 -24px -24px;padding:16px 24px;background:var(--surface);border-top:1px solid var(--line);border-radius:0 0 8px 8px;box-shadow:0 -8px 16px -12px rgb(0 0 0 / .25)}
 .import-commit .ui-segmented{flex:1 1 420px;min-width:0;margin:0}
-.import-commit__actions{display:flex;gap:10px}
 
 .import-created{margin:0;padding-left:20px;display:grid;gap:4px}
 .import-photos{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14px;overflow-wrap:anywhere}
@@ -78,11 +73,8 @@
   .import-row__top{grid-template-columns:minmax(0,1fr) auto}
   .import-row__main{grid-column:1/-1;grid-row:2}
   .import-commit{position:static;box-shadow:none;margin:0 -16px -18px;padding:14px 16px}
-  .import-commit__actions,.import-commit__actions .ui-button,.import-source__foot>.ui-button{width:100%}
-  .import-pending .ui-button{width:100%}
+  .import-commit>.ui-button-row{flex:1 1 100%}
 }
-.import-commit__actions{align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.import-commit__actions .ui-form-status{margin:0}
 
 /* Selected files: one row per source, removable. */
 .import-files{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -94,7 +86,6 @@
 .import-file__remove{grid-area:remove}
 .import-paste summary{cursor:pointer;font:var(--text-xs)/1.4 var(--f-mono);color:var(--muted);width:max-content;max-width:100%}
 .import-paste[open]{display:grid;gap:10px}
-.import-source__foot>.ui-button{min-width:200px}
 
 /* Photo thumbnails in the check, matched from the ZIP. */
 .import-row__photos{display:flex;flex-wrap:wrap;gap:6px}
@@ -136,7 +127,7 @@
 
 .import-pending{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;border-color:var(--kraft)}
 .import-pending__text{margin:0;flex:1 1 320px}
-.import-pending .ui-form-status{flex-basis:100%}
+@media(max-width:640px){.import-pending>.ui-button-row{flex:1 1 100%}}
 .import [hidden]{display:none}
 /* Run log: a fixed window that scrolls by itself, one line per post; the current line blinks a cursor. */
 .import-term__posts{max-height:calc(9 * 1.6em + 16px);overflow-y:auto;overscroll-behavior:contain;padding:8px 10px;border:1px solid #2e3530;border-radius:4px;background:rgba(0,0,0,.25);scrollbar-width:thin;scrollbar-color:#384036 transparent}

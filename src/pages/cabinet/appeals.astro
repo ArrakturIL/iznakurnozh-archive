@@ -6,6 +6,7 @@ import Field from '../../components/Field/Field.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
 import TextLink from '../../components/TextLink/TextLink.astro';
 import Button from '../../components/Button/Button.astro';
+import ButtonRow from '../../components/ButtonRow/ButtonRow.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import {authEnabled,database} from '../../server/db';
 import {getActiveAccount} from '../../server/account-service';
@@ -50,10 +51,10 @@ const date=(value:string)=>formatRuDate(value);
           <form class="account-fields cabinet-decision" data-appeal-decision data-id={selected.id}>
             <Field label="Обоснование решения" multiline name="response" id="appeal-response"  minlength="10" maxlength="2000" required rows={4} placeholder="Что проверено и почему обращение удовлетворено или отклонено?"></Field>
             {selected.articleStatus==='hidden'&&<label><input type="checkbox" name="rightsConfirmed" value="true"/> Права на восстановление проверены</label>}
-            <div class="cabinet-decision__actions">
+            <ButtonRow>
               <Button variant="primary" type="submit" name="decision" value="upheld" >Удовлетворить</Button>
               <Button variant="danger" type="submit" name="decision" value="denied" >Отклонить</Button>
-            </div>
+            </ButtonRow>
             <FormStatus data-appeal-status/>
           </form>}
       </section>}
@@ -68,10 +69,10 @@ const date=(value:string)=>formatRuDate(value);
         <p><a href={'/cabinet/removals?item='+encodeURIComponent(a.requestId)}>История заявления</a></p>
         {(a.originalResolver===account?.id&&account?.role!=='superuser')||(a.originalResolverRole==='superuser'&&account?.role!=='superuser')?<p role="status">Ты отклонил исходное заявление. Обжалование должен рассмотреть другой администратор.</p>:<form class="account-fields" data-removal-appeal-decision data-id={a.id}>
           <Field label="Объяснение решения" multiline  name="response" id={'removal-appeal-'+a.id} minlength="10" maxlength="2000" required rows={3}></Field>
-          <div class="cabinet-decision__actions">
+          <ButtonRow>
             <Button variant="primary"  type="submit" value="upheld">Принять доводы и вернуть заявление в работу</Button>
             <Button variant="danger"  type="submit" value="denied">Отклонить обжалование</Button>
-          </div><FormStatus data-removal-appeal-status/>
+          </ButtonRow><FormStatus data-removal-appeal-status/>
         </form>}
       </article>)}
     </section>}

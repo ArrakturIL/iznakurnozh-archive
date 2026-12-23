@@ -28,7 +28,8 @@ An OK given in one chat or to one agent does not carry over. Branches, PRs, CI, 
 - Never print, store or request secret values; never decrypt env values.
 - Minimize personal data. Raw exports with personal data never go into this public repo.
 - `design/mockup-v1/` is frozen.
-- Design rules: no underlined links (global `a{text-decoration:none}` + `tests/no-underline.spec.ts`); same action looks the same everywhere (shared Button/TextLink/FolderTab/SegmentedControl/Field); no horizontal scroll strips; no dropdowns where not needed; no horizontal page overflow at 375px.
+- Design rules: no underlined links (global `a{text-decoration:none}` + `tests/no-underline.spec.ts`); same action looks the same everywhere (shared Button/ButtonRow/TextLink/FolderTab/SegmentedControl/Field); no horizontal scroll strips; no dropdowns where not needed; no horizontal page overflow at 375px.
+- Buttons (owner, 23.12): reuse `Button` and `ButtonRow`; pages never style, size or lay out buttons themselves. Held by `tests/backend/button-layout.test.mjs` (source) and `tests/fixtures/buttons.e2e.ts` (every page × role × state × width). New page or new state with buttons → add it to that list in the same PR.
 - Role keys `user|moderator|admin|superuser` stay. Owner will propose new role labels himself; do not rename. Known debt for that change: `src/server/media-service.ts` `serveMedia` hardcodes staff roles in SQL instead of permission `article:review`.
 
 ## Workflow
