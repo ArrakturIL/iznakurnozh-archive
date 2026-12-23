@@ -6,6 +6,7 @@ import Field from '../../components/Field/Field.astro';
 import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import SegmentedControl from '../../components/SegmentedControl/SegmentedControl.astro';
 import Button from '../../components/Button/Button.astro';
+import ButtonRow from '../../components/ButtonRow/ButtonRow.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import { ROLE_LABELS_UI } from '../../lib/strings.ru';
@@ -65,14 +66,14 @@ const assignable: Role[] = ['user','moderator','admin'];
                 <details><summary>Изменить роль</summary>
                   <form class="account-fields" data-role-form data-user-id={user.id} data-current-role={user.role}>
                     <SegmentedControl id={'role-'+user.id} label="Новая роль" name="role" value="" required stacked options={assignable.filter(role=>role!==user.role&&canAssignRole(account?.role??'user',role)).map(role=>({value:role,label:ROLE_LABELS_UI[role]}))}/>
-                    <Button type="submit" size="sm" disabled={user.status!=='active'}>Сохранить роль</Button>
+                    <ButtonRow><Button type="submit" size="sm" disabled={user.status!=='active'}>Сохранить роль</Button>
                     <Button variant="secondary" size="sm" type="button" data-role-cancel>Отмена</Button>
-                    <FormStatus data-role-status/>
+                    <FormStatus data-role-status/></ButtonRow>
                   </form>
                 </details>
                 {(user.status==='active'||user.status==='suspended')&&<form data-user-status-form data-user-id={user.id} data-current-status={user.status}>
-                  <Button variant={user.status==='active'?'danger':'secondary'} size="sm" type="submit">{user.status==='active'?'Приостановить':'Восстановить'}</Button>
-                  <span class="account-field__hint" data-user-status-message role="status" aria-live="polite"></span>
+                  <ButtonRow fit><Button variant={user.status==='active'?'danger':'secondary'} size="sm" type="submit">{user.status==='active'?'Приостановить':'Восстановить'}</Button>
+                  <span class="account-field__hint" data-user-status-message role="status" aria-live="polite"></span></ButtonRow>
                 </form>}
               </div>}
             </td>
@@ -85,10 +86,10 @@ const assignable: Role[] = ['user','moderator','admin'];
   <dialog id="user-status-confirm" class="cabinet-dialog" aria-labelledby="user-status-confirm-title">
     <h2 id="user-status-confirm-title">Приостановить доступ?</h2>
     <p>Активные сессии пользователя будут завершены.</p>
-    <form method="dialog" class="cabinet-decision__actions">
+    <ButtonRow as="form" method="dialog">
       <Button variant="secondary" type="submit" value="cancel">Отмена</Button>
       <Button variant="danger" type="submit" value="confirm">Приостановить</Button>
-    </form>
+    </ButtonRow>
   </dialog>
   <RoleManagementEnhancer/>
   <script>

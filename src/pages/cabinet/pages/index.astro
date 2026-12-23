@@ -2,6 +2,7 @@
 import AccessState from '../../../components/AccessState/AccessState.astro';
 import TextLink from '../../../components/TextLink/TextLink.astro';
 import Button from '../../../components/Button/Button.astro';
+import ButtonRow from '../../../components/ButtonRow/ButtonRow.astro';
 import CabinetLayout from '../../../layouts/CabinetLayout.astro';
 import {database,authEnabled} from '../../../server/db';
 import {getActiveAccount} from '../../../server/account-service';
@@ -21,7 +22,7 @@ if(!allowed)Astro.response.status=403;
 <header class="account-head"><h1 class="account-title">Страницы</h1><p class="account-intro">Тексты сайта, которые можно править без программиста. У каждой правки есть история и откат.</p></header>
 {allowed?<ul class="editable-pages">{Object.entries(EDITABLE_PAGES).map(([slug,item])=><li class="editable-page">
  <div class="editable-page__main"><h2 class="editable-page__title">{item.label}</h2><p class="editable-page__where">{item.where} · <TextLink href={item.path}>посмотреть на сайте</TextLink></p></div>
- <Button variant="secondary" size="sm" href={'/cabinet/pages/'+slug}>Редактировать</Button>
+ <ButtonRow><Button variant="secondary" size="sm" href={'/cabinet/pages/'+slug}>Редактировать</Button></ButtonRow>
 </li>)}</ul>:<AccessState title="Доступ ограничен" description="Для правки страниц нужны права редакции."/>}
 </div>
 </CabinetLayout>

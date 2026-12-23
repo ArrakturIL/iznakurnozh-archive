@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs';
 import base from '../../astro.config.mjs';
 const dbPath=resolve('src/server/db.ts');
 export default defineConfig({
+  // The toolbar adds its own headings to the page a moment after it opens and breaks checks at random.
+  devToolbar:{enabled:false},
   ...base,
   vite:{server:{https:{key:readFileSync(process.env.STAMP_TEST_KEY),cert:readFileSync(process.env.STAMP_TEST_CERT)}},plugins:[{
     name:'stamp-local-sqlite-only',

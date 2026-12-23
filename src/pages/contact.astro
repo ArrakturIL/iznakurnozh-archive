@@ -1,6 +1,7 @@
 ---
 import Field from '../components/Field/Field.astro';
 import Button from '../components/Button/Button.astro';
+import ButtonRow from '../components/ButtonRow/ButtonRow.astro';
 import TextLink from '../components/TextLink/TextLink.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import {authEnabled,database} from '../server/db';
@@ -15,7 +16,7 @@ if(authEnabled()){try{enabled=await contactReady(database());}catch{enabled=fals
   <div class="crumbs"><a href="/">Главная</a> / <a href="/about">О проекте</a> / Связь с нами</div>
   <div class="kicker" style="margin-top:18px">Форма № 3-С · канцелярия</div>
   <h1 class="page-title">Связь с нами</h1>
-  <div class="request-jump"><Button href="#contact-h" variant="secondary">К форме сообщения</Button></div>
+  <ButtonRow class="request-jump"><Button href="#contact-h" variant="secondary">К форме сообщения</Button></ButtonRow>
   <div class="memo memo--request">
     <div>
       <section class="clause">
@@ -45,7 +46,7 @@ if(authEnabled()){try{enabled=await contactReady(database());}catch{enabled=fals
           <label for="c-website">Не заполнять</label>
           <input id="c-website" name="website" type="text" tabindex="-1" autocomplete="off"/>
         </div>
-        <Button class="request__btn" type="submit">Отправить сообщение</Button>
+        <ButtonRow><Button class="request__btn" type="submit">Отправить сообщение</Button></ButtonRow>
       </fieldset>
       <p class="request__note" data-contact-message role="status" aria-live="polite">
         {enabled ? 'Сообщение получат только администраторы архива.' : 'Форма пока не подключена. Данные не отправляются и не сохраняются.'}
@@ -53,7 +54,7 @@ if(authEnabled()){try{enabled=await contactReady(database());}catch{enabled=fals
       <section data-contact-done hidden>
         <h3 tabindex="-1" data-contact-done-title>Сообщение отправлено</h3>
         <p>Спасибо. Если вы оставили контакт, администраторы ответят, когда прочтут.</p>
-        <Button variant="secondary" type="button" data-contact-again>Написать ещё</Button>
+        <ButtonRow><Button variant="secondary" type="button" data-contact-again>Написать ещё</Button></ButtonRow>
       </section>
     </form>
   </div>

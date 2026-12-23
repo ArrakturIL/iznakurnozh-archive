@@ -46,6 +46,17 @@ test('a beginning without a number, «продолжение» and «оконч�
  assert.deepEqual(near('История парусов: продолжение','История парусных судов'),[null,null]);
  assert.deepEqual(near('Английский в понедельник: dogs','Английский в понедельник: Брекзит'),[null,null]);
 });
+test('a subtitle before the number does not hide the series',()=>{
+ const eko=['ЭКО в Израиле, что, где и с кем. Часть 1','ЭКО в Израиле и не только. Часть 2','ЭКО в Израиле: уточнение о двух применениях. Часть 3'];
+ assert.deepEqual(eko.map(title=>near(title,...eko.filter(t=>t!==title))),[[null,eko[1]],[eko[0],eko[2]],[eko[1],null]]);
+ assert.deepEqual(near('Антибиотик: резистентность. Часть 4','Антибиотик. Часть 3'),['Антибиотик. Часть 3',null]);
+ assert.deepEqual(near('Народные приметы осени: птицы. Часть 2','Народные приметы осени: листья (и не только). Часть 1','Народные приметы осени - грибы. Часть 3'),
+  ['Народные приметы осени: листья (и не только). Часть 1','Народные приметы осени - грибы. Часть 3']);
+ // Two series under one heading repeat numbers, so each keeps to its own name.
+ const two=['Народные приметы осени: птицы. Часть 1','Народные приметы осени: птицы. Часть 2','Народные приметы осени: грибы. Часть 1','Народные приметы осени: грибы. Часть 2','Народные приметы осени: грибы. Часть 3'];
+ assert.deepEqual(near(two[1],two[0],...two.slice(2)),[two[0],null]);
+ assert.deepEqual(near('История: Рим. Часть 2','История: Греция. Часть 1'),[null,null],'one shared word is not a name');
+});
 test('a number claimed twice is never guessed; the exact name wins',()=>{
  assert.deepEqual(near('Сон. Часть 2','Сон. Часть 1','Сон. Часть 1: повтор'),[null,null]);
  assert.deepEqual(near('Язык и мышление. Часть 2','Язык и мышление. Часть 1','Язык и мышление детей. Часть 1'),['Язык и мышление. Часть 1',null]);

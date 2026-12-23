@@ -3,6 +3,7 @@ import AccessState from '../../components/AccessState/AccessState.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
 import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import Button from '../../components/Button/Button.astro';
+import ButtonRow from '../../components/ButtonRow/ButtonRow.astro';
 import TextLink from '../../components/TextLink/TextLink.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import '../../styles/account.css';
@@ -54,9 +55,9 @@ const preview=(m:ContactMessage)=>m.body.replace(/\s+/g,' ').slice(0,90)+(m.body
         <p class="account-note">{formatRuDate(selected.createdAt)}{selected.senderLogin&&' · написал из аккаунта '+selected.senderLogin}</p>
         <p class="account-note">Как ответить: <span class="inbox-contact">{selected.contact||'не указано'}</span></p>
         <div class="cabinet-prose inbox-body">{selected.body}</div>
-        <div class="cabinet-decision__actions">
+        <ButtonRow>
           <Button variant="danger" type="button" data-inbox-delete={selected.id} data-sender={sender(selected)}>Удалить сообщение</Button>
-        </div>
+        </ButtonRow>
         <FormStatus data-inbox-status/>
       </section>}
     </div>:<EmptyState title="Сообщений пока нет" description="Когда кто-нибудь напишет через «Связь с нами», письмо появится здесь."/>}
@@ -64,10 +65,10 @@ const preview=(m:ContactMessage)=>m.body.replace(/\s+/g,' ').slice(0,90)+(m.body
   <dialog id="inbox-confirm" class="cabinet-dialog" aria-labelledby="inbox-confirm-title">
     <h2 id="inbox-confirm-title" data-inbox-confirm-title>Удалить сообщение?</h2>
     <p>Сообщение удалится насовсем, восстановить его нельзя. В журнале останется только отметка, что ты его удалил.</p>
-    <form method="dialog" class="cabinet-decision__actions">
+    <ButtonRow as="form" method="dialog">
       <Button variant="secondary" value="cancel" type="submit">Отмена</Button>
       <Button variant="danger" value="confirm" type="submit">Удалить насовсем</Button>
-    </form>
+    </ButtonRow>
   </dialog>
   <style>
     .inbox-item__preview{color:var(--muted);font-size:var(--text-xs);overflow-wrap:anywhere}

@@ -5,6 +5,7 @@ import SegmentedControl from '../../components/SegmentedControl/SegmentedControl
 import SelectField from '../../components/SelectField/SelectField.astro';
 import Field from '../../components/Field/Field.astro';
 import Button from '../../components/Button/Button.astro';
+import ButtonRow from '../../components/ButtonRow/ButtonRow.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import '../../styles/account.css';
@@ -18,6 +19,8 @@ import { listRubrics } from '../../server/public-articles';
 import {getOpenEdit,type ArticleEdit} from '../../server/article-edits';
 import EditActions from '../../components/EditActions.astro';
 import { getOwnArticle } from '../../server/article-service';
+import { canPublishOwn } from '../../server/roles';
+import {rightsBasisChanged} from '../../lib/rights-basis';
 import { sessionCookieValue } from '../../server/http';
 
 export const prerender = false;
@@ -42,6 +45,10 @@ const original=article;
 if(edit)article=edit;
 const stale=!!edit&&edit.originalVersion!==edit.baseVersion;
 const editable = !stale && !!account && !unavailable && (!requestedId || !!article && ['draft','changes_requested'].includes(article.status));
+// The owner publishes own work right here; everyone else sends it to the editors.
+const publisher=editable&&!!account&&canPublishOwn(account.role);
+const confirmed=edit&&original?{rightsStatus:original.rightsStatus,attributedAuthor:original.attributedAuthor,sourceUrl:original.sourceUrl}:null;
+const askRights=!confirmed||!edit||rightsBasisChanged(confirmed,edit);
 
 ---
 <CabinetLayout account={account} clientNavigation={!editable} title="Редактор — Изнакурнож" description="Создание и редактирование статьи.">
@@ -51,18 +58,18 @@ const editable = !stale && !!account && !unavailable && (!requestedId || !!artic
     <header class="account-head">
       
       <h1 class="account-title">{article ? "Редактировать материал" : "Новый материал"}</h1>
-      <p class="account-intro">Сохрани черновик и отправь его на проверку. После одобрения статья появится в архиве.</p>
+      <p class="account-intro">{publisher?'Публикация идёт сразу, без очереди. Черновик можно сохранить и вернуться к нему позже.':'Сохрани черновик и отправь его на проверку. После одобрения статья появится в архиве.'}</p>
     </header>
     {stale&&<p class="account-note account-note--important">Исходный материал изменился. Отмени правку и создай новую.</p>}
-    {edit&&<p class="account-note account-note--important">Ты правишь опубликованный материал. Читатели видят прежнюю версию, пока редакция не одобрит изменения.</p>}
-    {original&&['published','submitted','under_review'].includes(original.status)&&<EditActions article={original} edit={edit}/>}
+    {edit&&<p class="account-note account-note--important">Ты правишь опубликованный материал. Читатели видят прежнюю версию, пока {publisher?'ты не опубликуешь правку':'редакция не одобрит изменения'}.</p>}
+    {original&&['published','submitted','under_review'].includes(original.status)&&<EditActions article={original} edit={edit} inEditor/>}
     <div class="cabinet-editor">
       <section class="account-panel" aria-labelledby="new-article-heading">
         
         <h2 id="new-article-heading" class="account-panel__title">Текст и сведения</h2>
-        <p class="editor-context" role="status">{!enabled ? 'Редактор сейчас отключён.' : unavailable ? 'Редактор временно недоступен.' : !account ? 'Чтобы сохранить статью, войди в аккаунт.' : requestedId && !article ? 'Черновик не найден или недоступен.' : article && !editable ? 'Материал уже отправлен на проверку или опубликован. Редактировать его сейчас нельзя.' : 'Заполни карточку и текст, сохрани черновик и отправь на проверку.'}</p>
-        {enabled && !unavailable && !account && <p><Button href="/login" variant="secondary">Войти в архив</Button></p>}
-        <form class="account-fields" data-article-editor data-article-id={article?.id ?? ''} data-article-version={article?.version ?? ''} data-edit-id={edit?.editId??''} data-editor-editable={editable?'true':'false'} onsubmit="return false">
+        <p class="editor-context" role="status">{!enabled ? 'Редактор сейчас отключён.' : unavailable ? 'Редактор временно недоступен.' : !account ? 'Чтобы сохранить статью, войди в аккаунт.' : requestedId && !article ? 'Черновик не найден или недоступен.' : article && !editable ? 'Материал уже отправлен на проверку или опубликован. Редактировать его сейчас нельзя.' : publisher ? 'Заполни карточку и текст и опубликуй.' : 'Заполни карточку и текст, сохрани черновик и отправь на проверку.'}</p>
+        {enabled && !unavailable && !account && <ButtonRow><Button href="/login" variant="secondary">Войти в архив</Button></ButtonRow>}
+        <form class="account-fields" data-article-editor data-article-id={article?.id ?? ''} data-article-version={article?.version ?? ''} data-edit-id={edit?.editId??''} data-editor-editable={editable?'true':'false'} data-publish={publisher?'true':undefined} data-confirmed-rights={confirmed?JSON.stringify(confirmed):undefined} onsubmit="return false">
           <fieldset class="cabinet-editor__fields" disabled={!editable}>
           <div class="article-card">
             <Field fieldClass="article-card__wide" id="article-title" label="Заголовок" name="title" type="text" maxlength={250} value={article?.title??''} required/>
@@ -83,18 +90,20 @@ const editable = !stale && !!account && !unavailable && (!requestedId || !!artic
           <Field id="article-text" label="Текст статьи" name="body" multiline rows={12} required hint="Абзацы разделяй пустой строкой." value={article?.body??''}/>
           {editable&&<MediaEditor articleId={article?.id??''}/>}
           </fieldset>
-          <div class="cabinet-editor__actions"><EditorToolbar>
+          {publisher&&<label data-publish-rights hidden={!askRights}><input name="rightsConfirmed" type="checkbox" value="yes" autocomplete="off"/> Я проверил права на публикацию.</label>}
+          <EditorToolbar>
             <Button variant="secondary" data-save-draft formnovalidate type="submit" disabled={!editable}>{edit?'Сохранить правку':'Сохранить черновик'}</Button>
-            <Button variant="primary" data-submit-article type="button" disabled>{edit?'Отправить правку на проверку':'Отправить на проверку'}</Button>
+            <Button variant="primary" data-submit-article type="button" disabled>{publisher?(edit?'Опубликовать правку':'Опубликовать'):edit?'Отправить правку на проверку':'Отправить на проверку'}</Button>
             <FormStatus data-article-status tabindex="-1">{!editable?'Только просмотр':edit?'Правка открыта':article?'Черновик открыт':'Ещё не сохранено'}</FormStatus>
-          </EditorToolbar></div>
+          </EditorToolbar>
         </form>
       </section>
       <aside class="account-side cabinet-editor__side" aria-label="Проверка редакцией">
         <h2>Карточка</h2>
         <p><StatusChip status={article?.status ?? 'draft'}/></p>
+        {publisher?<p>Перед публикацией проверь текст, автора, ссылку на источник и основание.</p>:<>
         <p>Редакция проверит текст, автора, ссылку на источник и разрешение на публикацию.</p>
-        <p>Если нужны исправления, материал вернётся в твои черновики.</p>
+        <p>Если нужны исправления, материал вернётся в твои черновики.</p></>}
       </aside>
     </div>
   </div>

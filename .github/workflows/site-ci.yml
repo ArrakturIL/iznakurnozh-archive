@@ -73,7 +73,7 @@ jobs:
       - name: Test media migration, access, lifecycle and limits
         run: node --experimental-strip-types --test tests/backend/media.test.mjs
       - name: Test published article edits and withdrawal on fresh and seeded SQLite
-        run: node --experimental-strip-types --test tests/backend/article-edits.test.mjs
+        run: node --experimental-strip-types --test tests/backend/article-edits.test.mjs tests/backend/publish-own.test.mjs
       - name: Test Russian noun agreement
         run: node --experimental-strip-types --test tests/backend/plurals.test.mjs tests/backend/home-counters.test.mjs tests/backend/archive-pages.test.mjs
       - name: Test welcome cat schedule and frames

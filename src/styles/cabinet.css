@@ -38,7 +38,6 @@
 .cabinet-head{display:flex;justify-content:space-between;gap:16px;align-items:center;flex-wrap:wrap}
 .cabinet-editor{display:grid;grid-template-columns:minmax(0,720px) minmax(200px,1fr);gap:24px;align-items:start}
 .cabinet-editor__side{position:sticky;top:20px}
-.cabinet-editor__actions{position:static;background:var(--surface);border:0;padding:0;display:flex;gap:var(--space-3);flex-wrap:wrap;align-items:center}
 .cabinet-editor textarea[name=body]{min-height:40vh}
 .cabinet-nav__body{display:grid;gap:20px}
 .cabinet-nav__mobile{display:none}
@@ -92,8 +91,6 @@
   .cabinet-user-actions{min-width:0}
   .cabinet-editor{display:block}
   .cabinet-editor__side{position:static;margin-top:20px}
-  .cabinet-editor__actions{bottom:0}
-  .cabinet-head .account-action{width:100%}
 }
 @media(max-width:390px){
   .cabinet-table td::before{flex-basis:86px}
@@ -101,7 +98,6 @@
 
 .cabinet-editor__fields{border:0;padding:0;margin:0;min-width:0;display:grid;gap:18px}
 .cabinet-editor__fields:disabled{opacity:.75}
-.cabinet-editor__actions [data-article-status]{flex:1 1 170px}
 
 .cabinet-master-detail{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);gap:18px}
 .cabinet-master-detail__list{border:1px solid var(--line);background:var(--surface);min-width:0}
@@ -114,8 +110,7 @@
 .cabinet-master-detail__detail h2{font:500 clamp(22px,3vw,32px) var(--f-sign);margin:0 0 12px}
 .cabinet-master-detail__back{display:none;margin-bottom:16px;color:var(--accent)}
 .cabinet-prose{white-space:pre-wrap;line-height:1.7;max-width:68ch;overflow-wrap:anywhere;margin:22px 0;border-top:1px solid var(--line);padding-top:20px}
-.cabinet-decision{position:static;background:var(--surface);padding:18px 0;border-top:2px solid var(--line)}
-.cabinet-decision__actions{display:flex;flex-wrap:wrap;gap:8px}
+.cabinet-decision{background:var(--surface);padding:18px 0;border-top:2px solid var(--line)}
 @media(max-width:1023px){.cabinet-master-detail{display:block}.cabinet-master-detail__detail{display:none}.cabinet-master-detail--selected .cabinet-master-detail__list{display:none}.cabinet-master-detail--selected .cabinet-master-detail__detail{display:block}.cabinet-master-detail__back{display:inline-flex;align-items:center;min-height:44px;margin-bottom:8px}}
 @media(min-width:1024px){.cabinet-master-detail__detail{display:block}}
 
@@ -161,9 +156,6 @@
   .cabinet-table td::before{flex:auto;text-align:left;white-space:normal}
   .cabinet-table td>.account-field__hint{grid-column:2;margin-block:0}
   .cabinet-table td:first-child{display:block;padding-bottom:12px;font-size:16px}
-  .cabinet-editor__actions,.cabinet-decision{position:static}
-  .cabinet-editor__actions .ui-button,
-  .cabinet-decision__actions .ui-button{flex:1 1 100%;width:100%}
   .cabinet-master-detail__detail{padding:16px}
 }
 
@@ -255,14 +247,14 @@
 }
 
 /* Keep multiple article actions together in the value column, not in the label track. */
-.cabinet-table__actions{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.cabinet-table__actions{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-2);min-width:0}
 .cabinet-table__actions>a{display:inline-flex;align-items:center;min-height:44px;max-width:100%}
 @media(max-width:767px){.cabinet-table__actions{grid-column:2;min-width:0;overflow-wrap:normal;word-break:normal}}
 
 .cabinet-materials-sheet{padding:var(--space-2)}
 .cabinet-materials-sheet .cabinet-table-wrap{padding:0;border:0;background:transparent}
 .cabinet-table__actions .ui-button{align-self:flex-start;max-width:100%}
-@media(max-width:767px){.cabinet-materials-sheet{padding:var(--space-2)}.cabinet-table td[data-label="Действие"]{grid-template-columns:minmax(0,1fr)}.cabinet-table td[data-label="Действие"]::before,.cabinet-table td[data-label="Действие"] .cabinet-table__actions{grid-column:1}.cabinet-table__actions{gap:var(--space-2)}}
+@media(max-width:767px){.cabinet-materials-sheet{padding:var(--space-2)}.cabinet-table td[data-label="Действие"]{grid-template-columns:minmax(0,1fr)}.cabinet-table td[data-label="Действие"]::before,.cabinet-table td[data-label="Действие"] .cabinet-table__actions{grid-column:1}}
 .cabinet-tabs__count{flex:none;white-space:nowrap;padding:0 6px;border-radius:9px;background:color-mix(in srgb,var(--kraft) 30%,transparent);font:var(--text-xs)/1.5 var(--f-mono)}
 
 /* «Управление → Страницы»: one card row per editable text; the button drops under the text on phones. */
@@ -273,7 +265,6 @@
 .editable-page__where{margin:0;font:var(--text-xs)/1.5 var(--f-mono);color:var(--muted);overflow-wrap:anywhere}
 @media (max-width:640px){
   .editable-page{flex-direction:column;align-items:stretch;padding:16px}
-  .editable-page .ui-button{width:100%}
 }
 
 /* A borderless button lines up with its neighbours by its text, not by its invisible box. */
@@ -286,7 +277,6 @@
   .ui-folder__tabs.cabinet-tabs{display:flex;flex-wrap:wrap}
   .cabinet-tabs .ui-folder-tab{flex:1 1 auto}
 }
-.cabinet-editor__actions>.ui-editor-toolbar{flex:1 1 100%;min-width:0}
 /* Between phone cards and a full desktop the table shares the width with the menu: tighter cells, no sideways scroll. */
 @media(min-width:768px) and (max-width:1279px){
   .cabinet-table :is(th,td){padding-inline:4px}

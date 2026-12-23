@@ -4,6 +4,7 @@ import FieldError from '../../components/FieldError/FieldError.astro';
 import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import EditorToolbar from '../../components/EditorToolbar/EditorToolbar.astro';
 import Button from '../../components/Button/Button.astro';
+import ButtonRow from '../../components/ButtonRow/ButtonRow.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import AuthorDossier from '../../components/AuthorDossier.astro';
 import ProfileFormEnhancer from '../../components/ProfileFormEnhancer.astro';
@@ -55,11 +56,11 @@ const linkRows=[0,1,2].map(i=>profile?.links[i]??{label:'',url:''});
     <p class="account-note">Личное дело видно всем, даже без публикаций. Почта скрыта, если ты сам её не открыл.</p>
     {unavailable||!profile||!preview ? <p role="status" class="account-note">Профиль временно недоступен.</p> :
 <div class="profile-edit-wrap"><form class="profile-edit" data-profile-form data-profile-login={account?.username??''} data-profile-version={profile.version} data-mode="view" onsubmit="return false">
-<div class="profile-viewbar">
+<ButtonRow class="profile-viewbar">
 <span class="profile-viewbar__status" data-profile-view-status role="status" aria-live="polite">{profile.updatedAt?'Так твоё личное дело видят другие.':'Личное дело пока пустое.'}</span>
 <Button variant="secondary" type="button" data-profile-edit>{profile.updatedAt?'Редактировать':'Заполнить личное дело'}</Button>
 {dossier&&<Button variant="ghost" data-profile-public-link href={'/authors/'+encodeURIComponent(profile.version===0?memberSlug(dossier.userId):profile.slug)} target="_blank" rel="noopener">Моя страница ↗</Button>}
-</div>
+</ButtonRow>
 <div class="profile-edit__panel">
 {profile.hidden&&<p class="account-note account-note--important">Личное дело скрыто редакцией. Причина: {profile.hiddenReason??'не указана'}. Ты можешь отредактировать профиль, но публично он не показывается до решения редакции.</p>}
 

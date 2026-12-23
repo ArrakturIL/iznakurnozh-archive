@@ -1,6 +1,7 @@
 ---
 import SearchTerminal from '../components/SearchTerminal/SearchTerminal.astro';
 import Button from '../components/Button/Button.astro';
+import ButtonRow from '../components/ButtonRow/ButtonRow.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import '../styles/not-found.css';
 ---
@@ -12,7 +13,7 @@ import '../styles/not-found.css';
       <h1 class="lost__title">Такого дела в фондах нет</h1>
       <p>Возможно, документ унесли в отдел Абсолютного Знания и забыли вернуть. Или ссылка с опечаткой. Попробуйте поискать — «Алдан» помнит всё, что числится.</p>
       <SearchTerminal />
-      <div class="lost__links"><Button href="/" variant="secondary">На главную</Button><Button href="/archive" variant="secondary">В архив</Button></div>
+      <ButtonRow class="lost__links"><Button href="/" variant="secondary">На главную</Button><Button href="/archive" variant="secondary">В архив</Button></ButtonRow>
     </div>
   </section>
 </BaseLayout>

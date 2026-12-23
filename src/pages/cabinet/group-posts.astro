@@ -4,6 +4,7 @@ import AccessState from '../../components/AccessState/AccessState.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
 import Field from '../../components/Field/Field.astro';
 import Button from '../../components/Button/Button.astro';
+import ButtonRow from '../../components/ButtonRow/ButtonRow.astro';
 import TextLink from '../../components/TextLink/TextLink.astro';
 import FormStatus from '../../components/FormStatus/FormStatus.astro';
 import {formatRuDate} from '../../lib/ru-date';
@@ -47,23 +48,23 @@ const groups:{key:'pending'|'mine'|'notMine';title:string;lead:string;items:Clai
     {overview.facebookUrl ? <section class="account-panel group-posts__linked" aria-labelledby="group-linked-heading" data-group-linked>
       <h2 class="group-posts__heading" id="group-linked-heading">Профиль Facebook привязан</h2>
       <p class="account-field__hint" id="group-linked-hint">Кнопка отвяжет профиль, и можно будет указать другой. Посты, которые ты уже отметил как «Моё», останутся твоими.</p>
-      <Button aria-describedby="group-linked-hint"  variant="secondary" data-group-link-clear>Сбросить привязку</Button>
-      <FormStatus data-group-link-status/>
+      <ButtonRow><Button aria-describedby="group-linked-hint"  variant="secondary" data-group-link-clear>Сбросить привязку</Button>
+      <FormStatus data-group-link-status/></ButtonRow>
     </section> : <section class="account-panel" aria-labelledby="group-link-heading">
       <h2 class="group-posts__heading" id="group-link-heading">Мой профиль в Facebook</h2>
       <form class="group-posts__link" data-group-link novalidate>
         <Field id="group-facebook-url" name="facebook_url" label="Ссылка на профиль" type="url" inputmode="url" autocomplete="url" spellcheck="false" maxlength="300"
           placeholder="https://www.facebook.com/имя"
           hint="В Facebook открой свой профиль и нажми «Копировать ссылку». Подойдёт и ссылка из приложения, и прямой адрес из браузера. Ссылка не показывается на сайте."/>
-        <div class="group-posts__actions">
+        <ButtonRow>
           <Button type="submit">Найти мои посты</Button>
           <FormStatus data-group-link-status/>
-        </div>
+        </ButtonRow>
       </form>
     </section>}
     {overview.facebookUrl&&!overview.pending.length&&!overview.mine.length&&!overview.notMine.length&&
       <EmptyState title="Постов с этим профилем пока нет" description="Если твои посты из группы появятся в архиве, они будут здесь. Если привязан не тот профиль, сбрось привязку и укажи ссылку заново."/>}
-    {overview.pending.length>1&&<div class="group-posts__bulk"><p><span data-claim-bulk-count>{countLabel(overview.pending.length,WAITING)}</span> ответа. Если все они твои, отметь разом.</p><Button variant="secondary" data-claim-all>Все мои</Button></div>}
+    {overview.pending.length>1&&<div class="group-posts__bulk"><p><span data-claim-bulk-count>{countLabel(overview.pending.length,WAITING)}</span> ответа. Если все они твои, отметь разом.</p><ButtonRow><Button variant="secondary" data-claim-all>Все мои</Button></ButtonRow></div>}
     {groups.map(g=><section class="account-panel group-posts__group" aria-labelledby={'group-'+g.key} data-group={g.key} hidden={!g.items.length}>
       <h2 class="group-posts__heading" id={'group-'+g.key}>{g.title} <span class="group-posts__count" data-group-count>{g.items.length}</span></h2>
       <p class="account-field__hint">{g.lead}</p>
@@ -72,10 +73,10 @@ const groups:{key:'pending'|'mine'|'notMine';title:string;lead:string;items:Clai
           <TextLink class="ui-text-link--target group-posts__title" href={'/archive/p/'+encodeURIComponent(item.id)} target="_blank" rel="noopener">{item.title}</TextLink>
           <p class="group-posts__meta">{item.signature} · {date(item)} · {item.rubricLabel}</p>
         </div>
-        <div class="group-posts__buttons" role="group" aria-label={'Ответ про пост «'+item.title+'»'}>
+        <ButtonRow class="group-posts__buttons" role="group" aria-label={'Ответ про пост «'+item.title+'»'}>
           <Button size="sm" data-claim={item.id} data-decision="mine" hidden={g.key==='mine'}>Моё</Button>
           <Button size="sm" variant="secondary" data-claim={item.id} data-decision="not_mine" hidden={g.key==='notMine'}>Не моё</Button>
-        </div>
+        </ButtonRow>
       </li>)}</ul>
     </section>)}
     <FormStatus data-claim-status/>

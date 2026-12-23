@@ -6,6 +6,7 @@ import Field from '../../components/Field/Field.astro';
 import EmptyState from '../../components/EmptyState/EmptyState.astro';
 import TextLink from '../../components/TextLink/TextLink.astro';
 import Button from '../../components/Button/Button.astro';
+import ButtonRow from '../../components/ButtonRow/ButtonRow.astro';
 import CabinetLayout from '../../layouts/CabinetLayout.astro';
 import StatusChip from '../../components/StatusChip.astro';
 import '../../styles/account.css';
@@ -55,10 +56,10 @@ const mobileDetail=!!requestId;
         {['pending','reviewing'].includes(selected.status)&&<form class="account-fields cabinet-decision" data-removal-review data-request-id={selected.id} data-already-hidden={selected.articleStatus==='hidden'?'true':undefined}>
           <div class="account-field"><Field label="Обоснование решения" multiline  id={'explanation-'+selected.id} name="explanation" rows={3} maxlength="2000" required></Field>
           </div>
-          <div class="cabinet-decision__actions">
+          <ButtonRow>
             {selected.articleId&&<Button variant="danger"  type="submit" name="decision" value="hide">{selected.articleStatus==='hidden'?'Удовлетворить заявление':'Скрыть материал'}</Button>}
             <Button variant="danger"  type="submit" name="decision" value="reject">Отклонить заявление</Button>
-          </div>
+          </ButtonRow>
           <FormStatus class="account-field__hint" data-removal-review-status/>
         </form>}
       </section>}
@@ -67,10 +68,10 @@ const mobileDetail=!!requestId;
   <dialog id="removal-confirm" class="cabinet-dialog" aria-labelledby="removal-confirm-title">
     <h2 id="removal-confirm-title">Скрыть материал?</h2>
     <p>Он сразу исчезнет из публичного архива. Проверь, что заявление обосновано.</p>
-    <form method="dialog" class="cabinet-decision__actions">
+    <ButtonRow as="form" method="dialog">
       <Button variant="secondary"  value="cancel" type="submit">Отмена</Button>
       <Button variant="danger"  value="confirm" type="submit">Скрыть материал</Button>
-    </form>
+    </ButtonRow>
   </dialog>
   <script>
     function bindRemovals(){

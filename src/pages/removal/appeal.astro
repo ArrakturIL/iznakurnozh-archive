@@ -1,5 +1,6 @@
 ---
 import Button from '../../components/Button/Button.astro';
+import ButtonRow from '../../components/ButtonRow/ButtonRow.astro';
 import Field from '../../components/Field/Field.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import {removalIntakeEnabled} from '../../server/removal-service';
@@ -20,13 +21,13 @@ const enabled=removalIntakeEnabled();
     <fieldset data-claim-controls class="request__controls" disabled>
       <Field label="Номер заявления" id="claim-id" name="requestId" required autocomplete="off" spellcheck="false"/>
       <Field label="Секретный код" id="claim-code" name="claimCode" required autocomplete="off" spellcheck="false"/>
-      <Button class="request__btn" type="submit" data-claim-check formnovalidate>Проверить статус</Button>
+      <ButtonRow><Button class="request__btn" type="submit" data-claim-check formnovalidate>Проверить статус</Button></ButtonRow>
       <p data-claim-status role="status" tabindex="-1"></p>
       <fieldset data-claim-appeal class="request__controls" hidden disabled>
         <legend>Обжаловать отказ</legend>
         <Field label="Почему вы не согласны с отказом?" multiline rows={4} name="explanation" id="claim-explanation" minlength="10" maxlength="2000" required placeholder="Что редакция не учла и почему заявление стоит рассмотреть снова?"/>
         <Field label="Ссылка на доказательство" optional type="url" id="claim-proof" name="evidenceUrl"/>
-        <Button class="request__btn" type="submit" data-claim-send>Отправить обжалование</Button>
+        <ButtonRow><Button class="request__btn" type="submit" data-claim-send>Отправить обжалование</Button></ButtonRow>
       </fieldset>
     </fieldset>
   </form>

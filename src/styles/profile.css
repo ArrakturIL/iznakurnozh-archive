@@ -118,10 +118,9 @@
 .switch__text{display:grid;gap:4px;font:15px/1.5 var(--f-body)}
 .switch__text strong{font-weight:700}
 .switch__text span{color:var(--muted);font-size:14px}
-.profile-viewbar{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.ui-button-row.profile-viewbar{display:none;margin-bottom:16px}
 .profile-viewbar__status{flex:1;min-width:180px;font:14px/1.5 var(--f-body);color:var(--muted)}
-.profile-viewbar .account-action{border-radius:6px}
-.profile-edit[data-mode=view] .profile-viewbar{display:flex}
+.profile-edit[data-mode=view] .ui-button-row.profile-viewbar{display:flex}
 .profile-edit[data-mode=view] .profile-edit__panel,.profile-edit[data-mode=view] .profile-edit__preview-head{display:none}
 .profile-edit[data-mode=view] .profile-edit__preview{margin-top:0;position:static}
 .profile-edit[data-mode=view] .profile-edit__preview .profile-dossier{padding:28px;border-left-width:12px}

@@ -1,6 +1,7 @@
 ---
 import Field from '../components/Field/Field.astro';
 import Button from "../components/Button/Button.astro";
+import ButtonRow from '../components/ButtonRow/ButtonRow.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import RemovalEnhancer from '../components/RemovalEnhancer.astro';
 import { removalIntakeEnabled } from '../server/removal-service';
@@ -16,10 +17,10 @@ const suggestedUrl = /^https:\/\//.test(url) && url.length <= 2048 ? url : '';
   <div class="crumbs"><a href="/">Главная</a> / <a href="/about">О проекте</a> / Изъятие текста</div>
   <div class="kicker" style="margin-top:18px">Форма № 7-И · отдел хранения</div>
   <h1 class="page-title">Заявление об изъятии текста</h1>
-  <nav class="request-paths" aria-label="Что вы хотите сделать">
+  <ButtonRow as="nav" aria-label="Что вы хотите сделать">
     <Button href="#req-h">Подать новое заявление</Button>
     <Button href="/removal/appeal" variant="secondary">Проверить статус</Button>
-  </nav>
+  </ButtonRow>
   <p class="request-paths__hint">Если вы уже подали заявление, приготовьте его номер и секретный код. Обжалование доступно после отказа.</p>
   <div class="memo memo--request">
     <div>
@@ -51,7 +52,7 @@ const suggestedUrl = /^https:\/\//.test(url) && url.length <= 2048 ? url : '';
         <label for="r-website">Не заполнять</label>
         <input id="r-website" name="website" type="text" tabindex="-1" autocomplete="off"/>
       </div>
-      <Button class="request__btn" type="submit">Подать заявление</Button>
+      <ButtonRow><Button class="request__btn" type="submit">Подать заявление</Button></ButtonRow>
       </fieldset>
       <p class="request__note" data-removal-message role="status" aria-live="polite">
         {enabled ? 'После отправки заявление получит редакция. Автоматического удаления без проверки нет.' : 'Приём заявлений пока не подключён к рабочей базе. Данные не отправляются и не сохраняются.'}
@@ -60,10 +61,10 @@ const suggestedUrl = /^https:\/\//.test(url) && url.length <= 2048 ? url : '';
         <h3 id="receipt-title" tabindex="-1">Заявление получено</h3>
         <p>Сохраните номер и секретный код. Они нужны для проверки статуса и обжалования. Не отправляйте код другим людям.</p>
         <dl class="receipt-values">
-          <div><dt>Номер заявления</dt><dd><code data-receipt-id></code></dd><Button variant="secondary" size="sm" type="button" data-copy-receipt="id">Скопировать номер</Button></div>
-          <div><dt>Секретный код</dt><dd><code data-receipt-code></code></dd><Button variant="secondary" size="sm" type="button" data-copy-receipt="code">Скопировать секретный код</Button></div>
+          <div><dt>Номер заявления</dt><dd><code data-receipt-id></code></dd><ButtonRow><Button variant="secondary" size="sm" type="button" data-copy-receipt="id">Скопировать номер</Button></ButtonRow></div>
+          <div><dt>Секретный код</dt><dd><code data-receipt-code></code></dd><ButtonRow><Button variant="secondary" size="sm" type="button" data-copy-receipt="code">Скопировать секретный код</Button></ButtonRow></div>
         </dl>
-        <Button href="/removal/appeal" variant="secondary">Проверить статус</Button>
+        <ButtonRow><Button href="/removal/appeal" variant="secondary">Проверить статус</Button></ButtonRow>
       </section>
     </form>
   </div>
@@ -71,8 +72,6 @@ const suggestedUrl = /^https:\/\//.test(url) && url.length <= 2048 ? url : '';
 </BaseLayout>
 
 <style>
-  .request-paths{display:flex;flex-wrap:wrap;gap:12px}
-  @media(max-width:640px){.request-paths{display:grid;grid-template-columns:minmax(0,1fr)}}
   .request-paths__hint{margin-block:12px 26px}
   [data-removal-receipt]{border-top:1px solid var(--line);margin-block-start:20px}
   .receipt-values{display:grid;gap:12px}

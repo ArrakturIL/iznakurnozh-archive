@@ -69,10 +69,8 @@ test('publish, edit privately, review differences and replace illustration',asyn
   await expect(review.locator('.edit-diff')).toContainText('Удалена');
   await expect(review.locator('.edit-diff')).toContainText('Добавлена');
   for(const width of [375,1280]){await review.setViewportSize({width,height:900});await capture(review.locator('.edit-diff'),'test-results/screenshots/edit-diff-'+width+'.jpg');}
-  await review.getByRole('button',{name:'Взять на проверку'}).click();
-  await expect(review.getByRole('button',{name:'Взять на проверку'})).toHaveCount(0);
-  await review.locator('textarea[name=reason]').fill('Изменения проверены, права подтверждены.');
-  await review.locator('input[name=rightsConfirmed]').check();
+  // Basis, author and source are the same, so neither the rights nor a comment are asked for again.
+  await expect(review.locator('input[name=rightsConfirmed]')).toHaveCount(0);
   await review.getByRole('button',{name:'Одобрить правку'}).click();await expect(review).toHaveURL(/done=approved/);
   await pub.reload();await expect(pub.locator('h1')).toHaveText('Изменённая публикация');
   await expect(pub.locator('a[data-figure]')).toHaveCount(2);

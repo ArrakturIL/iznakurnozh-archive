@@ -1,0 +1,15 @@
+---
+// The only place that decides how buttons stand next to each other. Pages do not lay buttons out themselves.
+import type {HTMLAttributes} from 'astro/types';
+import './ButtonRow.css';
+type Props=HTMLAttributes<'div'>&{
+  /** Element to render: a dialog's own form, a nav, a group. */
+  as?:'div'|'form'|'nav';
+  method?:'dialog';
+  align?:'start'|'end'|'center';
+  /** Keep natural button widths on phones too, for a row that starts with text. */
+  fit?:boolean;
+};
+const {as:Tag='div',align='start',fit=false,class:className,...attrs}=Astro.props;
+---
+<Tag {...attrs} class:list={['ui-button-row',align!=='start'&&'ui-button-row--'+align,fit&&'ui-button-row--fit',className]}><slot/></Tag>

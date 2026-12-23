@@ -1,5 +1,6 @@
 ---
 import Button from './Button/Button.astro';
+import ButtonRow from './ButtonRow/ButtonRow.astro';
 import '../styles/media.css';
 import {MEDIA_MAX_ACTIVE} from '../lib/media';
 interface Props{articleId?:string}
@@ -33,10 +34,10 @@ const {articleId=''}=Astro.props;
         <input class="account-field__input" data-media-alt maxlength="300" placeholder="Если пусто — возьмём подпись"/>
       </label>
     </details>
-    <div class="media-panel__actions">
+    <ButtonRow>
       <Button variant="secondary" type="button"  data-media-insert>Вставить в текст</Button>
       <span class="account-field__hint" data-media-saved role="status" aria-live="polite"></span>
-    </div>
+    </ButtonRow>
   </div>
 </section>
 <script>

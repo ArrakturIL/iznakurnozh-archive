@@ -38,6 +38,11 @@ export function can(role: Role, permission: Permission): boolean {
   return grants[role].includes(permission);
 }
 
+/** Everyone else needs a second pair of eyes: only the owner may decide on, and publish, own work. */
+export function canPublishOwn(role: Role): boolean {
+  return role === 'superuser' && can(role, 'article:publish');
+}
+
 export function canAssignRole(actor: Role, target: Role): boolean {
   return target !== 'superuser' && (target === 'moderator'
     ? can(actor, 'role:assign-moderator')
