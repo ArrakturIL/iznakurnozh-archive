@@ -30,7 +30,7 @@ test('check only reports; apply deletes the named articles, keeps the rest and r
  assert.deepEqual([done.deleted,done.after],[2,1]);
  assert.deepEqual(left(s),[ids[2]]);
  assert.equal(s.prepare("SELECT count(*) n FROM audit_events WHERE event_type='article.purged' AND description=?").get(reason).n,2);
- assert.deepEqual((await previewImport(db,'owner',text)).counts,{create:2,update:0,skip:1,error:0});
+ assert.deepEqual((await previewImport(db,'owner',text)).counts,{create:0,update:0,skip:3,error:0});
 });
 
 test('one wrong target stops the whole run before anything is deleted',async t=>{

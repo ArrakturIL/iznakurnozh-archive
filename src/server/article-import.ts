@@ -7,7 +7,11 @@ import {listPublishedMedia,uploadMedia,validateMediaReferences} from './media-se
 import {MediaError} from './webp.ts';
 import {archiveAuthorAliasesReady,archiveCardForProfile,canonicalFacebookProfile,facebookAuthorsReady} from './facebook-authors.ts';
 import {mediaToken,referencedMedia,resolveMediaRef,tokenId,MEDIA_MAX_ACTIVE} from '../lib/media.ts';
+import {canonicalSourceUrl,FACEBOOK_HOST,sourceUrlKey} from '../lib/source-url.ts';
+import {formatEventTime} from '../lib/ru-date.ts';
+import {forgetPurgedSource,purgedSourceLookup} from './purged-sources.ts';
 import {imageKey,postIdFromUrl,type GalleryFingerprint} from '../lib/import-photos.ts';
+export {canonicalSourceUrl} from '../lib/source-url.ts';
 export {IMAGE_NAME,imageKey,postIdFromUrl} from '../lib/import-photos.ts';
 
 type Reader=Pick<Client,'execute'>;
@@ -76,25 +80,6 @@ export function parseImportText(text:string):ParseResult{
   return {items,ignored};
 }
 
-const FACEBOOK_HOST=/^(?:www\.|m\.|web\.|mbasic\.|touch\.)?facebook\.com$/i;
-/** One canonical spelling per Facebook post so the same post is recognised however it was copied. */
-export function canonicalSourceUrl(value:string):string{
-  const url=new URL(value);
-  url.hash='';
-  if(FACEBOOK_HOST.test(url.hostname)){
-    url.hostname='www.facebook.com';
-    const keep=new URLSearchParams();
-    for(const key of ['story_fbid','id','fbid'])if(url.searchParams.has(key))keep.set(key,url.searchParams.get(key)!);
-    url.search=keep.toString();
-    url.pathname=url.pathname.replace(/\/groups\/([^/]+)\/permalink\//i,'/groups/$1/posts/').replace(/\/+$/,'')||'/';
-  }
-  return url.toString();
-}
-function sameUrlKey(value:unknown):string|null{
-  if(typeof value!=='string'||!value)return null;
-  try{return canonicalSourceUrl(value);}catch{return null;}
-}
-
 export interface ImportRow{
   line:number;n:number|null;
   title:string;titleGenerated:boolean;author:string;authorUrl:string|null;body:string;
@@ -105,6 +90,8 @@ export interface ImportRow{
   photoReplaceVersion?:number;
   publishedGallery?:GalleryFingerprint[];
   duplicate:{id:string|null;title:string;status:string;reason:string}|null;
+  /** The owner deleted this post for good: 'kept' — skipped, 'restored' — asked back, will be created again. */
+  purged:'kept'|'restored'|null;
   /** For action 'update': what the corrected record changes in the post already on the site, in plain words. */
   changes:string[];
   action:'create'|'update'|'skip'|'error';
@@ -163,7 +150,7 @@ function parseDate(v:unknown,warnings:string[]):string|null{
 /** Validates one record. Problems that make a draft impossible are errors; the rest are warnings to check by hand. */
 function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):ImportRow{
   const errors:string[]=[],warnings:string[]=[];
-  const row:ImportRow={line,n:null,title:'',titleGenerated:false,author:'',authorUrl:null,body:'',sourceUrl:null,publishedAt:null,rubricSlug:null,rubricLabel:null,media:null,complete:null,note:null,images:[],errors,warnings,duplicate:null,changes:[],action:'error'};
+  const row:ImportRow={line,n:null,title:'',titleGenerated:false,author:'',authorUrl:null,body:'',sourceUrl:null,publishedAt:null,rubricSlug:null,rubricLabel:null,media:null,complete:null,note:null,images:[],errors,warnings,duplicate:null,purged:null,changes:[],action:'error'};
   if(!value||typeof value!=='object'||Array.isArray(value)){errors.push('Запись должна быть объектом { … }.');return row;}
   const r=value as Record<string,unknown>;
   let tags:string[]=[];
@@ -280,12 +267,12 @@ async function existingPost(db:Reader,id:string):Promise<ExistingPost|null>{
 export async function requireGalleryReplacement(db:Reader,actorId:string,id:string,sourceUrl:string,version:number){
   await requireImporter(db,actorId);
   const post=await existingPost(db,id);
-  const key=sameUrlKey(sourceUrl);
+  const key=sourceUrlKey(sourceUrl);
   const link=(await db.execute({sql:'SELECT source_url FROM articles WHERE id=?',args:[id]})).rows[0]?.source_url;
-  if(!post?.imported||post.submitterId!==actorId||post.status!=='published'||!key||sameUrlKey(link)!==key)
+  if(!post?.imported||post.submitterId!==actorId||post.status!=='published'||!key||sourceUrlKey(link)!==key)
     throw new ImportError(409,'Фото можно заменить только у своего опубликованного импорта по той же ссылке.');
   const removals=await db.execute("SELECT source_url FROM removal_requests WHERE source_url IS NOT NULL AND status IN ('pending','reviewing','fulfilled')");
-  if(removals.rows.some(r=>sameUrlKey(r.source_url)===key))throw new ImportError(409,'По этой ссылке есть заявление об изъятии. Фото не изменены.');
+  if(removals.rows.some(r=>sourceUrlKey(r.source_url)===key))throw new ImportError(409,'По этой ссылке есть заявление об изъятии. Фото не изменены.');
   if(post.editedOnSite||post.version!==version)throw new ImportError(409,'Материал изменился или правился на сайте. Проверь импорт ещё раз.');
   return post;
 }
@@ -321,15 +308,16 @@ function plannedChanges(row:ImportRow,a:ExistingPost){
  * A post that an earlier import put on the site is updated from a corrected record instead of skipped, unless it was
  * hidden, removed or edited on the site by someone else (those edits are never overwritten).
  */
-async function markDuplicates(db:Reader,actorId:string,rows:ImportRow[],withGalleries:boolean){
+async function markDuplicates(db:Reader,actorId:string,rows:ImportRow[],withGalleries:boolean,restore:ReadonlySet<string>){
   const existing=await db.execute("SELECT id,title,status,source_url FROM articles WHERE source_url IS NOT NULL");
   const byUrl=new Map<string,{id:string;title:string;status:string}>(), ambiguous=new Set<string>();
   for(const a of existing.rows){
-    const k=sameUrlKey(a.source_url);if(!k)continue;
+    const k=sourceUrlKey(a.source_url);if(!k)continue;
     if(byUrl.has(k))ambiguous.add(k);else byUrl.set(k,{id:String(a.id),title:String(a.title),status:String(a.status)});
   }
   const removals=await db.execute("SELECT source_url FROM removal_requests WHERE source_url IS NOT NULL AND status IN ('pending','reviewing','fulfilled')");
-  const removed=new Set(removals.rows.map(x=>sameUrlKey(x.source_url)).filter((x):x is string=>!!x));
+  const removed=new Set(removals.rows.map(x=>sourceUrlKey(x.source_url)).filter((x):x is string=>!!x));
+  const purgedSource=await purgedSourceLookup(db);
   const seenUrl=new Map<string,number>(),seenBody=new Map<string,number>();
   for(const row of rows){
     if(row.action!=='create')continue;
@@ -362,6 +350,10 @@ async function markDuplicates(db:Reader,actorId:string,rows:ImportRow[],withGall
         }
       }
     }
+    else if(row.sourceUrl&&purgedSource(row.sourceUrl)&&!restore.has(row.sourceUrl)){
+      const {at,reason}=purgedSource(row.sourceUrl)!;
+      row.purged='kept';row.duplicate={id:null,title:'',status:'purged',reason:`Этот пост удалён навсегда ${formatEventTime(at)}. Причина: ${reason}`};
+    }
     else if(seenBody.has(bodyKey)){row.duplicate={id:null,title:'',status:'batch',reason:`Тот же текст, что в записи со строки ${seenBody.get(bodyKey)}.`};}
     else{
       const same=await db.execute({sql:'SELECT id,title,status FROM articles WHERE body=? LIMIT 1',args:[row.body]});
@@ -369,11 +361,12 @@ async function markDuplicates(db:Reader,actorId:string,rows:ImportRow[],withGall
       if(a)row.duplicate={id:String(a.id),title:String(a.title),status:String(a.status),reason:String(a.status)==='removed'?'Такой текст удалён по заявлению — повторно не импортируется.':'Такой текст уже есть в архиве.'};
     }
     if(row.duplicate&&row.action==='create')row.action='skip';
+    if(row.action==='create'&&row.sourceUrl&&purgedSource(row.sourceUrl)){row.purged='restored';row.warnings.push('Этот пост был удалён навсегда. Он появится снова, потому что ты решил его вернуть.');}
     if(row.action!=='skip'){if(row.sourceUrl)seenUrl.set(row.sourceUrl,row.line);seenBody.set(bodyKey,row.line);}
   }
 }
 
-export async function previewImport(db:Reader,actorId:string,text:unknown,withGalleries=false):Promise<ImportPreview>{
+export async function previewImport(db:Reader,actorId:string,text:unknown,withGalleries=false,restore:unknown=[]):Promise<ImportPreview>{
   await requireImporter(db,actorId);
   if(typeof text!=='string'||!text.trim())throw new ImportError(400,'Вставь текст с записями.');
   if(new TextEncoder().encode(text).byteLength>IMPORT_MAX_BYTES)throw new ImportError(413,'Слишком большой объём. Раздели на части до 2 МБ.');
@@ -385,7 +378,8 @@ export async function previewImport(db:Reader,actorId:string,text:unknown,withGa
     if(item.error){const row=checkRecord(null,item.line,rubrics);row.errors.splice(0,row.errors.length,item.error);return row;}
     return checkRecord(item.value,item.line,rubrics);
   });
-  await markDuplicates(db,actorId,rows,withGalleries);
+  const wanted=new Set((Array.isArray(restore)?restore.slice(0,IMPORT_MAX_ITEMS):[]).map(sourceUrlKey).filter((k):k is string=>!!k));
+  await markDuplicates(db,actorId,rows,withGalleries,wanted);
   if(rows.some(r=>r.authorUrl)&&!await facebookAuthorsReady(db))
     for(const r of rows)if(r.authorUrl){r.authorUrl=null;r.warnings.push('Привязка к профилю автора включится после миграции 0014 — пока ссылка на профиль не сохранится.');}
   const counts={create:0,update:0,skip:0,error:0};for(const r of rows)counts[r.action]++;
@@ -409,12 +403,12 @@ export interface ImportResult{created:{id:string;title:string;postId:string|null
  * The client sends the numbers it showed; if the server now counts differently (another import ran, data changed),
  * nothing is written. Updated posts keep their status: a published post stays published.
  */
-export async function commitImport(db:Writer,actorId:string,input:{text:unknown;rightsStatus:unknown;expectedCreate:unknown;expectedUpdate?:unknown}):Promise<ImportResult>{
+export async function commitImport(db:Writer,actorId:string,input:{text:unknown;rightsStatus:unknown;expectedCreate:unknown;expectedUpdate?:unknown;restore?:unknown}):Promise<ImportResult>{
   const rights=typeof input.rightsStatus==='string'&&RIGHTS.has(input.rightsStatus)?input.rightsStatus:null;
   if(!rights&&input.expectedCreate!==0)throw new ImportError(400,'Выбери основание для публикации.');
   const tx=await db.transaction('write');
   try{
-    const preview=await previewImport(tx,actorId,input.text);
+    const preview=await previewImport(tx,actorId,input.text,false,input.restore);
     if(preview.counts.create!==input.expectedCreate||preview.counts.update!==(input.expectedUpdate??0))throw new ImportError(409,'Состав изменился с момента проверки. Проверь записи ещё раз.');
     if(!preview.counts.create&&!preview.counts.update)throw new ImportError(400,'Нечего импортировать: все записи с ошибками или уже есть без изменений.');
     const created:ImportResult['created']=[],updated:ImportResult['updated']=[];
@@ -442,6 +436,7 @@ export async function commitImport(db:Writer,actorId:string,input:{text:unknown;
         VALUES(?,?,?,?,?,?,?,?,?,?)`,args:[id,actorId,authorId,row.title,row.author,row.body,row.sourceUrl,row.publishedAt,rights,row.rubricSlug]});
       await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'article.imported','article',?,?)",
         args:[randomUUID(),actorId,id,importDescription(row)]});
+      if(row.purged==='restored')await forgetPurgedSource(tx,row.sourceUrl!);
       created.push({id,title:row.title,postId:postIdFromUrl(row.sourceUrl)});
     }
     await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'import.batch','import',?,?)",
@@ -462,7 +457,7 @@ export async function planImportImages(db:Reader,actorId:string,names:unknown):P
   if(names.length>IMPORT_IMAGES_MAX_NAMES)throw new ImportError(413,`За раз не больше ${IMPORT_IMAGES_MAX_NAMES} файлов.`);
   const mine=await db.execute({sql:'SELECT id,title,status,source_url FROM articles WHERE submitter_id=? AND source_url IS NOT NULL',args:[actorId]});
   const byPost=new Map<string,{id:string;title:string;status:string}[]>();
-  for(const a of mine.rows){const id=postIdFromUrl(sameUrlKey(a.source_url));if(!id)continue;const list=byPost.get(id)??[];list.push({id:String(a.id),title:String(a.title),status:String(a.status)});byPost.set(id,list);}
+  for(const a of mine.rows){const id=postIdFromUrl(sourceUrlKey(a.source_url));if(!id)continue;const list=byPost.get(id)??[];list.push({id:String(a.id),title:String(a.title),status:String(a.status)});byPost.set(id,list);}
   const seen=new Set<string>();
   return names.map(raw=>{
     const name=typeof raw==='string'?raw.slice(0,200):'';

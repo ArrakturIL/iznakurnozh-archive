@@ -108,6 +108,7 @@
   .import-row__photos .import-thumb{max-width:100%}
 }
 .import-note--ok{color:var(--ink)}
+.import-note--purged .ui-button{display:flex;margin-top:var(--space-1,4px)}
 
 /* Run log: the ЭВМ «Алдан» terminal, one line per draft, a text meter for photos. */
 .import-run{padding:0;border:0;background:none}

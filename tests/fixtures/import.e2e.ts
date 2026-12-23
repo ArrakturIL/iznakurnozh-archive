@@ -246,3 +246,43 @@ test('published import replaces matched photos in place without editing the publ
  await expect(commit).toBeDisabled();
  await publicPage.close();
 });
+test('import: a post deleted for good is skipped and comes back only by its own button',async({page,context,browserName})=>{
+ test.skip(browserName!=='chromium');test.setTimeout(120000);
+ await context.addCookies([auth(process.env.PRESENCE_TEST_OWNER_SESSION!)]);
+ const text=[line(7,{source_url:G+'577',body:'Удаляемый текст 7.'}),line(8,{source_url:G+'578',body:'Удаляемый текст 8.'})].join('\n');
+ const api=(data:Record<string,unknown>)=>context.request.post('/api/admin/import',{headers:{origin},data});
+ const purge=async(id:string)=>{const r=await context.request.post('/api/admin/articles/'+id+'/purge',{headers:{origin},data:{version:1,confirmation:'УДАЛИТЬ',reason:'Не научная статья'}});expect(r.status()).toBe(200);};
+ const made=await (await api({mode:'commit',text,rightsStatus:'permission',expectedCreate:2})).json();
+ for(const a of made.created)await purge(a.id);
+
+ await page.setViewportSize({width:375,height:900});
+ await page.goto('/cabinet/import');
+ await page.getByText('Вставить текст выгрузки вручную').click();
+ await page.locator('[name=text]').fill(text);
+ await page.getByRole('button',{name:'Проверить'}).click();
+ const summary=page.locator('[data-import-summary]'),commit=page.locator('[data-import-commit]');
+ expect((await page.locator('#import-summary-heading').boundingBox())!.height).toBeLessThan(2);
+ await expect(summary).toHaveText('Будет создано: 0 · пропуск: 2 · ошибки: 0');
+ await expect(page.locator('[data-action=skip]').first()).toContainText('Этот пост удалён навсегда');
+ await expect(page.locator('[data-action=skip]').first()).toContainText('Причина: Не научная статья');
+ await expect(commit).toBeDisabled();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ if(process.env.IMPORT_SHOT)await page.locator('[data-import-result]').screenshot({path:process.env.IMPORT_SHOT});
+
+ await page.getByRole('button',{name:'Вернуть пост: Импортный пост 7'}).click();
+ await expect(summary).toHaveText('Будет создано: 1 · пропуск: 1 · ошибки: 0');
+ const undo=page.getByRole('button',{name:'Не возвращать: Импортный пост 7'});
+ await expect(undo).toBeFocused();
+ await undo.click();
+ await expect(summary).toHaveText('Будет создано: 0 · пропуск: 2 · ошибки: 0');
+ await page.getByRole('button',{name:'Вернуть пост: Импортный пост 8'}).click();
+ await expect(commit).toBeEnabled();
+ await page.getByText('Есть разрешение автора / правообладателя').click();
+ await commit.click();
+ await expect(page.locator('[data-run-note]')).toHaveText('Опубликовано: 1.');
+ const again=await (await api({mode:'preview',text})).json();
+ expect(again.preview.rows.map((r:{purged:string|null})=>r.purged)).toEqual(['kept',null]);
+ const back=again.preview.rows[1].duplicate.id as string;
+ const version=Number(await (async()=>{await page.goto('/cabinet/articles/'+back);return page.locator('form[data-dangerous] [name=version]').inputValue();})());
+ expect((await context.request.post('/api/admin/articles/'+back+'/purge',{headers:{origin},data:{version,confirmation:'УДАЛИТЬ',reason:'Уборка после теста'}})).status()).toBe(200);
+});
