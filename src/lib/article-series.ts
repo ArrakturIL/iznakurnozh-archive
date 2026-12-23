@@ -1,6 +1,7 @@
 /** Finds the other parts of a multi-part post by what the titles say: a part number, «начало», «продолжение», «окончание». */
 /** `exact`: the mark is weak («продолжение», a bare number inside the title), so only the very same name joins. */
-export interface PartMark{label:string;number:number;base:string;exact:boolean}
+/** `head`: the name without a subtitle, «ЭКО в Израиле: уточнение. Часть 3» → «эко в израиле». */
+export interface PartMark{label:string;number:number;base:string;head:string;exact:boolean}
 export interface SeriesEntry{id:string;title:string}
 export interface SeriesPart extends SeriesEntry{label:string}
 export interface SeriesNeighbours{previous:SeriesPart|null;next:SeriesPart|null}
@@ -41,19 +42,21 @@ export function partMark(title:string):PartMark|null{
   // A subtitle after the number belongs to that part only, unless the title starts with the number.
   const before=words(text.slice(0,match.index)),after=words(text.slice(match.index+match[0].length));
   const base=(before.length?before:after).join(' ');
-  return base?{label:(word?.startsWith('вып')?'Выпуск ':'Часть ')+number,number,base,exact:false}:null;
+  const head=before.length?words(text.slice(0,match.index).split(SUBTITLE)[0]).join(' ')||base:base;
+  return base?{label:(word?.startsWith('вып')?'Выпуск ':'Часть ')+number,number,base,head,exact:false}:null;
 }
+const SUBTITLE=/[:.(]|\s[-–—]\s/u;
 function weakMark(text:string):PartMark|null{
   const worded=WORDED.exec(text),match=worded??INSIDE.exec(text);
   if(!match)return null;
   const base=words(text.slice(0,match.index)).join(' ');
   if(!base)return null;
-  return worded?{label:capital(match[1]),number:STAGES[match[1]],base,exact:true}:{label:'Часть '+match[1],number:Number(match[1]),base,exact:true};
+  return worded?{label:capital(match[1]),number:STAGES[match[1]],base,head:base,exact:true}:{label:'Часть '+match[1],number:Number(match[1]),base,head:base,exact:true};
 }
 /** Names a title without any mark may stand for: all of it, or what comes before the subtitle. */
 const openerNames=(title:string)=>{
   const text=plain(title);
-  return new Set([text,text.split(/[:.(]|\s[-–—]\s/u)[0]].map(value=>words(value).join(' ')).filter(Boolean));
+  return new Set([text,text.split(SUBTITLE)[0]].map(value=>words(value).join(' ')).filter(Boolean));
 };
 
 const COMMON=new Set(['без','был','была','были','было','где','для','его','или','как','кем','кто','над','нас','она','они','оно','под','при','про','так','что','это','эта','этот']);
@@ -66,16 +69,28 @@ function sameName(a:string,b:string):boolean{
 }
 
 interface Member{entry:SeriesEntry;mark:PartMark}
-const joins=(a:PartMark,b:PartMark)=>a.base===b.base||(!a.exact&&!b.exact&&sameName(a.base,b.base));
+type Join=(a:PartMark,b:PartMark)=>boolean;
+const sameBase:Join=(a,b)=>a.base===b.base;
+const similar:Join=(a,b)=>sameBase(a,b)||(!a.exact&&!b.exact&&sameName(a.base,b.base));
+/** One shared word before a colon («История: …») is a topic, not a name, unless one of the titles is just that word. */
+const sameHead:Join=(a,b)=>similar(a,b)||(!a.exact&&!b.exact&&(a.head===b.base||b.head===a.base||(telling(a.head).size>1&&sameName(a.head,b.head))));
 /** Part 2 may resemble part 1 only through part 3, so every found name is searched in turn. */
-function familyOf(own:PartMark,marked:readonly Member[]):Member[]{
+function joined(own:PartMark,marked:readonly Member[],join:Join):Member[]{
   const left=[...marked],family:Member[]=[],names=[own];
-  for(const name of names)for(let i=left.length-1;i>=0;i--)if(joins(name,left[i].mark)){
+  for(const name of names)for(let i=left.length-1;i>=0;i--)if(join(name,left[i].mark)){
     const [found]=left.splice(i,1);family.push(found);names.push(found.mark);
   }
   return family;
 }
-const opening=(base:string):PartMark=>({label:'Начало',number:1,base,exact:true});
+/** Freest reading first. A repeated number means several series were mixed, so the names must then match more closely. */
+function familyOf(own:PartMark,marked:readonly Member[]):Member[]{
+  for(const join of [sameHead,similar]){
+    const family=joined(own,marked,join);
+    if(new Set([own.number,...family.map(part=>part.mark.number)]).size===family.length+1)return family;
+  }
+  return joined(own,marked,sameBase);
+}
+const opening=(base:string):PartMark=>({label:'Начало',number:1,base,head:base,exact:true});
 
 /** `others` must be the same author's public posts. A number claimed by two equally suitable posts is left out, never guessed. */
 export function seriesNeighbours(current:SeriesEntry,others:readonly SeriesEntry[]):SeriesNeighbours{
@@ -85,7 +100,7 @@ export function seriesNeighbours(current:SeriesEntry,others:readonly SeriesEntry
   // «Название» next to «Название. Часть 2» is its beginning, unless part 1 is there or several titles fit.
   const unmarked=all.filter(item=>!item.mark).map(item=>({entry:item.entry,names:openerNames(item.entry.title)}));
   const openerOf=(base:string)=>{
-    if(familyOf(opening(base),marked).some(part=>part.mark.number===1))return null;
+    if(joined(opening(base),marked,sameBase).some(part=>part.mark.number===1))return null;
     const fits=unmarked.filter(item=>item.names.has(base));
     return fits.length===1?fits[0].entry:null;
   };
@@ -97,9 +112,8 @@ export function seriesNeighbours(current:SeriesEntry,others:readonly SeriesEntry
     if(opener)family.push({entry:opener,mark:opening(own.base)});
   }
   const only=(number:number)=>{
-    const same=family.filter(part=>part.mark.number===number),exact=same.filter(part=>part.mark.base===own.base);
-    const pick=exact.length?exact:same;
-    return pick.length===1?pick[0]:null;
+    const same=family.filter(part=>part.mark.number===number);
+    return same.length===1?same[0]:null;
   };
   const numbers=[...new Set(family.map(part=>part.mark.number))].filter(only).sort((a,b)=>a<b?-1:1);
   const part=(number:number|undefined):SeriesPart|null=>{
