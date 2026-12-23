@@ -8,16 +8,45 @@
       form.dataset.bound = 'true';
       const status = form.querySelector<HTMLElement>('[data-review-status]');
       const buttons = Array.from(form.querySelectorAll<HTMLButtonElement>('button[type=submit]'));
+      const comment = form.querySelector<HTMLTextAreaElement>('textarea[name=reason]');
+      const rights = form.querySelector<HTMLInputElement>('input[name=rightsConfirmed]');
       let pending = false;
+      const decide = (action: string, reason: string, rightsConfirmed: boolean) =>
+        fetch('/api/moderation/' + encodeURIComponent(form.dataset.articleId ?? '') + '/decision', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({version:Number(form.dataset.version),action,reason,rightsConfirmed,edit:form.dataset.reviewEdit==='true'}),
+        });
+      // The first touch of the form marks someone else's text as being under review, so its author
+      // cannot change or withdraw it meanwhile. Merely opening the page changes nothing.
+      let taking: Promise<void> | null = null;
+      const take = async () => {
+        try {
+          const response = await decide('take', '', false);
+          if (response.ok) {
+            const result: { article: { version: number } } = await response.json();
+            form.dataset.version = String(result.article.version);
+            form.dataset.reviewTake = 'false';
+          } else if (status) status.textContent = response.status === 409
+            ? 'Материал изменился, пока был открыт. Обнови страницу.' : 'Не удалось отметить материал как взятый на проверку.';
+        } catch { taking = null; /* Offline: tried again with the next input; a decision still checks the version. */ }
+      };
+      form.addEventListener('input', () => {
+        if (form.dataset.reviewTake === 'true' && !pending) taking ??= take();
+      });
       form.addEventListener('submit', async event => {
         event.preventDefault();
         if (!status || pending || !(event.submitter instanceof HTMLButtonElement)) return;
         const articleId = form.dataset.articleId;
-        const version = Number(form.dataset.version);
         const action = event.submitter.value;
-        const reason = form.querySelector<HTMLTextAreaElement>('textarea[name=reason]')?.value ?? '';
-        const rightsConfirmed = form.querySelector<HTMLInputElement>('input[name=rightsConfirmed]')?.checked === true;
+        const reason = comment?.value ?? '';
         if (!articleId || !action) return;
+        if (action !== 'approved' && reason.trim().length < 5) {
+          status.textContent = 'Напиши автору причину, хотя бы пару слов.';
+          comment?.focus();
+          return;
+        }
         if (action === 'rejected') {
           const dialog = document.getElementById('moderation-confirm');
           if (!(dialog instanceof HTMLDialogElement)) return;
@@ -27,26 +56,23 @@
           });
           if (!confirmed) return;
         }
-        if (action === 'approved' && !rightsConfirmed) {
+        if (action === 'approved' && rights && !rights.checked) {
           status.textContent = 'Подтверди, что права на публикацию проверены.';
+          rights.focus();
           return;
         }
         pending = true;
         buttons.forEach(button => { button.disabled = true; });
         status.textContent = 'Сохранение решения…';
         try {
-          const response = await fetch('/api/moderation/' + encodeURIComponent(articleId) + '/decision', {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: {'Content-Type':'application/json'},
-            body: JSON.stringify({version,action,reason,rightsConfirmed,edit:form.dataset.reviewEdit==='true'}),
-          });
+          await taking;
+          const response = await decide(action, reason, rights?.checked === true);
           const result: { error?: string } = await response.json();
           if (!response.ok) {
             status.textContent = result.error ?? 'Решение отклонено.';
             return;
           }
-          window.location.assign(action==='take'?'/cabinet/moderation?item='+encodeURIComponent(articleId):'/cabinet/moderation?done='+encodeURIComponent(action));
+          window.location.assign('/cabinet/moderation?done='+encodeURIComponent(action));
         } catch {
           status.textContent = 'Соединение недоступно.';
         } finally { pending = false; buttons.forEach(button => { button.disabled = false; }); }

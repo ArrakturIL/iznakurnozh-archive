@@ -51,33 +51,9 @@ test('edit of a published article: one row in the editor, every decision in revi
   await page.goto('/cabinet/moderation?item='+editId);
   await expect(page.locator('[data-review-form]')).toBeVisible();
   const form=page.locator('[data-review-form]');
-  await expect(form.getByRole('button')).toHaveText(['Одобрить правку','Взять на проверку','Вернуть на правки','Отклонить']);
+  await expect(form.getByRole('button')).toHaveText(['Одобрить правку','Вернуть на правки','Отклонить']);
   await page.setViewportSize({width:392,height:900});await shot(page,form,'review');
   await page.setViewportSize({width:1280,height:900});await shot(page,form,'review');
-  await form.locator('textarea[name=reason]').fill('Правка проверена, права подтверждены.');
-  await form.locator('input[name=rightsConfirmed]').check();
   await form.getByRole('button',{name:'Одобрить правку'}).click();
   await expect(page).toHaveURL(/done=approved/);
-});
-
-test('someone else’s article can still be taken into review',async({page,context,browser})=>{
-  const author=await browser.newContext({ignoreHTTPSErrors:true,baseURL:origin});
-  try{
-    await author.addCookies(cookie(process.env.STAMP_TEST_SESSION!));
-    await context.addCookies(cookie(process.env.MEDIA_TEST_STAFF_SESSION!));
-    const headers={origin};
-    let article=(await (await author.request.post('/api/articles',{headers,data:fields('Чужой материал')})).json()).article;
-    const id=article.id;
-    article=(await (await author.request.post('/api/articles/'+id+'/submit',{headers,data:{version:article.version}})).json()).article;
-    await page.setViewportSize({width:392,height:900});
-    await page.goto('/cabinet/moderation?item='+id);
-    const take=page.getByRole('button',{name:'Взять на проверку'});
-    await expect(page.locator('[data-review-form]').getByRole('button')).toHaveCount(4);
-    await shot(page,page.locator('.cabinet-master-detail__detail'),'take');
-    await take.click();
-    await expect(take).toHaveCount(0);
-    await expect(page.locator('.cabinet-master-detail__detail .cabinet-chip')).toHaveText('На проверке');
-    // Once taken, the author can no longer pull the text back.
-    expect((await author.request.post('/api/articles/'+id+'/edit',{headers,data:{action:'withdrawArticle',version:article.version+1}})).status()).toBe(409);
-  }finally{await author.close();}
 });

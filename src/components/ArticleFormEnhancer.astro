@@ -2,6 +2,7 @@
 // Runs in the browser only on an enabled, authenticated editor.
 ---
 <script>
+  import {rightsBasisChanged,type RightsBasis} from '../lib/rights-basis';
   import {canonicalMediaBody} from '../lib/media';
   import {editedBeforeReady,editorNavigationWarning,requestEditorJson} from '../lib/editor-client';
   interface SavedArticle {
@@ -19,6 +20,10 @@
       const submit = form.querySelector<HTMLButtonElement>('[data-submit-article]');
       if (!status || !fieldset || !save || !submit || form.dataset.editorEditable==='false') return;
       const editId=form.dataset.editId||'';
+      const publisher=form.dataset.publish==='true';
+      const rightsLabel=form.querySelector<HTMLElement>('[data-publish-rights]');
+      const rights=rightsLabel?.querySelector<HTMLInputElement>('input');
+      const confirmedRights:RightsBasis|null=form.dataset.confirmedRights?JSON.parse(form.dataset.confirmedRights):null;
       let articleId = form.dataset.articleId || '';
       let version = Number(form.dataset.articleVersion || '0');
       let dirty = false;
@@ -31,7 +36,8 @@
       const mediaFailed=()=>form.dataset.mediaFailed==='true';
       const syncSubmit=()=>{
         const pending=dirty||saving||submitting||mediaBusy()||mediaPending()||mediaFailed();
-        submit.disabled=pending||!articleId||!version;
+        // The owner's button saves by itself, so unsaved text and images still held in the browser do not block it.
+        submit.disabled=publisher?saving||submitting||mediaBusy()||mediaFailed():pending||!articleId||!version;
         warnOnLeave(pending);
       };
       // A save pressed while illustrations load is kept and carried out when they are done.
@@ -68,15 +74,21 @@
         };
       }
 
+      /** An edit keeps the confirmed rights until their basis, the author or the source changes. */
+      const syncRights=()=>{
+        if(!rightsLabel||!rights||!confirmedRights)return;
+        const now=payload(),needed=rightsBasisChanged(confirmedRights,{rightsStatus:String(now.rightsStatus??''),attributedAuthor:String(now.author??'').trim(),sourceUrl:String(now.sourceUrl??'').trim()});
+        rightsLabel.hidden=!needed;if(!needed)rights.checked=false;
+      };
       const fieldIds:Record<string,string>={title:'article-title',author:'article-author',rights_status:'article-rights',body:'article-text'};
       const clearLocal=(name:string)=>{const id=fieldIds[name];if(!id)return;const control=document.getElementById(id),error=document.getElementById(id+'-error');control?.removeAttribute('aria-invalid');control?.querySelectorAll('input').forEach(el=>el.removeAttribute('aria-invalid'));if(error){error.hidden=true;error.textContent='';}};
       // The illustrations panel lives inside the form, but its own controls (file, alt, caption)
       // are saved through the media API and must not mark the article text as unsaved.
       function markDirty(event: Event) {
         if (!submit || !status) return;
-        if (event.target instanceof Element && event.target.closest('[data-media-panel]')) return;
+        if (event.target instanceof Element && event.target.closest('[data-media-panel],[data-publish-rights]')) return;
         if(event.target instanceof HTMLInputElement||event.target instanceof HTMLTextAreaElement)clearLocal(event.target.name);
-        inputRevision++; dirty = true; syncSubmit(); status.textContent = 'Есть несохранённые изменения';
+        inputRevision++; dirty = true; syncSubmit(); syncRights(); status.textContent = 'Есть несохранённые изменения';
       }
       form.addEventListener('input', markDirty);
       form.addEventListener('change', markDirty);
@@ -140,7 +152,33 @@
       // Used by the illustrations panel to re-save the text after it swaps temporary image marks for real ones.
       (form as HTMLFormElement & { saveArticleDraft?: () => Promise<string> }).saveArticleDraft = saveDraft;
 
+      // Illustrations picked before the first save are uploaded right after it.
+      const mediaSettled=()=>new Promise<void>(resolve=>{
+        const check=()=>{if(mediaBusy())return;form.removeEventListener('media:state',check);resolve();};
+        form.addEventListener('media:state',check);check();
+      });
+      const publish=async()=>{
+        if(submit.disabled)return;
+        if(rights&&!rightsLabel?.hidden&&!rights.checked){
+          status.textContent='Подтверди, что права на публикацию проверены.';rights.focus();return;
+        }
+        // Inert, not disabled: the save still reads the fields.
+        submitting=true;fieldset.inert=true;syncSubmit();status.focus({preventScroll:true});
+        try{
+          if(dirty||mediaPending()||!articleId){await saveDraft();await mediaSettled();}
+          if(dirty||mediaPending()||mediaFailed())throw new Error('Сохранилось не всё, поэтому публикация остановлена. Проверь иллюстрации и нажми ещё раз.');
+          save.disabled=true;status.textContent='Публикация…';
+          await send(`/api/articles/${encodeURIComponent(articleId)}/publish`,'POST',{version,rightsConfirmed:rights?.checked===true,...(editId?{editId}:{})},'Повтори публикацию.');
+          warnOnLeave(false);
+          window.location.assign('/archive/p/'+encodeURIComponent(articleId));
+        }catch(error){
+          status.textContent=error instanceof Error?error.message:'Не удалось опубликовать.';
+          submitting=false;fieldset.inert=false;save.disabled=false;syncSubmit();
+          submit.focus({preventScroll:true});
+        }
+      };
       submit.addEventListener('click', async () => {
+        if (publisher) return publish();
         if (!articleId || !version || submit.disabled||mediaBusy()||mediaPending()||mediaFailed()||dirty||saving||submitting) return;
         submitting=true;
         // Lock the editable fields, but leave the live status exposed and focused.
@@ -164,7 +202,7 @@
         }
       });
       if(editedBeforeReady(form,canonicalMediaBody)){inputRevision++;dirty=true;status.textContent='Есть несохранённые изменения';}
-      syncSubmit();
+      syncRights();syncSubmit();
     });
   }
   document.addEventListener('astro:page-load', bindEditors);
