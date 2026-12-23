@@ -1,4 +1,4 @@
-import {articleInlineParts} from './article-links.ts';
+import {articleInlineParts,type ArchivedCopy} from './article-links.ts';
 /**
  * Imported posts mark bold and italics with asterisks. The stored text keeps them; readers get the emphasis.
  * Anything that is not clearly a pair on one line («10**38», «* пункт», «*kʷ, *g», «х*й») stays as written.
@@ -42,5 +42,5 @@ export function emphasisRuns(text:string):EmphasisRun[]{
 }
 // «[address](address)» is how the exports write a bare link; the second one is where it leads.
 const addressLink=/\[https?:\/\/[^\s\]]+\]\((https?:\/\/(?:[^\s()]|\([^\s()]*\))+)\)/giu;
-export const articleRichParts=(text:string)=>emphasisRuns(text.replace(addressLink,'$1')).map(({text,strong,em})=>({strong,em,parts:articleInlineParts(text)}));
+export const articleRichParts=(text:string,archivedCopy?:ArchivedCopy)=>emphasisRuns(text.replace(addressLink,'$1')).map(({text,strong,em})=>({strong,em,parts:articleInlineParts(text,archivedCopy)}));
 export const withoutEmphasis=(text:string)=>emphasisRuns(text).map(run=>run.text).join('');

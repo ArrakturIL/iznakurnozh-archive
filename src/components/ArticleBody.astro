@@ -2,17 +2,18 @@
 import Button from './Button/Button.astro';
 import TextLink from './TextLink/TextLink.astro';
 import {articleRichParts} from '../lib/article-emphasis';
+import type {ArchivedCopy} from '../lib/article-links';
 import {articleBodyParts,figureAlt,mediaUrl,referencedItemIds,type MediaItem} from '../lib/media';
 import '../styles/media.css';
-interface Props{body:string;items:MediaItem[];staff?:boolean;className?:string;title?:string}
-const {body,items,staff=false,className='prose',title}=Astro.props;
+interface Props{body:string;items:MediaItem[];staff?:boolean;className?:string;title?:string;archivedCopy?:ArchivedCopy}
+const {body,items,staff=false,className='prose',title,archivedCopy}=Astro.props;
 const parts=articleBodyParts(body,items);
 const refs=referencedItemIds(body,items);
 const description=(item:MediaItem)=>item.caption.trim()||item.alt.trim();
 const figures=parts.flatMap(p=>p.kind==='image'?[p]:p.kind==='gallery'?p.images:[]);
 ---
 <div class:list={[className,'article-body']} data-article-viewer>
- {parts.map(part=>part.kind==='text'?<div class="article-body__text">{articleRichParts(part.text).map(run=>{const Tag=run.strong?'strong':run.em?'em':Fragment,Inner=run.strong&&run.em?'em':Fragment;return <Tag><Inner>{run.parts.map(inline=>inline.kind==='text'?inline.text:<TextLink class="article-body__link" href={inline.href} rel="ugc">{inline.label}</TextLink>)}</Inner></Tag>;})}</div>:part.kind==='image'?<figure class="article-figure">
+ {parts.map(part=>part.kind==='text'?<div class="article-body__text">{articleRichParts(part.text,archivedCopy).map(run=>{const Tag=run.strong?'strong':run.em?'em':Fragment,Inner=run.strong&&run.em?'em':Fragment;return <Tag><Inner>{run.parts.map(inline=>inline.kind==='text'?inline.text:<TextLink class="article-body__link" href={inline.href} rel={inline.archived?undefined:'ugc'} aria-label={inline.archived&&inline.label+': '+inline.archived}>{inline.label}</TextLink>)}</Inner></Tag>;})}</div>:part.kind==='image'?<figure class="article-figure">
  <a href={mediaUrl(part.item.sha256)} target="_blank" rel="noopener" data-figure={part.number} data-caption={description(part.item)}><img src={mediaUrl(part.item.sha256)} width={part.item.width} height={part.item.height} loading="lazy" decoding="async" alt={figureAlt(part.item,part.number,title)}/></a>
  <figcaption>Рис. {part.number}{description(part.item)?'. '+description(part.item):''}</figcaption>
  </figure>:part.kind==='gallery'?<figure class="article-figure article-gallery">
