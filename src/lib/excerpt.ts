@@ -1,5 +1,7 @@
 import {tokenId} from './media.ts';
 import {withoutEmphasis} from './article-emphasis.ts';
+// A bare address with its «Источник:», which would point at nothing.
+const ADDRESS=/(?:(?<![\p{L}\p{N}])(?:источник|оригинал)\s*:\s*)?(https?:\/\/(?:[^\s<>"'«»„“”‘’()[\]]|\([^\s()]*\))+)/giu;
 /**
  * Plain text for a card: photo marks dropped, Markdown reduced to its words, cut on a word with «…».
  * The card never shows `[[рис. 1]]`, `**`, `#` or link addresses.
@@ -12,6 +14,9 @@ export function excerptText(body:string,max=240):string{
     .join(' ')
     .replace(/!?\[([^\]\n]*)\]\([^)\n]*\)/gu,'$1')
     .replace(/(^|[^\p{L}\p{N}*_~`])(\*\*|__|~~|\*|`)(?=\S)(.*?\S)\2(?![\p{L}\p{N}*_~`])/gu,'$1$3')
+    .replace(ADDRESS,(_,address:string)=>'\u0000'+(/[.,!?;:…]+$/u.exec(address)?.[0]??''))
+    // Punctuation is tidied only where an address stood; the author's own «:)» stays.
+    .replace(/\s*[([]\s*\u0000\s*[)\]]/gu,'').replace(/\s*:?\s*\u0000\s*(?=[.,!?;:…)])/gu,'').replaceAll('\u0000',' ')
     .replace(/\s+/gu,' ').trim();
   if(text.length<=max)return text;
   const head=text.slice(0,max+1),space=head.lastIndexOf(' ');
