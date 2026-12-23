@@ -4,6 +4,9 @@ import BaseLayout from '../../../layouts/BaseLayout.astro';
 import ArticleBody from '../../../components/ArticleBody.astro';
 import {articlePreview} from '../../../lib/share-preview';
 import {listPublishedMedia} from '../../../server/media-service';
+import SeriesNav from '../../../components/SeriesNav.astro';
+import {articleConnections,type ArticleConnections} from '../../../server/article-connections';
+import {groupPostId} from '../../../lib/group-post';
 import AuthorTeaser from '../../../components/AuthorTeaser.astro';
 import '../../../styles/post.css';
 import '../../../styles/profile.css';
@@ -26,6 +29,7 @@ let article = null;
 let editedAt:string|null=null;
 let media:Awaited<ReturnType<typeof listPublishedMedia>>=[];
 let author = null;
+let connections:ArticleConnections|null=null;
 let staff = false;
 if (publicArchiveEnabled()) {
   try {
@@ -35,12 +39,13 @@ if (publicArchiveEnabled()) {
       if(article){
         author=await authorForPublishedArticle(tx,id);
         media=await listPublishedMedia(tx,id);
+        connections=await articleConnections(tx,article);
         const row=(await tx.execute({sql:'SELECT edited_at FROM articles WHERE id=?',args:[id]})).rows[0];
         editedAt=row?.edited_at==null?null:String(row.edited_at);
       }
       await tx.commit();
     }catch(e){await tx.rollback().catch(()=>{});throw e;}
-  } catch { article=null;media=[];author=null;unavailable=true;Astro.response.status=503; }
+  } catch { article=null;connections=null;media=[];author=null;unavailable=true;Astro.response.status=503; }
 }
 if (article && sessionCookieValue(Astro.request)) {
   const account = await getActiveAccount(database(),sessionCookieValue(Astro.request)).catch(()=>null);
@@ -49,6 +54,7 @@ if (article && sessionCookieValue(Astro.request)) {
 }
 if (!article && !unavailable) Astro.response.status = 404;
 if (article || unavailable) Astro.response.headers.delete('X-Robots-Tag');
+const archivedCopy=(address:string)=>connections?.posts.get(groupPostId(address)??'')??null;
 const share = article ? articlePreview(article,media) : null;
 ---
 <BaseLayout title={article ? `${article.title} — Изнакурнож` : unavailable ? 'Материал временно недоступен — Изнакурнож' : 'Материал недоступен — Изнакурнож'} canonicalPath={article ? '/archive/p/'+article.id : undefined} description={share?.description} preview={share?.preview}>
@@ -68,7 +74,9 @@ const share = article ? articlePreview(article,media) : null;
           {article.sourceUrl && <div class="form__cell"><dt class="form__label">Источник</dt><dd class="form__value"><TextLink href={article.sourceUrl} rel="noopener noreferrer">Открыть оригинал <span aria-hidden="true">↗</span></TextLink></dd></div>}
         </dl>
         <h1 class="post__title">{article.title}</h1>
-        <ArticleBody body={article.body} items={media} title={article.title} staff={staff}/>
+        {connections&&<SeriesNav {...connections} compact/>}
+        <ArticleBody archivedCopy={archivedCopy} body={article.body} items={media} title={article.title} staff={staff}/>
+        {connections&&<SeriesNav {...connections}/>}
         {author&&<AuthorTeaser profile={author}/>}
         <p><a href={`/removal?url=${encodeURIComponent(Astro.url.origin + '/archive/p/' + article.id)}`}>Заявление об изъятии текста</a></p>
       </div></div>

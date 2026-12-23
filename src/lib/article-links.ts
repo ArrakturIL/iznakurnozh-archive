@@ -1,6 +1,8 @@
 type ArticleInline =
   | {kind:'text'; text:string}
-  | {kind:'link'; href:string; label:string};
+  | {kind:'link'; href:string; label:string; archived?:string};
+/** The archive's own copy of the page behind an address, when there is one. */
+export type ArchivedCopy=(address:string)=>{id:string;title:string}|null;
 
 const closingPairs = {')':'(', ']':'[', '}':'{'} as const;
 
@@ -37,7 +39,7 @@ const writtenSource=/(?<![\p{L}\p{N}_])(?:источник|оригинал)[ \t
 
 // Imported posts are plain text. Tokenize only standalone web URLs; keep the
 // original href and surrounding prose, and let Astro escape every token.
-export function articleInlineParts(text:string):ArticleInline[]{
+export function articleInlineParts(text:string,archivedCopy?:ArchivedCopy):ArticleInline[]{
   const parts:ArticleInline[]=[];
   let cursor=0;
   for(const match of text.matchAll(/(?<![\p{L}\p{N}_@/:])https?:\/\/[^\s<>"'«»„“”‘’\\]+/giu)){
@@ -49,14 +51,17 @@ export function articleInlineParts(text:string):ArticleInline[]{
     if(!['http:','https:'].includes(target.protocol)||target.username||target.password)continue;
     const start=match.index;
     const before=text.slice(cursor,start);
-    const prefix=standaloneSource.exec(before);
+    const copy=archivedCopy?.(href);
+    const prefix=copy?null:standaloneSource.exec(before);
     const preceding=prefix?before.slice(0,prefix.index)+prefix[1]+prefix[2]:before;
     if(preceding)parts.push({kind:'text',text:preceding});
     const site=friendlySiteName(target.hostname);
     const label=prefix?'Источник · '+site:writtenSource.test(before)?site:'Открыть ссылку · '+site;
-    parts.push({kind:'link',href,label});
+    parts.push(copy?{kind:'link',href:'/archive/p/'+copy.id,label:'Открыть в архиве',archived:copy.title}:{kind:'link',href,label});
     cursor=start+href.length;
   }
   if(cursor<text.length)parts.push({kind:'text',text:text.slice(cursor)});
   return parts;
 }
+/** Every address the text links to, as written. */
+export const addressesIn=(text:string):string[]=>articleInlineParts(text).flatMap(part=>part.kind==='link'?[part.href]:[]);

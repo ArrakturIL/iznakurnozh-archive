@@ -2,7 +2,8 @@ name: Turso migration
 
 # Manual only. Each run is one owner-approved action on one database: check or apply one migration,
 # or (task purge-imported-drafts) list / delete the articles created by the bulk import,
-# or (task purge-test-account) remove one disposable «proverka-…» account with everything it created.
+# or (task purge-test-account) remove one disposable «proverka-…» account with everything it created,
+# or (task purge-articles) permanently delete the articles named by the owner.
 on:
   workflow_dispatch:
     inputs:
@@ -11,7 +12,7 @@ on:
         required: true
         type: choice
         default: migration
-        options: [migration, purge-imported-drafts, purge-test-account]
+        options: [migration, purge-imported-drafts, purge-test-account, purge-articles]
       migration:
         description: 'Migration file name without .sql, e.g. 0013_rubric_sociology (task migration only)'
         required: false
@@ -19,6 +20,11 @@ on:
         type: string
       login:
         description: 'Login of the test account, starts with proverka- (task purge-test-account only)'
+        required: false
+        default: ''
+        type: string
+      articles:
+        description: 'Articles as <article id>=<Facebook post number>, comma-separated (task purge-articles only)'
         required: false
         default: ''
         type: string
@@ -94,3 +100,9 @@ jobs:
           LOGIN: ${{ inputs.login }}
           MODE: ${{ inputs.mode }}
         run: node scripts/purge-test-account.mjs "$LOGIN" "$MODE"
+      - name: ${{ inputs.mode }} purge of named articles on ${{ inputs.target }}
+        if: inputs.task == 'purge-articles'
+        env:
+          ARTICLES: ${{ inputs.articles }}
+          MODE: ${{ inputs.mode }}
+        run: node --experimental-strip-types scripts/purge-articles.mjs "$ARTICLES" "$MODE"

@@ -1,0 +1,14 @@
+---
+import TextLink from './TextLink/TextLink.astro';
+import type {SeriesPart} from '../lib/article-series';
+interface Props{previous:SeriesPart|null;next:SeriesPart|null;compact?:boolean}
+const {previous,next,compact=false}=Astro.props;
+const href=(part:SeriesPart)=>'/archive/p/'+part.id;
+---
+{(previous||next)&&(compact?<nav class="series-line" aria-label="Соседние части">
+  {previous&&<TextLink href={href(previous)} rel="prev" title={previous.title}><span aria-hidden="true">← </span>{previous.label}</TextLink>}
+  {next&&<TextLink href={href(next)} rel="next" title={next.title}>{next.label}<span aria-hidden="true"> →</span></TextLink>}
+</nav>:<nav class="prevnext" aria-label="Другие части">
+  {previous&&<a class="prevnext__link" href={href(previous)} rel="prev"><div class="prevnext__dir"><span aria-hidden="true">← </span>{previous.label}</div><div class="prevnext__title">{previous.title}</div></a>}
+  {next&&<a class="prevnext__link" href={href(next)} rel="next"><div class="prevnext__dir">{next.label}<span aria-hidden="true"> →</span></div><div class="prevnext__title">{next.title}</div></a>}
+</nav>)}
