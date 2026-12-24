@@ -1,10 +1,8 @@
 ---
 import {formatRuDate} from '../../lib/ru-date';
-import {mediaUrl} from '../../lib/media';
-import {countLabel} from '../../lib/plural.ru';
 import './ArchiveCard.css';
 interface Props {
-  article: { id:string; author:string; title:string; subtitle?:string|null; rubricLabel?:string|null; sourcePublishedAt?:string|null; publishedAt:string; cover?:{sha:string;width:number;height:number;alt:string}|null; photoCount?:number };
+  article: { id:string; author:string; title:string; subtitle?:string|null; sourcePublishedAt?:string|null; publishedAt:string; };
   placement: 'home'|'archive';
   href?: string;
 }
@@ -17,8 +15,6 @@ const date=placement==='archive' ? (article.sourcePublishedAt ?? article.publish
     <span>{article.author}</span>
     <time datetime={date}>{placement==='archive' ? (article.sourcePublishedAt ? 'Источник: ' : 'В архиве с ') : ''}{formatRuDate(date)}</time>
   </div>
-  <small>{article.rubricLabel}</small>
   <Heading class="post-card__title">{article.title}</Heading>
   {article.subtitle&&<p class="post-card__subtitle">{article.subtitle}</p>}
-  {article.cover&&<figure class="post-card__photo"><img src={mediaUrl(article.cover.sha)} alt={article.cover.alt} width={article.cover.width} height={article.cover.height} loading="lazy" decoding="async"/>{(article.photoCount??0)>1&&<figcaption class="post-card__photos">{countLabel(article.photoCount!,['фото','фото','фото'])}</figcaption>}</figure>}
 </a>

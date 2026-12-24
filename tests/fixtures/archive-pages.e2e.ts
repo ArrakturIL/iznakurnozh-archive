@@ -141,12 +141,11 @@ test('cards in a row share one height and the ruled lines run unbroken under the
   await page.goto(path);
   const cards=page.locator('.archive-card-grid .post-card');
   expect(await cards.count()).toBeGreaterThan(1);
-  expect(await cards.locator('.post-card__photo').count()).toBeGreaterThan(0);
   await page.evaluate(()=>document.fonts.ready);
   const seen=await cards.evaluateAll(list=>list.map(card=>{
    const box=card.getBoundingClientRect(),rule=parseFloat(getComputedStyle(card,'::before').backgroundSize.split(' ')[1]);
    const top=box.top+card.clientTop+parseFloat(getComputedStyle(card,'::before').top);
-   const parts=[...card.querySelectorAll('.post-card__head,small,.post-card__title,.post-card__excerpt')].filter(part=>part.getBoundingClientRect().height>0);
+   const parts=[...card.querySelectorAll('.post-card__head,.post-card__title,.post-card__subtitle')].filter(part=>part.getBoundingClientRect().height>0);
    return {
     top:Math.round(box.top),height:box.height,
     // An opaque plate behind the words would cut the lines off at the text edge.

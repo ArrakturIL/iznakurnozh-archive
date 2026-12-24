@@ -82,7 +82,7 @@ jobs:
         run: node --experimental-strip-types --test tests/backend/article-view-polish.test.mjs tests/backend/article-emphasis.test.mjs tests/backend/share-preview.test.mjs tests/backend/article-connections.test.mjs
       - name: Test editable site pages, escaping and revision audit
         run: node --experimental-strip-types --test tests/backend/site-pages.test.mjs
-      - name: Test card excerpts and photo covers on fresh SQLite
+      - name: Test text excerpts for link previews
         run: node --experimental-strip-types --test tests/backend/previews.test.mjs
       - name: Test article subtitle in the editor, import, search and series
         run: node --experimental-strip-types --test tests/backend/subtitle.test.mjs
