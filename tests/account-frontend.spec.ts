@@ -39,7 +39,8 @@ test('guest cabinet link opens sign-in directly, with registration available', a
 test('disabled editor keeps private draft fields read-only', async ({ page }) => {
   await page.goto('/cabinet/new');
   await expect(page.getByRole('heading', { name: 'Новый материал' })).toBeVisible();
-  await expect(page.getByLabel('Заголовок')).toBeDisabled();
+  await expect(page.getByRole('textbox', { name: /^Заголовок/ })).toBeDisabled();
+  await expect(page.getByRole('textbox', { name: /^Подзаголовок/ })).toBeDisabled();
   await expect(page.getByLabel('Текст статьи')).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Сохранить черновик' })).toBeDisabled();
   await expect(page.getByRole('button', { name: 'Отправить на проверку' })).toBeDisabled();
