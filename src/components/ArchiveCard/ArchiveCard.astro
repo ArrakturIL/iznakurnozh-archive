@@ -2,7 +2,7 @@
 import {formatRuDate} from '../../lib/ru-date';
 import './ArchiveCard.css';
 interface Props {
-  article: { id:string; author:string; title:string; subtitle?:string|null; sourcePublishedAt?:string|null; publishedAt:string; };
+  article: { id:string; author:string; title:string; subtitle?:string|null; rubricLabel?:string|null; sourcePublishedAt?:string|null; publishedAt:string };
   placement: 'home'|'archive';
   href?: string;
 }
@@ -15,6 +15,7 @@ const date=placement==='archive' ? (article.sourcePublishedAt ?? article.publish
     <span>{article.author}</span>
     <time datetime={date}>{placement==='archive' ? (article.sourcePublishedAt ? 'Источник: ' : 'В архиве с ') : ''}{formatRuDate(date)}</time>
   </div>
+  {article.rubricLabel&&<small class="post-card__rubric">{article.rubricLabel}</small>}
   <Heading class="post-card__title">{article.title}</Heading>
   {article.subtitle&&<p class="post-card__subtitle">{article.subtitle}</p>}
 </a>

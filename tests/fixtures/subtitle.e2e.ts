@@ -44,12 +44,12 @@ test('a subtitle written in the editor stands under the title, smaller than it a
  await expect(page.getByText('Подзаголовок: '+subtitle)).toBeVisible();
 });
 
-test('catalogue cards carry only author, date, title and subtitle; the text opens with the article',async({page,browserName})=>{
+test('catalogue cards carry only author, date, rubric, title and subtitle; the text opens with the article',async({page,browserName})=>{
  test.skip(browserName!=='chromium');
  const client=db();
  const long='Михаил Афанасьевич Булгаков и его бессмертный и бесконечный роман';
- for(const [n,name,sub] of [[1,title,subtitle],[2,'Кто такой Воланд и откуда это имя',long],[3,'Статья без подзаголовка',null]] as const)
-  await client.execute({sql:"INSERT INTO articles(id,submitter_id,title,subtitle,attributed_author_name,body,rubric_slug,rights_status,status,rights_verified_at,rights_verified_by,published_at,source_published_at) VALUES(?,'stamp-user',?,?,?,'Скрытый под катом текст','biomed','own','published','2026-01-01','media-staff',?,'2017-03-12')",args:['00000000-0000-4000-8000-0000000006e'+n,name,sub,signature,'2030-01-0'+n]});
+ for(const [n,name,sub,rubric] of [[1,title,subtitle,'biomed'],[2,'Кто такой Воланд и откуда это имя',long,null],[3,'Статья без подзаголовка',null,'history']] as const)
+  await client.execute({sql:"INSERT INTO articles(id,submitter_id,title,subtitle,attributed_author_name,body,rubric_slug,rights_status,status,rights_verified_at,rights_verified_by,published_at,source_published_at) VALUES(?,'stamp-user',?,?,?,'Скрытый под катом текст',?,'own','published','2026-01-01','media-staff',?,'2017-03-12')",args:['00000000-0000-4000-8000-0000000006e'+n,name,sub,signature,rubric,'2030-01-0'+n]});
  client.close();
  for(const path of ['/','/archive'])for(const width of [320,375,820,1280]){
   await page.setViewportSize({width,height:900});await page.goto(path);
@@ -57,7 +57,9 @@ test('catalogue cards carry only author, date, title and subtitle; the text open
   await page.evaluate(()=>document.fonts.ready);
   await expect(cards(page).nth(1).locator('.post-card__subtitle')).toHaveText(long);
   await expect(cards(page).nth(0).locator('.post-card__subtitle')).toHaveCount(0);
-  expect(await cards(page).nth(2).evaluate(card=>[...card.children].map(part=>part.className))).toEqual(['post-card__head','post-card__title','post-card__subtitle']);
+  expect(await cards(page).nth(2).evaluate(card=>[...card.children].map(part=>part.className))).toEqual(['post-card__head','post-card__rubric','post-card__title','post-card__subtitle']);
+  await expect(cards(page).nth(2).locator('.post-card__rubric')).toHaveText('Биомед');
+  await expect(cards(page).nth(1).locator('.post-card__rubric')).toHaveText('Без рубрики');
   await expect(page.locator('.post-card').filter({hasText:'Скрытый под катом текст'})).toHaveCount(0);
   const [head,sub,small]=await Promise.all(['.post-card__title','.post-card__subtitle','.post-card__head'].map(selector=>size(page,selector)));
   expect(sub).toBeLessThan(head);expect(sub).toBeGreaterThan(small);

@@ -8,6 +8,7 @@
 .post-card:hover .post-card__title{color:var(--accent)}
 .post-card:focus-visible{outline:3px solid var(--color-focus);outline-offset:3px}
 .post-card__head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 var(--space-3);font-family:var(--f-mono);font-size:var(--text-xs);line-height:var(--rule);color:var(--muted);box-shadow:inset 0 -2px var(--accent)}
+.post-card__rubric{display:block;line-height:var(--rule)}
 .post-card__title{font-family:var(--f-body);font-weight:700;font-size:22px;line-height:var(--rule);margin:0;transition:color var(--m150) var(--ease-out)}
 /* Between the title (22px) and the small print (14px). */
 .post-card__subtitle{font-size:18px;line-height:var(--rule);margin:0;overflow-wrap:anywhere}
