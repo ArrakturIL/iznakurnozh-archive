@@ -1,5 +1,5 @@
 import {database} from './db.ts';
-import {listRubrics,publicArchiveEnabled,searchPublishedArchivePage,withCovers,type PublishedArticle} from './public-articles.ts';
+import {listRubrics,publicArchiveEnabled,searchPublishedArchivePage,type PublishedArticle} from './public-articles.ts';
 import {pageParam} from '../lib/pager.ts';
 
 export async function loadArchive(url: URL, canonicalSlug?: string) {
@@ -28,8 +28,7 @@ export async function loadArchive(url: URL, canonicalSlug?: string) {
           order: url.searchParams.get('sort') === 'old' ? 'old' : 'new',
           page: pageParam(url.searchParams.get('page')),
         });
-        ({total, page, pages} = found);
-        articles = await withCovers(database(), found.articles);
+        ({articles, total, page, pages} = found);
       }
     } catch { unavailable = true; }
   }

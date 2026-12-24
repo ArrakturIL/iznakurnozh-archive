@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {createClient} from '@libsql/client';
 import {searchPublishedArchivePage,ARCHIVE_PAGE_SIZE} from '../../src/server/public-articles.ts';
 import {pagerItems,pageParam} from '../../src/lib/pager.ts';
@@ -9,7 +9,7 @@ import {archiveReturnPath} from '../../src/server/archive-navigation.ts';
 async function archive(t,count){
   const db=createClient({url:'file::memory:'});
   t.after(()=>db.close());
-  for(const m of ['0001_initial','0004_author_profiles','0006_rubrics'])await db.executeMultiple(readFileSync('db/migrations/'+m+'.sql','utf8'));
+  for(const f of readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort())await db.executeMultiple(readFileSync('db/migrations/'+f,'utf8'));
   await db.execute("INSERT INTO users(id,login,email,password_hash) VALUES('w','w','w@example.invalid','x')");
   for(let i=1;i<=count;i++){
     const day=new Date(Date.UTC(2025,0,1)+i*86400000).toISOString();

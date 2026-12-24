@@ -21,7 +21,7 @@ const apply=(db,f)=>db.executeMultiple(readFileSync('db/migrations/'+f,'utf8'));
 async function fresh(t,{withNotices=true}={}){
  const dir=mkdtempSync(join(tmpdir(),'izna-notices-'));
  const db=createClient({url:'file:'+join(dir,'t.db')});t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
- for(const f of files)if(withNotices||f<LAST)await apply(db,f);
+ for(const f of files)if(withNotices||f<LAST||f==='0020_article_subtitle.sql')await apply(db,f);
  for(const [id,role] of [['u','user'],['v','user'],['m','moderator'],['a','admin'],['b','admin'],['s','superuser']])
   await db.execute({sql:'INSERT INTO users(id,login,email,password_hash,role) VALUES(?,?,?,?,?)',args:[id,id,id+'@example.org','x',role]});
  return db;

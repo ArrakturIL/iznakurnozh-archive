@@ -12,6 +12,7 @@ import {driveClient} from '../../scripts/backup/drive.mjs';
 import {assertSame,fingerprint} from '../../scripts/backup/copy-database.mjs';
 import {surplus} from '../../scripts/backup/retention.mjs';
 
+const LATEST=readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort().at(-1).replace('.sql','');
 const quiet=()=>{};
 const read=async(db,sql)=>(await db.execute(sql)).rows.map(r=>({...r}));
 function emptyDb(t){
@@ -86,7 +87,7 @@ test('a copy goes to Drive and comes back as the same database, without sessions
   assert.ok(!drive.copies()[0].data.includes('secret-session'));
   assert.doesNotMatch(log.join(),/chitatel|example\.org|Статья/);
 
-  assert.deepEqual(await check({drive:drive.client(),log:quiet}),{name:made.name,articles:5,photos:9,migration:'0019_purged_sources'});
+  assert.deepEqual(await check({drive:drive.client(),log:quiet}),{name:made.name,articles:5,photos:9,migration:LATEST});
 
   const target=emptyDb(t);
   await restore({target,drive:drive.client(),log:quiet});

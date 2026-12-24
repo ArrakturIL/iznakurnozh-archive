@@ -1,15 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {createClient} from '@libsql/client';
 import {countPublishedArchive, listPublishedArticles} from '../../src/server/public-articles.ts';
 
 test('home totals count the entire public archive, not the recent window or private rows', async t => {
   const db = createClient({url:'file::memory:'});
   t.after(() => db.close());
-  await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql','utf8'));
-  await db.executeMultiple(readFileSync('db/migrations/0006_rubrics.sql','utf8'));
-  await db.executeMultiple(readFileSync('db/migrations/0004_author_profiles.sql','utf8'));
+  for(const f of readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort())await db.executeMultiple(readFileSync('db/migrations/'+f,'utf8'));
   assert.deepEqual(await countPublishedArchive(db), {documents:0,authors:0});
   await db.execute("INSERT INTO users(id,login,email,password_hash) VALUES('writer','writer','writer@example.invalid','testhash')");
   await db.execute("INSERT INTO authors(id,display_name,linked_user_id) VALUES('linked','Writer','writer'),('separate','Writer',NULL)");
