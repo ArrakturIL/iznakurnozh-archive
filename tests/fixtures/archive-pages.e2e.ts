@@ -315,3 +315,67 @@ test('catalogue date and direction change result order and survive return',async
     await expect(cards.first()).toContainText('Пост из группы 2');
   }
 });
+
+test('authors: the side index always names the alphabet of the letters in view',async({page,browserName})=>{
+ test.skip(browserName!=='chromium');
+ const {createClient}=await import('@libsql/client');
+ const db=createClient({url:process.env.STAMP_TEST_DB!,timeout:5000});
+ const tag='authors-alphabet-fixture-';
+ const people=[...'АБВГКМНОПСТ'].map(l=>'Тест '+l+'ров').concat([...'ABCDEFGHKMOPT'].map(l=>'Test '+l+'rown'));
+ try{
+  await db.batch(people.flatMap((name,index)=>{
+   const id=tag+index;
+   return [
+    {sql:'INSERT INTO authors(id,display_name) VALUES(?,?)',args:[id,name]},
+    {sql:"INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,rights_status,status,rights_verified_at,rights_verified_by,published_at) VALUES(?,'stamp-user',?,?,?,'Текст','own','published','2026-01-01','stamp-user','2026-01-02')",args:[id,id,'Публикация '+name,name]},
+   ];
+  }),'write');
+  const index=page.getByRole('navigation',{name:'Алфавит участников'});
+  const russian=index.getByRole('group',{name:'Русские буквы'}),english=index.getByRole('group',{name:'Английские буквы'});
+  for(const [width,height] of [[375,667],[1280,800]]){
+   await page.setViewportSize({width,height});
+   await page.goto('/authors');
+   await expect(russian.getByRole('link',{name:'В',exact:true})).toBeVisible();
+   await expect(english.getByRole('link',{name:'B',exact:true})).toBeVisible();
+   // At any scroll position every letter fully in view belongs to the nearest mark above it.
+   const wrong=await index.evaluate(async rail=>{
+    const bad:string[]=[];
+    for(let top=0;top<=rail.scrollHeight-rail.clientHeight;top+=20){
+     rail.scrollTop=top;
+     const box=rail.getBoundingClientRect();
+     const marks=[...rail.querySelectorAll('.author-alphabet__mark')].map(el=>({text:el.textContent,y:el.getBoundingClientRect().top}));
+     for(const link of rail.querySelectorAll<HTMLElement>('[data-author-letter]')){
+      const letter=link.dataset.authorLetter!,r=link.getBoundingClientRect();
+      if(!/\p{L}/u.test(letter)||r.top<box.top||r.bottom>box.bottom)continue;
+      const mark=marks.filter(({y})=>y>=box.top-1&&y<=r.top+1).pop()?.text;
+      if(mark!==(/\p{Script=Cyrillic}/u.test(letter)?'Рус':'Eng'))bad.push(top+':'+letter+':'+mark);
+     }
+    }
+    return bad;
+   });
+   expect(wrong).toEqual([]);
+   // Deep in the list the «Наверх» button shares the corner with the rail and must not take its last letter.
+   await page.evaluate(()=>window.scrollTo({top:900,behavior:'instant'}));
+   await expect(page.locator('[data-back-to-top]')).toBeVisible();
+   expect(await index.evaluate(rail=>{
+    rail.scrollTop=rail.scrollHeight;
+    const last=[...rail.querySelectorAll('[data-author-letter]')].pop()!,r=last.getBoundingClientRect();
+    return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===last;
+   }),'last letter at '+width).toBe(true);
+   if(process.env.AUTHORS_INDEX_SHOTS)for(const theme of ['light','dark']){
+    await index.evaluate((rail,to)=>{
+     document.documentElement.dataset.theme=to;
+     rail.scrollTop=rail.querySelectorAll<HTMLElement>('.author-alphabet__group')[2].offsetTop-250;
+    },theme);
+    await page.screenshot({path:process.env.AUTHORS_INDEX_SHOTS+'/alphabet-'+width+'-'+theme+'.png',animations:'disabled',style:'.cat-intro,astro-dev-toolbar{visibility:hidden!important}'});
+   }
+   await english.getByRole('link',{name:'B',exact:true}).click();
+   await expect(page.locator('.author-grid > li:visible')).toHaveText([/Test Brown/]);
+   await expect(english.getByRole('link',{name:'B',exact:true})).toHaveAttribute('aria-current','true');
+   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+ }finally{
+  await db.batch([{sql:'DELETE FROM articles WHERE id LIKE ?',args:[tag+'%']},{sql:'DELETE FROM authors WHERE id LIKE ?',args:[tag+'%']}],'write');
+  db.close();
+ }
+});
