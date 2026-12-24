@@ -50,6 +50,10 @@ An OK given in one chat or to one agent does not carry over. Branches, PRs, CI, 
 - Same workflow, task `purge-test-account`: removes one disposable account whose login starts with `proverka-`, with everything it created. `check` rolls back and shows exact counts. Refuses if the account published, claimed or reviewed anything outside its own data. Owner OK per use.
 - Same workflow, task `purge-articles`: permanently deletes named articles (`<article id>=<Facebook post number>`, both must match) through the site's own `permanentlyDeleteArticle`. Owner OK per use.
 
+## Backup
+- `.github/workflows/backup.yml` + `scripts/backup/`, owner doc `docs/backup.md`. Nightly production copy to the owner's Google Drive; `restore` writes only to a new database. The dump holds personal data: never upload it as an artifact, cache or commit, never print rows (logs are public).
+- A new table is copied automatically. A table with only short-lived technical rows → add it to `TRANSIENT` in `copy-database.mjs`.
+
 ## Quotas
 - Vercel Hobby: 100 deployments / rolling 24 h, team-wide. Automatic Vercel deployments run only for `main`; branch previews are disabled. Verify UI locally or with CI e2e tests. Batch commits. Docs-only changes skip builds via `vercel.json` `ignoreCommand` (`scripts/check-change-scope.mjs`).
 - Vercel Hobby gives no API for bandwidth/function metrics (Observability query → 402). Runtime logs live 1 h; the site keeps its own capped error log (`server_errors`, migration 0012).
