@@ -1,4 +1,5 @@
 import {test,expect,type Page,type Locator,type APIRequestContext} from '@playwright/test';
+import {createClient} from '@libsql/client';
 const origin='https://localhost:4322',headers={origin};
 const cookie=(value:string)=>[{name:'__Host-izna_session',value,url:origin,secure:true,httpOnly:true}];
 const fields=(title:string)=>({title,author:'Автор проверки',rubricSlug:'history',body:'Текст для проверки шагов.',rightsStatus:'own'});
@@ -13,6 +14,17 @@ async function submitted(req:APIRequestContext,title:string){
   const draft=(await (await req.post('/api/articles',{headers,data:fields(title)})).json()).article;
   return (await (await req.post('/api/articles/'+draft.id+'/submit',{headers,data:{version:draft.version}})).json()).article as {id:string;version:number};
 }
+
+// The database is shared with the later browsers, which expect the test author to have no drafts.
+test.afterEach(async()=>{
+  const db=createClient({url:process.env.STAMP_TEST_DB!,timeout:5000});
+  const own="(SELECT id FROM articles WHERE attributed_author_name='Автор проверки')";
+  try{
+    await db.batch(["DELETE FROM article_edit_media WHERE edit_id IN (SELECT id FROM article_edits WHERE article_id IN "+own+")",
+      ...['article_edits','media_files','article_revisions','reviews','provenance','article_notice_reads'].map(table=>`DELETE FROM ${table} WHERE article_id IN ${own}`),
+      'DELETE FROM articles WHERE id IN '+own],'write');
+  }finally{db.close();}
+});
 
 test('the owner publishes a new text and then its edit with one button each',async({page,context})=>{
   test.setTimeout(90000);
