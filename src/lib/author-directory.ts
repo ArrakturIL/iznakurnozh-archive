@@ -25,6 +25,19 @@ export function authorInitial(name:string):string{
   return /^\p{L}$/u.test(first)?first:'#';
 }
 
+const alphabets=[
+  {mark:'Рус',name:'Русские буквы',script:/^\p{Script=Cyrillic}$/u},
+  {mark:'Eng',name:'Английские буквы',script:/^\p{Script=Latin}$/u},
+  {mark:'',name:'Другие знаки',script:/^/u},
+];
+/** Letters for the side index, one group per alphabet: А, В, С and A, B, C are drawn alike, so each group carries its mark. */
+export function authorLetterGroups(letters:readonly string[]):{mark:string;name:string;letters:string[]}[]{
+  const groups=alphabets.map(({mark,name})=>({mark,name,letters:[] as string[]}));
+  for(const letter of [...new Set(letters)].sort((a,b)=>Number(a==='#')-Number(b==='#')||a.localeCompare(b,'ru')))
+    groups[alphabets.findIndex(({script})=>script.test(letter))].letters.push(letter);
+  return groups.filter(group=>group.letters.length);
+}
+
 export function authorMatches(name:string,query:string,letter:string):boolean{
   if(letter&&authorInitial(name)!==letter)return false;
   const key=folded(name);

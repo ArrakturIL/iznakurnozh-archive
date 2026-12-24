@@ -29,7 +29,8 @@
 .authors-browse__count{color:var(--muted);font:var(--text-xs)/1.4 var(--f-mono);margin:0 0 var(--space-2)}
 .author-alphabet{
   position:sticky;inset-block-start:var(--space-3);display:grid;
-  max-block-size:calc(100svh - 2 * var(--space-3));overflow:auto;
+  /* The 44px «Наверх» button sits in the same corner: the rail ends above it. */
+  max-block-size:calc(100svh - var(--space-3) - 44px - var(--space-4) - var(--space-2));overflow:auto;scroll-padding-block-start:30px;
   scrollbar-width:thin;border:1px solid var(--line);border-radius:3px;background:var(--surface)
 }
 .author-alphabet__letter{
@@ -37,6 +38,13 @@
   font:700 14px/1 var(--f-mono);color:var(--ink);border-block-end:1px solid var(--line)
 }
 .author-alphabet__letter:last-child{border-block-end:0}
+.author-alphabet__group+.author-alphabet__group{border-block-start:2px solid var(--ink)}
+/* Stays on top while its own letters scroll by, so the alphabet is always named. */
+.author-alphabet__mark{
+  position:sticky;inset-block-start:0;display:grid;place-items:center;min-height:28px;
+  font:700 14px/1 var(--f-mono);color:var(--ink);border-block-end:1px solid var(--line);
+  background:color-mix(in srgb,var(--kraft) 30%,var(--surface))
+}
 .author-alphabet__letter[aria-current=true]{color:var(--bg);background:var(--ink)}
 .author-alphabet__letter:not([aria-current=true]):hover{color:var(--accent)}
 .author-alphabet__letter:focus-visible{outline:2px solid var(--color-focus);outline-offset:-3px}

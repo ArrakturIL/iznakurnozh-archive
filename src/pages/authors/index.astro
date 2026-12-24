@@ -1,6 +1,6 @@
 ---
 import {countLabel,publicationForms} from '../../lib/plural.ru';
-import {AUTHOR_QUERY_MAX,authorDirectoryHref,authorForms,authorInitial,authorMatches,authorQuery,registerGroup,registerGroups} from '../../lib/author-directory';
+import {AUTHOR_QUERY_MAX,authorDirectoryHref,authorForms,authorInitial,authorLetterGroups,authorMatches,authorQuery,registerGroup,registerGroups} from '../../lib/author-directory';
 import Field from '../../components/Field/Field.astro';
 import SegmentedControl from '../../components/SegmentedControl/SegmentedControl.astro';
 import Button from '../../components/Button/Button.astro';
@@ -23,8 +23,8 @@ const query=authorQuery(Astro.url.searchParams.get('q')??'');
 const group=registerGroup(Astro.url.searchParams.get('group'));
 const authors=cards.filter(card=>group==='all'||card.category===group);
 const groupOptions=registerGroups.map(({value,label})=>({value,label,href:authorDirectoryHref(query,'',value)}));
-const letters=[...new Set(authors.map(author=>authorInitial(author.name)))].sort((a,b)=>
-  a==='#'?1:b==='#'?-1:a.localeCompare(b,'ru'));
+const letterGroups=authorLetterGroups(authors.map(author=>authorInitial(author.name)));
+const letters=letterGroups.flatMap(group=>group.letters);
 const requested=Astro.url.searchParams.get('letter')?.toUpperCase()??'';
 const letter=letters.includes(requested)?requested:'';
 const visible=authors.filter(author=>authorMatches(author.name,query,letter)).length;
@@ -67,8 +67,12 @@ const visible=authors.filter(author=>authorMatches(author.name,query,letter)).le
       )}</ul>
       </div>
       <nav class="author-alphabet" aria-label="Алфавит участников">
-        {['',...letters].map(l=><a class="author-alphabet__letter" href={authorDirectoryHref(query,l,group)}
-          data-author-letter={l} aria-current={l===letter?'true':undefined}>{l||'Все'}</a>)}
+        {[{mark:'',name:'',letters:['']},...letterGroups].map(({mark,name,letters})=>
+        <div class="author-alphabet__group" role={name?'group':undefined} aria-label={name||undefined}>
+          {mark&&<span class="author-alphabet__mark" aria-hidden="true">{mark}</span>}
+          {letters.map(l=><a class="author-alphabet__letter" href={authorDirectoryHref(query,l,group)}
+            data-author-letter={l} aria-current={l===letter?'true':undefined}>{l||'Все'}</a>)}
+        </div>)}
       </nav>
       </div>
     </section>
