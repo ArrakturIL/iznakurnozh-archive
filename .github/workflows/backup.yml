@@ -1,0 +1,81 @@
+name: Backup to Google Drive
+
+# Nightly copy of the production database (texts, photos, accounts) to the owner's Google Drive.
+# The dump never leaves the runner except to Drive: no artifacts, no cache, no rows in logs (they are public).
+# How it works, setup and recovery: docs/backup.md
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'backup = make a copy now, check = test a copy from Drive, restore = put a copy into a NEW database'
+        required: true
+        type: choice
+        default: backup
+        options: [backup, check, restore]
+      name:
+        description: 'File name of the copy on Drive (check and restore; empty = the newest)'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TASK: ${{ inputs.task || 'backup' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund --no-save "@libsql/client@$(node -p "require('./package.json').dependencies['@libsql/client']")"
+      - name: Short-lived database access
+        if: env.TASK != 'check'
+        env:
+          TURSO_API_TOKEN: ${{ secrets.TURSO_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          SOURCE=iznakurnozh-archive
+          api() { curl --fail --silent --show-error --max-time 60 -H "Authorization: Bearer ${TURSO_API_TOKEN}" "$@"; }
+          ORG=""
+          for o in $(api https://api.turso.tech/v1/organizations | jq -r '.[].slug'); do
+            if api "https://api.turso.tech/v1/organizations/$o/databases/$SOURCE" > "$RUNNER_TEMP/db.json" 2>/dev/null; then ORG=$o; break; fi
+          done
+          [ -n "$ORG" ] || { echo "::error::database $SOURCE not found"; exit 1; }
+          if [ "$TASK" = restore ]; then
+            DB="iznakurnozh-restored-$(date -u +%Y%m%d-%H%M%S)"
+            GROUP=$(jq -r '.database.group // "default"' "$RUNNER_TEMP/db.json")
+            api -X POST -H 'Content-Type: application/json' -d "$(jq -n --arg n "$DB" --arg g "$GROUP" '{name:$n,group:$g}')" \
+              "https://api.turso.tech/v1/organizations/$ORG/databases" > /dev/null
+            api "https://api.turso.tech/v1/organizations/$ORG/databases/$DB" > "$RUNNER_TEMP/db.json"
+            ACCESS=full-access
+          else
+            DB=$SOURCE
+            ACCESS=read-only
+          fi
+          HOST=$(jq -r '.database.Hostname' "$RUNNER_TEMP/db.json")
+          TOKEN=$(api -X POST "https://api.turso.tech/v1/organizations/$ORG/databases/$DB/auth/tokens?expiration=60m&authorization=$ACCESS" | jq -r '.jwt')
+          [ -n "$TOKEN" ] && [ "$TOKEN" != null ] || { echo "::error::token not issued"; exit 1; }
+          echo "::add-mask::$TOKEN"
+          echo "BACKUP_DB_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          echo "BACKUP_DB_URL=libsql://$HOST" >> "$GITHUB_ENV"
+          echo "Database: $DB ($ACCESS)"
+      - name: Run
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          BACKUP_NAME: ${{ inputs.name }}
+        run: node scripts/backup/run.mjs "$TASK"
