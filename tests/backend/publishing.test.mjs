@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync,readFileSync,rmSync } from 'node:fs';
+import { mkdtempSync,readFileSync,readdirSync,rmSync } from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createClient} from '@libsql/client';
@@ -12,9 +12,7 @@ async function fixture(t){
   const dir=mkdtempSync(join(tmpdir(),'izna-publish-'));
   const db=createClient({url:'file:'+join(dir,'archive.sqlite')});
   t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
-  await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql','utf8'));
-  await db.executeMultiple(readFileSync('db/migrations/0006_rubrics.sql','utf8'));
-  await db.executeMultiple(readFileSync('db/migrations/0004_author_profiles.sql','utf8'));
+  for(const f of readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort())await db.executeMultiple(readFileSync('db/migrations/'+f,'utf8'));
   for(const [id,role] of [['owner','user'],['mod','moderator'],['admin','admin'],['super','superuser']]){
     await db.execute({sql:'INSERT INTO users(id,login,email,password_hash,role) VALUES (?,?,?,?,?)',
       args:[id,id,id+'@example.org','testhash',role]});

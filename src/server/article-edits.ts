@@ -15,7 +15,7 @@ export class EditConflict extends Error{constructor(message='Правка нед
 export interface ArticleEdit extends OwnArticle{editId:string;baseVersion:number;reason:string|null;originalStatus:string;originalVersion:number;}
 const project=(r:Row):ArticleEdit=>({
  id:String(r.article_id),editId:String(r.id),submitterId:String(r.created_by),baseVersion:Number(r.base_version),
- title:String(r.title),attributedAuthor:String(r.attributed_author_name),body:String(r.body),
+ title:String(r.title),subtitle:r.subtitle==null?null:String(r.subtitle),attributedAuthor:String(r.attributed_author_name),body:String(r.body),
  rubricSlug:r.rubric_slug==null?null:String(r.rubric_slug),sourceUrl:r.source_url==null?null:String(r.source_url),
  publishedAtSource:r.source_published_at==null?null:String(r.source_published_at),rightsStatus:r.rights_status as OwnArticle['rightsStatus'],
  status:String(r.status),version:Number(r.version),submittedAt:r.submitted_at==null?null:String(r.submitted_at),
@@ -59,7 +59,7 @@ export async function openEdit(db:Writer,userId:string,articleId:string):Promise
   let e=await getOpenEdit(tx,articleId);
   if(!e){
    const id=randomUUID();
-   await tx.execute({sql:"INSERT INTO article_edits(id,article_id,created_by,base_version,title,attributed_author_name,body,rubric_slug,source_url,source_published_at,rights_status) VALUES(?,?,?,?,?,?,?,?,?,?,?)",args:[id,articleId,userId,a.version,a.title,a.attributed_author_name,a.body,a.rubric_slug,a.source_url,a.source_published_at,a.rights_status]});
+   await tx.execute({sql:"INSERT INTO article_edits(id,article_id,created_by,base_version,title,subtitle,attributed_author_name,body,rubric_slug,source_url,source_published_at,rights_status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",args:[id,articleId,userId,a.version,a.title,a.subtitle,a.attributed_author_name,a.body,a.rubric_slug,a.source_url,a.source_published_at,a.rights_status]});
    await tx.execute({sql:"INSERT INTO article_edit_media(edit_id,media_id,alt,caption) SELECT ?,id,alt,caption FROM media_files WHERE article_id=? AND deleted_at IS NULL AND pending_edit_id IS NULL",args:[id,articleId]});
    await audit(tx,userId,articleId,'article.edit.opened');e=await getEditById(tx,id);
   }
@@ -86,7 +86,7 @@ export async function saveEdit(db:Writer,userId:string,articleId:string,version:
   const e=await requireOwnEdit(tx,userId,articleId);
   if(e.version!==version||e.editId!==editId)throw new EditConflict();
   const rubric=await validateRubric(tx,input.rubricSlug);
-  await tx.execute({sql:"UPDATE article_edits SET title=?,attributed_author_name=?,body=?,rubric_slug=?,source_url=?,source_published_at=?,rights_status=?,version=version+1,updated_at="+clock+" WHERE id=?",args:[data.title,data.author,data.body,rubric,data.sourceUrl,data.publishedAt,data.rightsStatus,e.editId]});
+  await tx.execute({sql:"UPDATE article_edits SET title=?,subtitle=?,attributed_author_name=?,body=?,rubric_slug=?,source_url=?,source_published_at=?,rights_status=?,version=version+1,updated_at="+clock+" WHERE id=?",args:[data.title,data.subtitle,data.author,data.body,rubric,data.sourceUrl,data.publishedAt,data.rightsStatus,e.editId]});
   const updated=await getEditById(tx,e.editId);if(!updated)throw new EditConflict();
   await tx.commit();return updated;
  }catch(e){await tx.rollback().catch(()=>{});throw e;}
@@ -148,8 +148,8 @@ export async function reviewEditIn(tx:Reader,actorId:string,editId:string,versio
   }
   const count=Number((await tx.execute({sql:"SELECT count(*) n FROM media_files WHERE article_id=? AND deleted_at IS NULL",args:[e.id]})).rows[0].n);
   if(count>MEDIA_MAX_ACTIVE)throw new ReviewValidationError('Не более 20 иллюстраций.');
-  await tx.execute({sql:"UPDATE articles SET title=?,author_id=CASE WHEN attributed_author_name=? THEN author_id ELSE NULL END,attributed_author_name=?,body=?,rubric_slug=?,source_url=?,source_published_at=?,rights_status=?,"+(rightsConfirmed?"rights_verified_at="+clock+",rights_verified_by=?,":"")+"version=version+1,edited_at="+clock+",updated_at="+clock+" WHERE id=?",args:[e.title,e.attributedAuthor,e.attributedAuthor,e.body,e.rubricSlug,e.sourceUrl,e.publishedAtSource,e.rightsStatus,...(rightsConfirmed?[actorId]:[]),e.id]});
-  await tx.execute({sql:"INSERT INTO article_revisions(id,article_id,version,editor_id,title,body,rubric_slug,edit_snapshot) VALUES(?,?,?,?,?,?,?,?)",args:[randomUUID(),e.id,e.baseVersion+1,actorId,e.title,e.body,e.rubricSlug,JSON.stringify({before:current,after:e,media:rows})]});
+  await tx.execute({sql:"UPDATE articles SET title=?,subtitle=?,author_id=CASE WHEN attributed_author_name=? THEN author_id ELSE NULL END,attributed_author_name=?,body=?,rubric_slug=?,source_url=?,source_published_at=?,rights_status=?,"+(rightsConfirmed?"rights_verified_at="+clock+",rights_verified_by=?,":"")+"version=version+1,edited_at="+clock+",updated_at="+clock+" WHERE id=?",args:[e.title,e.subtitle,e.attributedAuthor,e.attributedAuthor,e.body,e.rubricSlug,e.sourceUrl,e.publishedAtSource,e.rightsStatus,...(rightsConfirmed?[actorId]:[]),e.id]});
+  await tx.execute({sql:"INSERT INTO article_revisions(id,article_id,version,editor_id,title,subtitle,body,rubric_slug,edit_snapshot) VALUES(?,?,?,?,?,?,?,?,?)",args:[randomUUID(),e.id,e.baseVersion+1,actorId,e.title,e.subtitle,e.body,e.rubricSlug,JSON.stringify({before:current,after:e,media:rows})]});
  }
  if(action==='rejected')await discardMedia(tx,editId);
  const status=action==='take'?'under_review':action;

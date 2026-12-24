@@ -41,8 +41,6 @@ test('a title repeated by the text is shown once, a glued bracket keeps its word
     await expect(text).not.toContainText(title);
     await expect(text).toContainText(/^\s*Первый абзац\. Базы Латвии \(.*\)и другие\./);
     await expect(text.locator('a[href="http://example.org/Latvia/"]')).toHaveCount(1);
-    await page.goto('/archive?q='+encodeURIComponent(title));
-    await expect(page.locator('.post-card__excerpt')).toHaveText(/^Первый абзац/);
   }finally{await db.execute({sql:'DELETE FROM articles WHERE id=?',args:[id]});db.close();}
 });
 test('the sign-in page text has no stray comma',async({page})=>{

@@ -51,7 +51,7 @@ test('dashboard counts active work from database, without private contacts',asyn
 });
 test('review counters match the queue: own texts and edits count only for the superuser',async t=>{
   const db=await fixture(t);
-  for(const f of ['0006_rubrics','0009_media_seq','0010_article_edits'])await db.executeMultiple(readFileSync('db/migrations/'+f+'.sql','utf8'));
+  for(const f of ['0006_rubrics','0009_media_seq','0010_article_edits','0020_article_subtitle'])await db.executeMultiple(readFileSync('db/migrations/'+f+'.sql','utf8'));
   for(const who of ['m','s'])await db.execute({sql:"INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,status) VALUES(?,?,'T','A','B','own','submitted')",args:['own-'+who,who]});
   await db.execute("INSERT INTO article_edits(id,article_id,created_by,base_version,title,attributed_author_name,body,rights_status,status) VALUES('e','pub','m',1,'T','A','B','own','submitted')");
   for(const [id,role] of [['m','moderator'],['a','admin'],['s','superuser']]){

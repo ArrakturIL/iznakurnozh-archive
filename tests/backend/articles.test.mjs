@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync,readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createClient } from '@libsql/client';
@@ -25,9 +25,7 @@ async function fixture(t) {
   const dir = mkdtempSync(join(tmpdir(), 'izna-draft-'));
   const db = createClient({ url: 'file:' + join(dir, 'articles.sqlite') });
   t.after(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
-  await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql', 'utf8'));
-  await db.executeMultiple(readFileSync('db/migrations/0006_rubrics.sql', 'utf8'));
-  await db.executeMultiple(readFileSync('db/migrations/0007_media.sql','utf8'));
+  for(const f of readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort())await db.executeMultiple(readFileSync('db/migrations/'+f,'utf8'));
   for (const id of ['owner', 'other']) {
     await db.execute({
       sql: 'INSERT INTO users(id, login, email, password_hash) VALUES (?, ?, ?, ?)',

@@ -73,6 +73,7 @@ const askRights=!confirmed||!edit||rightsBasisChanged(confirmed,edit);
           <fieldset class="cabinet-editor__fields" disabled={!editable}>
           <div class="article-card">
             <Field fieldClass="article-card__wide" id="article-title" label="Заголовок" name="title" type="text" maxlength={250} value={article?.title??''} required/>
+            <Field fieldClass="article-card__wide" id="article-subtitle" label="Подзаголовок" name="subtitle" type="text" maxlength={250} value={article?.subtitle??''} optional/>
             <SelectField name="rubric" id="rubric" label="Рубрика" required>
                 <option value="">Выберите рубрику</option>
                 {rubrics.map(r => <option value={r.slug} selected={r.slug === article?.rubricSlug}>{r.label}</option>)}

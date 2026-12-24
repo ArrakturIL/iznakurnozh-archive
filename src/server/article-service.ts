@@ -7,6 +7,8 @@ import {validateMediaReferences} from './media-service.ts';
 export interface DraftInput {
   rubricSlug?: string | null;
   title: string;
+  /** Optional line under the title; empty means none. */
+  subtitle?: string | null;
   author: string;
   body: string;
   sourceUrl?: string | null;
@@ -19,6 +21,7 @@ export interface OwnArticle {
   id: string;
   submitterId: string;
   title: string;
+  subtitle: string | null;
   attributedAuthor: string;
   body: string;
   sourceUrl: string | null;
@@ -32,6 +35,8 @@ export interface OwnArticle {
   changeRequestComment: string | null;
 }
 
+/** Longest title and longest subtitle, in characters. */
+export const ARTICLE_TITLE_MAX = 250;
 /** Longest text of an article, in characters. */
 export const ARTICLE_BODY_MAX = 200_000;
 /** JSON request with such a text: Cyrillic takes two bytes, rarer signs three, line breaks and quotes are escaped. */
@@ -49,6 +54,16 @@ function boundedText(value: unknown, min: number, max: number): string {
   const text = value.trim().normalize('NFC');
   if (text.length < min || text.length > max || text.includes('\0')) throw new ArticleValidationError();
   return text;
+}
+
+/** One line of plain text; nothing or only spaces means the article has no subtitle. */
+function validateSubtitle(value: unknown): string | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== 'string') throw new ArticleValidationError();
+  const text = value.replace(/\s+/gu, ' ').trim().normalize('NFC');
+  if (text.length > ARTICLE_TITLE_MAX) throw new ArticleValidationError(`Подзаголовок длиннее ${ARTICLE_TITLE_MAX} знаков.`);
+  if (text.includes('\0')) throw new ArticleValidationError();
+  return text || null;
 }
 
 function validateOptionalDate(value: unknown): string | null {
@@ -73,7 +88,8 @@ export function validateDraft(input: DraftInput) {
   if (!input || typeof input !== 'object') throw new ArticleValidationError();
   if (!['own', 'permission', 'review'].includes(input.rightsStatus)) throw new ArticleValidationError('Укажи основание для публикации.');
   return {
-    title: boundedText(input.title, 1, 250),
+    title: boundedText(input.title, 1, ARTICLE_TITLE_MAX),
+    subtitle: validateSubtitle(input.subtitle),
     author: boundedText(input.author, 1, 150),
     body: boundedText(input.body, 1, ARTICLE_BODY_MAX),
     sourceUrl: validateOptionalUrl(input.sourceUrl),
@@ -96,6 +112,7 @@ function mapArticle(row: Row): OwnArticle {
     rubricSlug: row.rubric_slug == null ? null : String(row.rubric_slug),
     submitterId: String(row.submitter_id),
     title: String(row.title),
+    subtitle: row.subtitle == null ? null : String(row.subtitle),
     attributedAuthor: String(row.attributed_author_name),
     body: String(row.body),
     sourceUrl: row.source_url === null ? null : String(row.source_url),
@@ -109,7 +126,7 @@ function mapArticle(row: Row): OwnArticle {
     changeRequestComment: row.status === 'changes_requested' && row.change_request_comment !== null ? String(row.change_request_comment) : null,
   };
 }
-const FIELDS = `rubric_slug, id, submitter_id, title, attributed_author_name, body, source_url,
+const FIELDS = `rubric_slug, id, submitter_id, title, subtitle, attributed_author_name, body, source_url,
                 source_published_at, rights_status, status, version, submitted_at, published_at, updated_at,
                 (SELECT reason FROM reviews WHERE article_id = articles.id
                   AND decision = 'changes_requested' ORDER BY created_at DESC, id DESC LIMIT 1) AS change_request_comment`;
@@ -119,10 +136,10 @@ export async function createDraft(db: Pick<Client, 'execute'>, userId: string, i
   const rubric = await validateRubric(db, input.rubricSlug);
   const id = randomUUID();
   await db.execute({
-    sql: `INSERT INTO articles(id, submitter_id, title, attributed_author_name,
+    sql: `INSERT INTO articles(id, submitter_id, title, subtitle, attributed_author_name,
          body, source_url, source_published_at, rights_status, rubric_slug)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    args: [id, userId, data.title, data.author, data.body,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    args: [id, userId, data.title, data.subtitle, data.author, data.body,
       data.sourceUrl, data.publishedAt, data.rightsStatus, rubric],
   });
   const result = await getOwnArticle(db, userId, id);
@@ -162,19 +179,19 @@ export async function updateDraft(
   try {
     const rubric = await validateRubric(tx, input.rubricSlug);
     const result = await tx.execute({
-      sql: `UPDATE articles SET title = ?, attributed_author_name = ?, body = ?,
+      sql: `UPDATE articles SET title = ?, subtitle = ?, attributed_author_name = ?, body = ?,
         source_url = ?, source_published_at = ?, rights_status = ?, rubric_slug = ?, version = version + 1,
         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')
         WHERE id = ? AND submitter_id = ? AND version = ?
         AND status IN ('draft','changes_requested')`,
-      args: [data.title, data.author, data.body, data.sourceUrl, data.publishedAt,
+      args: [data.title, data.subtitle, data.author, data.body, data.sourceUrl, data.publishedAt,
         data.rightsStatus, rubric, id, userId, version],
     });
     if (result.rowsAffected !== 1) throw new DraftNotEditableError();
     await tx.execute({
-      sql: `INSERT INTO article_revisions(id, article_id, version, editor_id, title, body, rubric_slug)
-        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      args: [randomUUID(), id, version + 1, userId, data.title, data.body, rubric],
+      sql: `INSERT INTO article_revisions(id, article_id, version, editor_id, title, subtitle, body, rubric_slug)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [randomUUID(), id, version + 1, userId, data.title, data.subtitle, data.body, rubric],
     });
     await tx.commit();
   } catch (error) {

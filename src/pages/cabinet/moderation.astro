@@ -70,6 +70,7 @@ const done = Astro.url.searchParams.get('done');
           {stale&&<p class="account-note">Исходная версия изменилась. Правку нельзя одобрить; верни её автору или отклони.</p>}
           {selected.edit&&<p class="account-note">Правка опубликованного{selected.edit.originalStatus!=='published'?' · Заморожена':''}</p>}
           <h2 id="review-title">{selected.title}</h2>
+          {selected.subtitle&&<p>{selected.subtitle}</p>}
           <p class="account-note">Автор: {selected.attributedAuthor}</p>
           {selected.sourceUrl && <p><TextLink href={selected.sourceUrl} target="_blank" rel="noopener noreferrer">Открыть источник</TextLink></p>}
           <p><StatusChip status={selected.status}/> · {selected.rightsStatus==='own'?'Заявлено авторство':selected.rightsStatus==='permission'?'Заявлено разрешение':'Права требуют проверки'}</p>

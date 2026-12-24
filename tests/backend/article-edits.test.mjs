@@ -23,6 +23,7 @@ function fixture(t,seeded=false){
  assert.deepEqual(sqlite.prepare('SELECT id,article_id,sha256,seq,alt,caption,data,deleted_at FROM media_files').all(),beforeMedia);
  assert.equal(sqlite.prepare('SELECT count(*) n FROM article_edits').get().n,0);
  assert.equal(sqlite.prepare("SELECT count(*) n FROM schema_migrations WHERE version='0010_article_edits'").get().n,1);
+ for(const name of readdirSync('db/migrations').filter(n=>n>'0010_article_edits.sql~').sort())sqlite.exec(readFileSync('db/migrations/'+name,'utf8'));
  return {db,sqlite};
 }
 function webp(variant=0){const b=Buffer.alloc(28);b.write('RIFF',0);b.writeUInt32LE(20,4);b.write('WEBPVP8L',8);b.writeUInt32LE(8,16);b[20]=0x2f;b.writeUInt32LE(31|(23<<14),21);b.writeUInt16LE(variant,25);return b;}
@@ -37,7 +38,7 @@ for(const seeded of [false,true])test('published edit privacy, lifecycle, atomic
  const before=await getPublishedArticle(db,id);
  await assert.rejects(openEdit(db,'other',id),EditConflict);
  let e=await openEdit(db,'writer',id);assert.equal((await openEdit(db,'writer',id)).editId,e.editId);
- assert.throws(()=>sqlite.exec("INSERT INTO article_edits SELECT 'duplicate',article_id,created_by,base_version,version,title,attributed_author_name,body,rubric_slug,source_url,source_published_at,rights_status,status,reason,submitted_at,created_at,updated_at,decided_at,decided_by FROM article_edits"),/UNIQUE/);
+ assert.throws(()=>sqlite.exec("INSERT INTO article_edits(id,article_id,created_by,base_version,version,title,attributed_author_name,body,rubric_slug,source_url,source_published_at,rights_status,status,reason,submitted_at,created_at,updated_at,decided_at,decided_by) SELECT 'duplicate',article_id,created_by,base_version,version,title,attributed_author_name,body,rubric_slug,source_url,source_published_at,rights_status,status,reason,submitted_at,created_at,updated_at,decided_at,decided_by FROM article_edits"),/UNIQUE/);
  await assert.rejects(saveEdit(db,'writer',id,1,{...fields,title:'Wrong'},'stale-edit'),EditConflict);
  await deleteMedia(db,'writer',id,media[0].id,e.editId);
  await updateMedia(db,'writer',id,media[1].id,'new alt','new caption',e.editId);

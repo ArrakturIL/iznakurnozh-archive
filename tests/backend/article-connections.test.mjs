@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import {createClient} from '@libsql/client';
 import {partMark,seriesNeighbours} from '../../src/lib/article-series.ts';
 import {groupPostId} from '../../src/lib/group-post.ts';
@@ -78,7 +78,7 @@ const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const post=n=>'https://www.facebook.com/groups/iznakurnozh/permalink/'+n+'/';
 test('connections come from public articles only and follow the current state of the archive',async t=>{
  const db=createClient({url:'file::memory:'});t.after(()=>db.close());
- for(const m of ['0001_initial','0004_author_profiles','0006_rubrics'])await db.executeMultiple(readFileSync('db/migrations/'+m+'.sql','utf8'));
+ for(const f of readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort())await db.executeMultiple(readFileSync('db/migrations/'+f,'utf8'));
  await db.execute("INSERT INTO users(id,login,email,password_hash) VALUES('w','w','w@example.invalid','x')");
  await db.execute("INSERT INTO authors(id,display_name) VALUES('card','Пиява'),('claimed','Другая подпись')");
  const add=(n,title,{author='Пиява',card='card',source=null,status='published'}={})=>db.execute({sql:`INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,source_url,rights_status,status,rights_verified_at,rights_verified_by,published_at)

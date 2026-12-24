@@ -33,16 +33,16 @@ export function validReason(action: ReviewAction, reason: unknown): reason is st
 
 export async function listReviewQueue(
   db: Pick<Client, 'execute'>, actor: PublicAccount,
-): Promise<{ id: string; title: string; body: string; sourceUrl: string | null; attributedAuthor: string; status: string; version: number; rightsStatus: string; submittedAt: string | null; submitterId: string }[]> {
+): Promise<{ id: string; title: string; subtitle: string | null; body: string; sourceUrl: string | null; attributedAuthor: string; status: string; version: number; rightsStatus: string; submittedAt: string | null; submitterId: string }[]> {
   if (!can(actor.role, 'article:review')) throw new ReviewDenied();
   const result = await db.execute({
-    sql: `SELECT id, title, body, source_url, attributed_author_name, status, version, rights_status, submitted_at, submitter_id
+    sql: `SELECT id, title, subtitle, body, source_url, attributed_author_name, status, version, rights_status, submitted_at, submitter_id
           FROM articles WHERE status IN ('submitted','under_review') AND (? = 'superuser' OR submitter_id != ?)
           ORDER BY submitted_at ASC, id ASC LIMIT 100`,
     args: [actor.role, actor.id],
   });
   return result.rows.map(row => ({
-    id: String(row.id), title: String(row.title), body: String(row.body),
+    id: String(row.id), title: String(row.title), subtitle: row.subtitle == null ? null : String(row.subtitle), body: String(row.body),
     sourceUrl: row.source_url === null ? null : String(row.source_url), attributedAuthor: String(row.attributed_author_name),
     status: String(row.status), version: Number(row.version),
     rightsStatus: String(row.rights_status), submitterId: String(row.submitter_id),

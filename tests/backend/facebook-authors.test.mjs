@@ -13,7 +13,7 @@ import {canonicalFacebookProfile,listClaimedPublications,getClaimsOverview,count
 function fresh(t,{upTo}={}){
  const s=new DatabaseSync(':memory:');t.after(()=>s.close());
  s.exec('PRAGMA foreign_keys=ON');
- for(const f of readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort())if(!upTo||f<=upTo)s.exec(readFileSync('db/migrations/'+f,'utf8'));
+ for(const f of readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort())if(!upTo||f<=upTo||f==='0020_article_subtitle.sql')s.exec(readFileSync('db/migrations/'+f,'utf8'));
  const db={async execute(stmt){const {sql,args=[]}=typeof stmt==='string'?{sql:stmt}:stmt;const q=s.prepare(sql);return q.columns().length?{rows:q.all(...args),rowsAffected:0}:{rows:[],rowsAffected:q.run(...args).changes};},
   async transaction(){s.exec('BEGIN IMMEDIATE');return{execute:db.execute,commit:async()=>s.exec('COMMIT'),rollback:async()=>s.exec('ROLLBACK')};}};
  s.exec("INSERT INTO users(id,login,email,password_hash,role) VALUES('owner','nemo','o@example.org','x','superuser'),('mod','mod','m@example.org','x','admin'),('olga','olga','ol@example.org','x','user'),('copycat','copycat','c@example.org','x','user')");
