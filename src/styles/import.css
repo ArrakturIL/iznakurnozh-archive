@@ -45,6 +45,7 @@
 .import-row--error .import-row__verdict{background:color-mix(in srgb,var(--accent) 18%,var(--surface))}
 .import-row__main{display:grid;gap:2px;min-width:0}
 .import-row__title{font:600 16px/1.35 var(--f-body)}
+.import-row__subtitle{font:400 15px/1.35 var(--f-body)}
 .import-row__meta,.import-row__line{font:var(--text-xs)/1.5 var(--f-mono);color:var(--muted)}
 .import-row__line{white-space:nowrap}
 .import-row__notes{margin:0;padding:0 0 0 18px;display:grid;gap:3px;font-size:14px;line-height:1.45;color:var(--muted)}

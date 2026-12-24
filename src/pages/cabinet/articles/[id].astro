@@ -80,6 +80,7 @@ const date=(value:string)=>new Date(value).toLocaleString('ru-RU',{day:'2-digit'
      {isAuthor&&['draft','changes_requested'].includes(article.status)&&events.some(e=>e.eventType==='article.imported')&&<p class="account-note account-note--important" role="status" data-imported-note>Черновик создан импортом. Перед отправкой сверь текст с оригиналом по ссылке, проверь заголовок и выбери рубрику. Пометки импорта — в истории ниже.</p>}
      {article.status==='rejected'&&<p class="account-note" role="status">Редакция отклонила публикацию. Ты можешь оспорить решение.</p>}
      <section class="account-panel">
+       {article.subtitle&&<p>Подзаголовок: {article.subtitle}</p>}
        <p>Автор: {article.attributedAuthor}</p>
        {article.sourceUrl&&<p><a href={article.sourceUrl} target="_blank" rel="noopener noreferrer">Оригинальный источник</a></p>}
        {account && can(account.role,'article:review') && (isOwner || !isAuthor) && ['submitted','under_review','published'].includes(article.status) &&

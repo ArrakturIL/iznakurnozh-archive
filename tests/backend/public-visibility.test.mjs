@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,readFileSync,readdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createClient} from '@libsql/client';
@@ -14,9 +14,7 @@ test('hidden, removed and unverified texts never appear in article, search, auth
  const dir=mkdtempSync(join(tmpdir(),'izna-public-'));
  const db=createClient({url:'file:'+join(dir,'public.sqlite')});
  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
- await db.executeMultiple(readFileSync('db/migrations/0001_initial.sql','utf8'));
- await db.executeMultiple(readFileSync('db/migrations/0006_rubrics.sql','utf8'));
-  await db.executeMultiple(readFileSync('db/migrations/0004_author_profiles.sql','utf8'));
+ for(const f of readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort())await db.executeMultiple(readFileSync('db/migrations/'+f,'utf8'));
  for(const [id,role] of [['writer','user'],['editor','admin']])
    await db.execute({sql:'INSERT INTO users(id,login,email,password_hash,role) VALUES(?,?,?,?,?)',args:[id,id,id+'@example.org','testhash',role]});
  const kinds=['published','hidden','removed','draft','under_review'];
@@ -58,7 +56,7 @@ test('sitemap lists every published article, however many there are',async t=>{
  const dir=mkdtempSync(join(tmpdir(),'izna-sitemap-'));
  const db=createClient({url:'file:'+join(dir,'public.sqlite')});
  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
- for(const m of ['0001_initial','0004_author_profiles','0006_rubrics'])await db.executeMultiple(readFileSync('db/migrations/'+m+'.sql','utf8'));
+ for(const f of readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort())await db.executeMultiple(readFileSync('db/migrations/'+f,'utf8'));
  await db.execute("INSERT INTO users(id,login,email,password_hash) VALUES('writer','writer','writer@example.org','testhash')");
  const id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
  await db.batch(Array.from({length:250},(_,i)=>({
@@ -76,7 +74,7 @@ test('search folds Cyrillic case in titles, bodies and authors and treats glob c
  const dir=mkdtempSync(join(tmpdir(),'izna-cyrillic-'));
  const db=createClient({url:'file:'+join(dir,'public.sqlite')});
  t.after(()=>{db.close();rmSync(dir,{recursive:true,force:true});});
- for (const name of ['0001_initial','0004_author_profiles','0006_rubrics']) await db.executeMultiple(readFileSync('db/migrations/'+name+'.sql','utf8'));
+ for(const f of readdirSync('db/migrations').filter(f=>f.endsWith('.sql')).sort())await db.executeMultiple(readFileSync('db/migrations/'+f,'utf8'));
  await db.execute("INSERT INTO users(id,login,email,password_hash) VALUES('writer','writer','writer@example.org','testhash')");
  await db.execute(`INSERT INTO articles(id,submitter_id,title,attributed_author_name,body,rights_status,rights_verified_by,rights_verified_at,published_at,status,rubric_slug)
   VALUES('00000000-0000-4000-8000-000000000001','writer','Ёж и CHaT','СтЕпАн','ПеРеКрЁсТоК [*?]','own','writer','2026-11-01','2026-11-01','published','history'),

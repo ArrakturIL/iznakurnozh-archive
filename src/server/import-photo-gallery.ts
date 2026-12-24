@@ -65,8 +65,8 @@ export async function replaceImportedGallery(db:Writer,actorId:string,articleId:
   const update=await tx.execute({sql:"UPDATE articles SET body=?,version=version+1,edited_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND version=? AND status='published'",
    args:[body,articleId,post.version]});
   if(update.rowsAffected!==1)throw new ImportError(409,'Материал изменился. Фото не изменены.');
-  await tx.execute({sql:'INSERT INTO article_revisions(id,article_id,version,editor_id,title,body,rubric_slug) VALUES(?,?,?,?,?,?,?)',
-   args:[randomUUID(),articleId,post.version+1,actorId,post.title,body,post.rubricSlug]});
+  await tx.execute({sql:'INSERT INTO article_revisions(id,article_id,version,editor_id,title,subtitle,body,rubric_slug) VALUES(?,?,?,?,?,?,?,?)',
+   args:[randomUUID(),articleId,post.version+1,actorId,post.title,post.subtitle,body,post.rubricSlug]});
   await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'article.import_gallery_replaced','article',?,?)",
    args:[randomUUID(),actorId,articleId,`Фото по исправленной выгрузке: ${active.length} → ${next.length}.`]});
   await tx.commit();

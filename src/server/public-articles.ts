@@ -7,6 +7,7 @@ export interface PublishedArticle {
   rubricLabel: string;
   id: string;
   title: string;
+  subtitle: string | null;
   author: string;
   body: string;
   sourceUrl: string | null;
@@ -20,7 +21,7 @@ export interface ArticleCover { sha: string; width: number; height: number; alt:
 const authorName = "CASE WHEN au.linked_user_id IS NOT NULL AND u.status='active' " +
   "AND p.hidden_by_staff_at IS NULL THEN coalesce(nullif(p.display_name,''),u.login) " +
   "ELSE a.attributed_author_name END";
-const columns = 'a.rubric_slug, r.label AS rubric_label, a.id AS id,a.title AS title,' + authorName + ' AS attributed_author_name,' +
+const columns = 'a.rubric_slug, r.label AS rubric_label, a.id AS id,a.title AS title,a.subtitle AS subtitle,' + authorName + ' AS attributed_author_name,' +
   'a.body AS body,a.source_url AS source_url,a.source_published_at AS source_published_at,a.published_at AS published_at';
 const source = ' FROM articles a LEFT JOIN rubrics r ON r.slug=a.rubric_slug LEFT JOIN authors au ON au.id=a.author_id ' +
   'LEFT JOIN users u ON u.id=au.linked_user_id ' +
@@ -33,6 +34,7 @@ function project(row: Record<string, unknown>): PublishedArticle {
     rubricSlug: row.rubric_slug == null ? null : String(row.rubric_slug),
     rubricLabel: String(row.rubric_label ?? 'Без рубрики'),
     id: String(row.id), title: String(row.title),
+    subtitle: row.subtitle == null ? null : String(row.subtitle),
     author: String(row.attributed_author_name), body: String(row.body),
     sourceUrl: row.source_url === null ? null : String(row.source_url),
     sourcePublishedAt: row.source_published_at === null ? null : String(row.source_published_at),
@@ -106,8 +108,8 @@ function searchWhere(options: SearchOptions): {where: string; args: string[]} {
       }
       return character === '*' || character === '?' || character === '[' ? '[' + character + ']' : character;
     }).join('') + '*';
-    where += ' AND (a.title GLOB ? OR a.body GLOB ? OR (' + authorName + ') GLOB ?)';
-    args.push(pattern,pattern,pattern);
+    where += ' AND (a.title GLOB ? OR a.subtitle GLOB ? OR a.body GLOB ? OR (' + authorName + ') GLOB ?)';
+    args.push(pattern,pattern,pattern,pattern);
   }
   if (year) {
     where += ' AND substr(coalesce(a.source_published_at,a.published_at),1,4)=?';

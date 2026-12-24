@@ -47,6 +47,7 @@ function fixture(t,seeded=false){
   }
   assert.equal(sqlite.prepare("SELECT count(*) n FROM schema_migrations WHERE version='0009_media_seq'").get().n,1);
   sqlite.exec(readFileSync('db/migrations/0010_article_edits.sql','utf8'));
+  for(const name of readdirSync('db/migrations').filter(n=>n>'0010_article_edits.sql~').sort())sqlite.exec(readFileSync('db/migrations/'+name,'utf8'));
   return {db,sqlite,queries};
 }
 const fields={title:'Test article',body:'Text',author:'Writer',rubricSlug:'history',rightsStatus:'own'};

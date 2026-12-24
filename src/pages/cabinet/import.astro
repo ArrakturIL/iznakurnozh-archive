@@ -24,7 +24,7 @@ try{if(authEnabled()){account=await getActiveAccount(database(),sessionCookieVal
 const allowed=!!account&&can(account.role,'article:import');
 const waiting=imported.filter(a=>['draft','changes_requested'].includes(a.status)).map(a=>a.id);
 if(unavailable)Astro.response.status=503;else if(!allowed)Astro.response.status=403;
-const example='{"n": 1, "title": "Заголовок", "title_generated": false, "author": "Имя Фамилия", "author_url": "https://www.facebook.com/…", "body": "Первый абзац.\\n\\nВторой абзац.", "source_url": "https://www.facebook.com/groups/…/posts/…", "source_published_at": "2017-03-14", "rubric_slug": null, "media": "нет", "complete": true, "note": null}';
+const example='{"n": 1, "title": "Заголовок", "title_generated": false, "subtitle": null, "author": "Имя Фамилия", "author_url": "https://www.facebook.com/…", "body": "Первый абзац.\\n\\nВторой абзац.", "source_url": "https://www.facebook.com/groups/…/posts/…", "source_published_at": "2017-03-14", "rubric_slug": null, "media": "нет", "complete": true, "note": null}';
 ---
 <CabinetLayout account={account} clientNavigation={!allowed} title="Импорт — Изнакурнож">
 <div class="account-shell account-shell--stack">
@@ -234,6 +234,7 @@ function bind(){
   top.append(el('span',replacing?'Фото заменятся':verdict[r.action],'import-row__verdict'));
   const main=el('div',undefined,'import-row__main');
   main.append(el('strong',r.title||'Без заголовка','import-row__title'));
+  if(r.subtitle)main.append(el('span',r.subtitle,'import-row__subtitle'));
   const meta=[r.author||'автор не указан',r.publishedAt??'без даты',r.rubricLabel??'без рубрики'];
   if(rp?.photos.length)meta.push('фото: '+rp.photos.length);
   main.append(el('span',meta.join(' · '),'import-row__meta'));

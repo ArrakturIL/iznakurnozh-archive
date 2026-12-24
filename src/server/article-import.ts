@@ -2,7 +2,7 @@
 import {randomUUID} from 'node:crypto';
 import type {Client} from '@libsql/client';
 import {can,isRole} from './roles.ts';
-import {ArticleValidationError,IMPORTED_ARTICLE,validateDraft,validateRubric} from './article-service.ts';
+import {ArticleValidationError,ARTICLE_TITLE_MAX,IMPORTED_ARTICLE,validateDraft,validateRubric} from './article-service.ts';
 import {listPublishedMedia,uploadMedia,validateMediaReferences} from './media-service.ts';
 import {MediaError} from './webp.ts';
 import {archiveAuthorAliasesReady,archiveCardForProfile,canonicalFacebookProfile,facebookAuthorsReady} from './facebook-authors.ts';
@@ -21,7 +21,7 @@ export const IMPORT_MAX_BYTES=2_000_000;
 export const IMPORT_MAX_ITEMS=200;
 export const IMPORT_TITLE_FROM_BODY_MAX=120;
 export const IMPORT_NOTE_MAX=500;
-const KNOWN_FIELDS=new Set(['n','title','title_generated','author','author_url','body','source_url','source_published_at','rubric_slug','media','complete','note','images']);
+const KNOWN_FIELDS=new Set(['n','title','title_generated','subtitle','author','author_url','body','source_url','source_published_at','rubric_slug','media','complete','note','images']);
 const RIGHTS=new Set(['own','permission','review']);
 const MEDIA_LINE=/^\[\[рис[.:]/u;
 export const IMPORT_IMAGES_MAX_NAMES=500;
@@ -82,7 +82,7 @@ export function parseImportText(text:string):ParseResult{
 
 export interface ImportRow{
   line:number;n:number|null;
-  title:string;titleGenerated:boolean;author:string;authorUrl:string|null;body:string;
+  title:string;titleGenerated:boolean;subtitle:string|null;author:string;authorUrl:string|null;body:string;
   sourceUrl:string|null;publishedAt:string|null;rubricSlug:string|null;rubricLabel:string|null;
   media:string|null;complete:boolean|null;note:string|null;
   images:{file:string|null;caption:string|null}[];
@@ -150,7 +150,7 @@ function parseDate(v:unknown,warnings:string[]):string|null{
 /** Validates one record. Problems that make a draft impossible are errors; the rest are warnings to check by hand. */
 function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):ImportRow{
   const errors:string[]=[],warnings:string[]=[];
-  const row:ImportRow={line,n:null,title:'',titleGenerated:false,author:'',authorUrl:null,body:'',sourceUrl:null,publishedAt:null,rubricSlug:null,rubricLabel:null,media:null,complete:null,note:null,images:[],errors,warnings,duplicate:null,purged:null,changes:[],action:'error'};
+  const row:ImportRow={line,n:null,title:'',titleGenerated:false,subtitle:null,author:'',authorUrl:null,body:'',sourceUrl:null,publishedAt:null,rubricSlug:null,rubricLabel:null,media:null,complete:null,note:null,images:[],errors,warnings,duplicate:null,purged:null,changes:[],action:'error'};
   if(!value||typeof value!=='object'||Array.isArray(value)){errors.push('Запись должна быть объектом { … }.');return row;}
   const r=value as Record<string,unknown>;
   let tags:string[]=[];
@@ -180,6 +180,11 @@ function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):Impor
   if(title)row.title=title;
   else if(row.body){row.title=titleFromBody(row.body);row.titleGenerated=true;}
   if(row.titleGenerated)warnings.push('Заголовок взят из первой фразы — придумай настоящий.');
+  if(r.subtitle!==undefined&&r.subtitle!==null){
+    const subtitle=str(r.subtitle);
+    if(subtitle===null)warnings.push('Подзаголовок (поле subtitle) должен быть строкой — не сохранён.');
+    else row.subtitle=plainMentions(subtitle).replace(/\s+/g,' ').trim()||null;
+  }
   if(r.source_url===undefined||r.source_url===null||r.source_url===''){warnings.push('Нет ссылки на оригинал: сверить и поймать повтор будет нечем.');}
   else{
     const raw=str(r.source_url)?.trim()??'';
@@ -238,9 +243,9 @@ function checkRecord(value:unknown,line:number,rubrics:Map<string,string>):Impor
   }
   if(row.body&&row.body.split('\n').some(l=>MEDIA_LINE.test(l.trim())))warnings.push('В тексте есть строка вида [[рис…]] — сайт примет её за иллюстрацию; поправь в черновике.');
   if(!errors.length){
-    try{validateDraft({title:row.title,author:row.author,body:row.body,sourceUrl:row.sourceUrl,publishedAt:row.publishedAt,rightsStatus:'review'});}
+    try{validateDraft({title:row.title,subtitle:row.subtitle,author:row.author,body:row.body,sourceUrl:row.sourceUrl,publishedAt:row.publishedAt,rightsStatus:'review'});}
     catch(e){errors.push(e instanceof ArticleValidationError&&e.message!=='Проверь поля публикации.'?e.message:
-      row.title.length>250?'Заголовок длиннее 250 знаков.':row.author.length>150?'Имя автора длиннее 150 знаков.':row.body.length>200_000?'Текст длиннее 200 000 знаков.':'Поля не прошли проверку.');}
+      row.title.length>ARTICLE_TITLE_MAX?`Заголовок длиннее ${ARTICLE_TITLE_MAX} знаков.`:row.author.length>150?'Имя автора длиннее 150 знаков.':row.body.length>200_000?'Текст длиннее 200 000 знаков.':'Поля не прошли проверку.');}
   }
   row.action=errors.length?'error':'create';
   return row;
@@ -252,15 +257,15 @@ export async function requireImporter(db:Reader,actorId:string){
   if(!isRole(role)||!can(role,'article:import'))throw new ImportError(403,'Недостаточно прав.');
 }
 
-interface ExistingPost{submitterId:string;id:string;title:string;status:string;body:string;author:string;publishedAt:string|null;rubricSlug:string|null;version:number;imported:boolean;editedOnSite:boolean}
+interface ExistingPost{submitterId:string;id:string;title:string;subtitle:string|null;status:string;body:string;author:string;publishedAt:string|null;rubricSlug:string|null;version:number;imported:boolean;editedOnSite:boolean}
 const OPEN_EDIT="('draft','submitted','under_review','changes_requested')";
 async function existingPost(db:Reader,id:string):Promise<ExistingPost|null>{
-  const a=(await db.execute({sql:`SELECT id,submitter_id,title,status,body,attributed_author_name,source_published_at,rubric_slug,version,
+  const a=(await db.execute({sql:`SELECT id,submitter_id,title,subtitle,status,body,attributed_author_name,source_published_at,rubric_slug,version,
     ${IMPORTED_ARTICLE} AS imported,
     (EXISTS(SELECT 1 FROM article_revisions r WHERE r.article_id=articles.id AND r.editor_id<>articles.submitter_id)
      OR EXISTS(SELECT 1 FROM article_edits e WHERE e.article_id=articles.id AND e.status IN ${OPEN_EDIT})) AS edited
     FROM articles WHERE id=?`,args:[id]})).rows[0];
-  return a?{submitterId:String(a.submitter_id),id:String(a.id),title:String(a.title),status:String(a.status),body:String(a.body),author:String(a.attributed_author_name),
+  return a?{submitterId:String(a.submitter_id),id:String(a.id),title:String(a.title),subtitle:a.subtitle==null?null:String(a.subtitle),status:String(a.status),body:String(a.body),author:String(a.attributed_author_name),
     publishedAt:a.source_published_at==null?null:String(a.source_published_at),rubricSlug:a.rubric_slug==null?null:String(a.rubric_slug),
     version:Number(a.version),imported:Number(a.imported)===1,editedOnSite:Number(a.edited)===1}:null;
 }
@@ -292,6 +297,8 @@ function plannedChanges(row:ImportRow,a:ExistingPost){
   const changes:string[]=[];
   const title=given.title&&row.title!==a.title?row.title:a.title;
   if(title!==a.title)changes.push(`заголовок: «${clip(a.title)}» → «${clip(title)}»`);
+  const subtitle=row.subtitle??a.subtitle;
+  if(subtitle!==a.subtitle)changes.push(`подзаголовок: ${a.subtitle?`«${clip(a.subtitle)}»`:'не было'} → «${clip(subtitle!)}»`);
   const kept=bodyKeepingPhotos(a.body,row.body);
   const body=kept.text===row.body?a.body:kept.body;
   if(body!==a.body)changes.push(`текст: было ${a.body.length.toLocaleString('ru-RU')} знаков, станет ${body.length.toLocaleString('ru-RU')}`);
@@ -300,7 +307,7 @@ function plannedChanges(row:ImportRow,a:ExistingPost){
   if(publishedAt!==a.publishedAt)changes.push(`дата: ${a.publishedAt??'не было'} → ${publishedAt}`);
   const rubricSlug=given.rubric&&row.rubricSlug?row.rubricSlug:a.rubricSlug;
   if(rubricSlug!==a.rubricSlug)changes.push(`рубрика: ${a.rubricSlug??'без рубрики'} → ${row.rubricLabel??rubricSlug}`);
-  return {changes,set:{title,body,author:row.author,publishedAt,rubricSlug}};
+  return {changes,set:{title,subtitle,body,author:row.author,publishedAt,rubricSlug}};
 }
 
 /**
@@ -417,11 +424,11 @@ export async function commitImport(db:Writer,actorId:string,input:{text:unknown;
       const post=await existingPost(tx,row.duplicate.id);
       if(!post)throw new ImportError(409,'Состав изменился с момента проверки. Проверь записи ещё раз.');
       const {set}=plannedChanges(row,post);
-      const r=await tx.execute({sql:`UPDATE articles SET title=?,body=?,attributed_author_name=?,source_published_at=?,rubric_slug=?,version=version+1,
+      const r=await tx.execute({sql:`UPDATE articles SET title=?,subtitle=?,body=?,attributed_author_name=?,source_published_at=?,rubric_slug=?,version=version+1,
         edited_at=strftime('%Y-%m-%dT%H:%M:%fZ','now'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND version=?`,
-        args:[set.title,set.body,set.author,set.publishedAt,set.rubricSlug,post.id,post.version]});
+        args:[set.title,set.subtitle,set.body,set.author,set.publishedAt,set.rubricSlug,post.id,post.version]});
       if(r.rowsAffected!==1)throw new ImportError(409,'Пост изменился во время импорта. Проверь записи ещё раз.');
-      await tx.execute({sql:'INSERT INTO article_revisions(id,article_id,version,editor_id,title,body,rubric_slug) VALUES(?,?,?,?,?,?,?)',args:[randomUUID(),post.id,post.version+1,actorId,set.title,set.body,set.rubricSlug]});
+      await tx.execute({sql:'INSERT INTO article_revisions(id,article_id,version,editor_id,title,subtitle,body,rubric_slug) VALUES(?,?,?,?,?,?,?,?)',args:[randomUUID(),post.id,post.version+1,actorId,set.title,set.subtitle,set.body,set.rubricSlug]});
       await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'article.import_updated','article',?,?)",
         args:[randomUUID(),actorId,post.id,('По исправленной выгрузке: '+row.changes.join('; ')+'.').slice(0,1000)]});
       updated.push({id:post.id,title:set.title,version:post.version+1});
@@ -432,8 +439,8 @@ export async function commitImport(db:Writer,actorId:string,input:{text:unknown;
       if(!rights)throw new ImportError(400,'Выбери основание для публикации.');
       const id=randomUUID();
       const authorId=row.authorUrl?await archiveCardForProfile(tx,row.authorUrl,row.author,hasAliases):null;
-      await tx.execute({sql:`INSERT INTO articles(id,submitter_id,author_id,title,attributed_author_name,body,source_url,source_published_at,rights_status,rubric_slug)
-        VALUES(?,?,?,?,?,?,?,?,?,?)`,args:[id,actorId,authorId,row.title,row.author,row.body,row.sourceUrl,row.publishedAt,rights,row.rubricSlug]});
+      await tx.execute({sql:`INSERT INTO articles(id,submitter_id,author_id,title,subtitle,attributed_author_name,body,source_url,source_published_at,rights_status,rubric_slug)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?)`,args:[id,actorId,authorId,row.title,row.subtitle,row.author,row.body,row.sourceUrl,row.publishedAt,rights,row.rubricSlug]});
       await tx.execute({sql:"INSERT INTO audit_events(id,actor_id,event_type,target_type,target_id,description) VALUES(?,?,'article.imported','article',?,?)",
         args:[randomUUID(),actorId,id,importDescription(row)]});
       if(row.purged==='restored')await forgetPurgedSource(tx,row.sourceUrl!);
@@ -489,7 +496,7 @@ export async function attachImportImage(db:Writer,actorId:string,articleId:strin
   const tx=await db.transaction('write');
   try{
     if(text&&!item.caption)await tx.execute({sql:'UPDATE media_files SET caption=? WHERE id=? AND article_id=?',args:[text,item.id,articleId]});
-    const a=(await tx.execute({sql:"SELECT body,version,title,rubric_slug FROM articles WHERE id=? AND submitter_id=? AND status IN ('draft','changes_requested')",args:[articleId,actorId]})).rows[0];
+    const a=(await tx.execute({sql:"SELECT body,version,title,subtitle,rubric_slug FROM articles WHERE id=? AND submitter_id=? AND status IN ('draft','changes_requested')",args:[articleId,actorId]})).rows[0];
     if(!a)throw new MediaError(409,'Материал сейчас нельзя редактировать.');
     const body=String(a.body),refs=referencedMedia(body);
     let markAdded=false;
@@ -499,7 +506,7 @@ export async function attachImportImage(db:Writer,actorId:string,articleId:strin
       const version=Number(a.version);
       const r=await tx.execute({sql:"UPDATE articles SET body=?,version=version+1,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND version=?",args:[next,articleId,version]});
       if(r.rowsAffected!==1)throw new MediaError(409,'Материал изменился. Повтори загрузку.');
-      await tx.execute({sql:'INSERT INTO article_revisions(id,article_id,version,editor_id,title,body,rubric_slug) VALUES(?,?,?,?,?,?,?)',args:[randomUUID(),articleId,version+1,actorId,a.title,next,a.rubric_slug]});
+      await tx.execute({sql:'INSERT INTO article_revisions(id,article_id,version,editor_id,title,subtitle,body,rubric_slug) VALUES(?,?,?,?,?,?,?,?)',args:[randomUUID(),articleId,version+1,actorId,a.title,a.subtitle,next,a.rubric_slug]});
       markAdded=true;
     }
     await tx.commit();
