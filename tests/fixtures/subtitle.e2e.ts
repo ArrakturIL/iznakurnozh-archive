@@ -37,7 +37,7 @@ test('a subtitle written in the editor stands under the title, smaller than it a
   await expect(page.getByRole('heading',{level:1})).toHaveText(title);
   await expect(page.locator('.post__subtitle')).toHaveText(subtitle);
   await expect(page.locator('.article-body')).toHaveText(/^\s*Первый абзац статьи\.\s*$/);
-  const [head,sub,text]=await Promise.all(['.post__title','.post__subtitle','.article-body p'].map(selector=>size(page,selector)));
+  const [head,sub,text]=await Promise.all(['.post__title','.post__subtitle','.article-body'].map(selector=>size(page,selector)));
   expect(sub,width+' below the title').toBeLessThan(head);expect(sub,width+' above the text').toBeGreaterThan(text);
  }
  await page.goto('/cabinet/articles/'+id);
