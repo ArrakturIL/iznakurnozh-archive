@@ -20,8 +20,9 @@
   [data-text-size] .archive-search__filters>:first-child{flex:0 1 300px}
 }
 
-/* Authors: wider cards for long surnames; on the smallest phones the stamp stands above the name. */
+/* Authors: wider cards for long surnames; on a phone the stamp stands above the name. */
 [data-text-size] .author-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(300px*var(--text-scale))),1fr))}
+@media(max-width:430px){[data-text-size='2'] .author-card{grid-template-columns:minmax(0,1fr);justify-items:start}}
 @media(max-width:350px){[data-text-size] .author-card{grid-template-columns:minmax(0,1fr);justify-items:start}[data-text-size] .author-card__name{--text-scale:1.2}}
 
 /* Forms and facts on a phone: one column. */
@@ -46,4 +47,11 @@
   [data-text-size] .cabinet-table:has(.cabinet-user-actions) tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--space-5);border-bottom:2px solid var(--line);padding-block:var(--space-3)}
   [data-text-size] .cabinet-table:has(.cabinet-user-actions) td{display:grid;justify-items:start;align-content:start;gap:2px;border:0;padding:var(--space-2) 0}
   [data-text-size] .cabinet-table:has(.cabinet-user-actions) td::before{content:attr(data-label);font:var(--type-meta);color:var(--muted)}
+}
+/* Aldan's report on the smallest phones: the value goes under its name. */
+@media(max-width:350px){
+  [data-text-size] .aldan-tech__quick div{grid-template-columns:auto minmax(0,1fr)}
+  [data-text-size] .aldan-tech__quick dd{grid-column:2;text-align:start}
+  [data-text-size] .aldan-tech__detail .tech-values div{grid-template-columns:minmax(0,1fr)}
+  [data-text-size] .aldan-tech__detail .tech-values dd{text-align:start}
 }
