@@ -8,7 +8,9 @@ import '../tokens/tokens.css';
 import '../tokens/reset.css';
 import '../tokens/typography.css';
 import '../styles/shell.css';
+import '../styles/text-size.css';
 import {DEFAULT_SHARE_IMAGE,SITE_NAME,shareTitle,type SharePreview} from '../lib/share-preview';
+import {TEXT_SIZE_KEY} from '../lib/text-size';
 import {publicSiteOrigin} from '../server/public-site-origin';
 interface Props { title: string; description?: string; canonicalPath?: string; clientNavigation?: boolean; preview?: SharePreview; }
 const { title, clientNavigation = true, description = 'Архив текстов группы «Изнакурнож»' } = Astro.props;
@@ -38,7 +40,7 @@ const shareImage = Astro.props.preview?.image ?? DEFAULT_SHARE_IMAGE;
     <meta property="og:image:height" content={String(shareImage.height)} />
     <meta property="og:image:alt" content={shareImage.alt} />
     <meta name="twitter:card" content="summary_large_image" />
-    <script is:inline>
+    <script is:inline define:vars={{textSizeKey:TEXT_SIZE_KEY}}>
       (function () {
         var theme;
         try { theme = localStorage.getItem('iznakurnozh-theme'); } catch (_) {}
@@ -46,6 +48,9 @@ const shareImage = Astro.props.preview?.image ?? DEFAULT_SHARE_IMAGE;
           theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
         document.documentElement.setAttribute('data-theme', theme);
+        var size;
+        try { size = localStorage.getItem(textSizeKey); } catch (_) {}
+        if (size === '1' || size === '2') document.documentElement.setAttribute('data-text-size', size);
       })();
     </script>
     {clientNavigation && <ClientRouter />}
@@ -58,6 +63,29 @@ const shareImage = Astro.props.preview?.image ?? DEFAULT_SHARE_IMAGE;
     <BackToTop />
     <CatIntro />
     <script>
+      import {TEXT_SIZES,TEXT_SIZE_KEY,textSizeLabel} from '../lib/text-size';
+      function readTextSize() {
+        const id = document.documentElement.getAttribute('data-text-size');
+        return Math.max(0, TEXT_SIZES.findIndex((size) => size.id === id));
+      }
+      function setTextSize(root: HTMLElement, index: number) {
+        if (index) root.setAttribute('data-text-size', TEXT_SIZES[index].id);
+        else root.removeAttribute('data-text-size');
+      }
+      function syncTextSize() {
+        const label = textSizeLabel(TEXT_SIZES[readTextSize()].name);
+        document.querySelectorAll<HTMLButtonElement>('[data-text-size-toggle]').forEach((button) => {
+          button.setAttribute('aria-label', label);
+          button.title = label;
+        });
+      }
+      document.addEventListener('click', (event) => {
+        if (!(event.target instanceof Element) || !event.target.closest('[data-text-size-toggle]')) return;
+        const next = (readTextSize() + 1) % TEXT_SIZES.length;
+        setTextSize(document.documentElement, next);
+        try { localStorage.setItem(TEXT_SIZE_KEY, TEXT_SIZES[next].id); } catch (_) {}
+        syncTextSize();
+      });
       function readTheme(): 'light' | 'dark' {
         return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
       }
@@ -93,7 +121,10 @@ const shareImage = Astro.props.preview?.image ?? DEFAULT_SHARE_IMAGE;
         try { saved = localStorage.getItem('iznakurnozh-theme'); } catch (_) {}
         const active = saved === 'dark' || saved === 'light' ? saved : readTheme();
         incoming.documentElement.setAttribute('data-theme', active);
+        setTextSize(incoming.documentElement, readTextSize());
       });
+      for (const event of ['astro:page-load', 'astro:after-swap']) document.addEventListener(event, syncTextSize);
+      syncTextSize();
       document.addEventListener('astro:page-load', syncToggle);
       document.addEventListener('astro:after-swap', syncToggle);
       syncToggle();

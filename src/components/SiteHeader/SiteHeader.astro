@@ -1,6 +1,7 @@
 ---
 import HutMark from '../HutMark/HutMark.astro';
 import ThemeToggle from '../ThemeToggle/ThemeToggle.astro';
+import TextSizeToggle from '../TextSizeToggle/TextSizeToggle.astro';
 import { strings } from '../../lib/strings.ru';
 import './SiteHeader.css';
 import '../HutMark/HutMark.css';
@@ -22,7 +23,7 @@ function current(href: string) {
       <HutMark />
       <span><span class="brand__name">{strings.wordmark}</span><span class="brand__sub">{strings.brandSubtitle}</span></span>
     </a>
-    <div class="site-header__theme"><ThemeToggle /></div>
+    <div class="site-header__theme"><TextSizeToggle /><ThemeToggle /></div>
     <nav class="nav" aria-label="Разделы">
       {navItems.map(({href, label, second}) => <a class:list={['nav__item',second&&'nav__item--stacked']} href={href} aria-current={current(href)}><span>{label}</span>{second&&<span>{second}</span>}</a>)}
     </nav>

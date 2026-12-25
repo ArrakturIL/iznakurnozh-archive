@@ -1,0 +1,10 @@
+---
+import '../ThemeToggle/ThemeToggle.css';
+import './TextSizeToggle.css';
+import { TEXT_SIZES, textSizeLabel } from '../../lib/text-size';
+const label = textSizeLabel(TEXT_SIZES[0].name);
+---
+<button class="lamp" type="button" data-text-size-toggle aria-label={label} title={label}>
+  <span class="text-size__mark" aria-hidden="true"></span>
+  <span>Шрифт</span>
+</button>
