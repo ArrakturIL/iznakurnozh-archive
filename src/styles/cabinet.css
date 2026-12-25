@@ -228,7 +228,8 @@
 }
 @media(max-width:350px){
   .cabinet-folders__tab{justify-content:center;text-align:center}
-  .cabinet-folders__tab .cabinet-folders__index{display:none}
+  .cabinet-folders__index{display:none}
+  .cabinet-folders__sheet{column-gap:2px;margin-inline:4px;padding-inline:3px}
 }
 @media(max-width:1023px){
   .cabinet-main summary{box-sizing:border-box;min-height:44px;align-content:center}
@@ -273,10 +274,8 @@
 .cabinet-stats~.account-note{margin-block:var(--cabinet-section-gap) 0}
 /* Status tabs keep whole words: they wrap to a second row instead of breaking a label. */
 .cabinet-tabs .ui-folder-tab{gap:var(--space-2);overflow-wrap:normal}
-@media(max-width:767px){
-  .ui-folder__tabs.cabinet-tabs{display:flex;flex-wrap:wrap}
-  .cabinet-tabs .ui-folder-tab{flex:1 1 auto}
-}
+.ui-folder__tabs.cabinet-tabs{display:flex;flex-wrap:wrap}
+.cabinet-tabs .ui-folder-tab{flex:1 1 auto}
 /* Between phone cards and a full desktop the table shares the width with the menu: tighter cells, no sideways scroll. */
 @media(min-width:768px) and (max-width:1279px){
   .cabinet-table :is(th,td){padding-inline:4px}

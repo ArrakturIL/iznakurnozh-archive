@@ -1,0 +1,5 @@
+/* А, А+, А++: the mark shows the chosen step. */
+.text-size__mark { font-weight: 700; }
+.text-size__mark::before { content: 'А'; }
+[data-text-size='1'] .text-size__mark::before { content: 'А+'; }
+[data-text-size='2'] .text-size__mark::before { content: 'А++'; }

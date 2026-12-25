@@ -1,0 +1,57 @@
+/* «Шрифт» in the header: fixes for the larger steps only, found by the page sweep in tests/fixtures/readability.e2e.ts.
+   The usual size is untouched: every rule starts with [data-text-size]. */
+
+/* Big headings stop growing where their longest word would leave a phone screen. */
+[data-text-size] .hero__title{font-size:min(calc(44px*var(--text-scale)),11vw)}
+[data-text-size] :is(.clause__title,.request__title){font-size:min(calc(22px*var(--text-scale)),7vw)}
+[data-text-size] .post-card__title{font-size:min(calc(22px*var(--text-scale)),8.4vw)}
+[data-text-size] .lost__code{--text-scale:1}
+@media(max-width:640px){[data-text-size] .hero__title{font-size:min(calc(30px*var(--text-scale)),11vw)}}
+
+/* A hint that does not fit ends with an ellipsis instead of half a letter. */
+[data-text-size] input:placeholder-shown{text-overflow:ellipsis}
+/* The search button moves under the field when the field would get too short. */
+[data-text-size] .terminal__field{flex-basis:calc(160px*var(--text-scale))}
+
+/* Catalogue: rubric tabs keep whole words, filters wrap. */
+[data-text-size] .archive-rubrics__tabs{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(110px*var(--text-scale) + 10px)),1fr))}
+@media(min-width:1024px){
+  [data-text-size] .archive-search__filters{display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-5)}
+  [data-text-size] .archive-search__filters>:first-child{flex:0 1 300px}
+}
+
+/* Authors: wider cards for long surnames; on a phone the stamp stands above the name. */
+[data-text-size] .author-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(300px*var(--text-scale))),1fr))}
+@media(max-width:430px){[data-text-size='2'] .author-card{grid-template-columns:minmax(0,1fr);justify-items:start}}
+@media(max-width:350px){[data-text-size] .author-card{grid-template-columns:minmax(0,1fr);justify-items:start}[data-text-size] .author-card__name{--text-scale:1.2}}
+
+/* Forms and facts on a phone: one column. */
+@media(max-width:640px){
+  [data-text-size] .form,[data-text-size] .case .form,
+  [data-text-size] .profile-dossier__stats,html[data-text-size] .profile-edit .profile-edit__preview .profile-dossier__stats{grid-template-columns:minmax(0,1fr)}
+}
+
+/* Cabinet menu on narrow screens: whole words matter more than folder numbers and two columns. */
+[data-text-size] .cabinet-folders__index{display:none}
+[data-text-size] .cabinet-folders__sheet{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(135px*var(--text-scale))),1fr))}
+@media(max-width:350px){[data-text-size] .cabinet-folders__tab{--text-scale:1.15;letter-spacing:0}}
+
+/* Tables: the label goes above the value on a phone; people with their actions become cards at any width. */
+@media(max-width:480px){
+  [data-text-size] .cabinet-table td{grid-template-columns:minmax(0,1fr);gap:2px}
+  [data-text-size] .cabinet-table td>*{grid-column:1}
+}
+@media(min-width:768px){
+  [data-text-size] .cabinet-table:has(.cabinet-user-actions) thead{display:none}
+  [data-text-size] .cabinet-table:has(.cabinet-user-actions),[data-text-size] .cabinet-table:has(.cabinet-user-actions) tbody{display:block}
+  [data-text-size] .cabinet-table:has(.cabinet-user-actions) tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 var(--space-5);border-bottom:2px solid var(--line);padding-block:var(--space-3)}
+  [data-text-size] .cabinet-table:has(.cabinet-user-actions) td{display:grid;justify-items:start;align-content:start;gap:2px;border:0;padding:var(--space-2) 0}
+  [data-text-size] .cabinet-table:has(.cabinet-user-actions) td::before{content:attr(data-label);font:var(--type-meta);color:var(--muted)}
+}
+/* Aldan's report on the smallest phones: the value goes under its name. */
+@media(max-width:350px){
+  [data-text-size] .aldan-tech__quick div{grid-template-columns:auto minmax(0,1fr)}
+  [data-text-size] .aldan-tech__quick dd{grid-column:2;text-align:start}
+  [data-text-size] .aldan-tech__detail .tech-values div{grid-template-columns:minmax(0,1fr)}
+  [data-text-size] .aldan-tech__detail .tech-values dd{text-align:start}
+}
