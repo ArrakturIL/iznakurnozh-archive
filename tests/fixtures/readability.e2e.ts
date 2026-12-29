@@ -54,6 +54,56 @@ for(const role of Object.keys(pages) as Role[])for(const width of [320,375,768,1
  });
 }
 
+// Text size button (owner request 2026-12-25): the larger steps must not push anything off the screen, cut or break words. Step 0 is the usual size.
+for(const role of Object.keys(pages) as Role[])for(const width of [320,375,768,1280])for(const step of ['0','1','2']){
+ test(`text size fits: ${role} ${width}px step ${step}`,async({browser,browserName})=>{
+  test.skip(browserName!=='chromium');
+  test.setTimeout(120_000);
+  const {context,page}=await open(browser,role,width);
+  await context.addInitScript(value=>localStorage.setItem('iznakurnozh-text-size',value),step);
+  for(const path of pages[role]){
+   await visit(page,path);
+   await page.evaluate(()=>document.fonts.ready);
+   if(process.env.TEXT_SIZE_SHOTS)await page.screenshot({path:`${process.env.TEXT_SIZE_SHOTS}/${role}${path.replaceAll('/','_')}-${width}-${step}.jpg`,type:'jpeg',quality:60,fullPage:true,scale:'css',animations:'disabled'});
+   const found=await page.evaluate(()=>{
+    const cut=new Set<string>();
+    const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+    while(walker.nextNode()){
+     const element=walker.currentNode.parentElement!;
+     if(!walker.currentNode.textContent?.trim()||!element.checkVisibility({visibilityProperty:true,opacityProperty:true})||element.closest('script,style,svg,select,.visually-hidden,.skip-link,.profile-stamp,[style*="-10000px"],.aldan-tech__accessible-title'))continue;
+     const range=document.createRange();range.selectNodeContents(walker.currentNode);
+     const text=range.getBoundingClientRect();
+     const name=walker.currentNode.textContent.trim().slice(0,30)+' | '+element.className;
+     if(text.width<2)continue;
+     if(text.right>innerWidth+1||text.left<-1)cut.add('off screen: '+name);
+     for(const [word] of walker.currentNode.textContent.matchAll(/[\p{L}]{2,}/gu)){
+      const at=walker.currentNode.textContent.indexOf(word);
+      range.setStart(walker.currentNode,at);range.setEnd(walker.currentNode,at+word.length);
+      const tops=[...range.getClientRects()].map(rect=>rect.top);
+      if(Math.max(...tops)-Math.min(...tops)>4)cut.add('broken word: '+word+' | '+element.className);
+     }
+     // Every box around the text that has a border or clips its content has to hold it.
+     for(let box:HTMLElement|null=element;box&&box!==document.body;box=box.parentElement){
+      const style=getComputedStyle(box);
+      if(style.display==='inline'||(style.borderRightWidth==='0px'&&style.overflowX==='visible'))continue;
+      const edge=box.getBoundingClientRect();
+      if(text.right>edge.right+1||text.left<edge.left-1||text.bottom>edge.bottom+3&&style.overflowY!=='auto'){cut.add('out of box: '+name);break;}
+     }
+    }
+    // The logo and the header buttons share a row.
+    const logo=document.querySelector('.brand__name'),buttons=document.querySelector('.site-header__theme');
+    if(logo&&buttons){
+     const range=document.createRange();range.selectNodeContents(logo);
+     if(range.getBoundingClientRect().right>buttons.getBoundingClientRect().left-4)cut.add('logo under the buttons');
+    }
+    return {cut:[...cut],overflow:document.documentElement.scrollWidth-innerWidth};
+   });
+   expect.soft(found,path).toEqual({cut:[],overflow:0});
+  }
+  await context.close();
+ });
+}
+
 test('digits, Latin letters and punctuation use the site typefaces',async({browser})=>{
  const {context,page}=await open(browser,'guest',1280);
  await visit(page,'/');
