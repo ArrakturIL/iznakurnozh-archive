@@ -90,11 +90,11 @@ for(const role of Object.keys(pages) as Role[])for(const width of [320,375,768,1
       if(text.right>edge.right+1||text.left<edge.left-1||text.bottom>edge.bottom+3&&style.overflowY!=='auto'){cut.add('out of box: '+name);break;}
      }
     }
-    // The logo and the header buttons share a row.
-    const logo=document.querySelector('.brand__name'),buttons=document.querySelector('.site-header__theme');
+    // The logo and the settings button share a row.
+    const logo=document.querySelector('.brand__name'),buttons=document.querySelector('.site-header__settings');
     if(logo&&buttons){
      const range=document.createRange();range.selectNodeContents(logo);
-     if(range.getBoundingClientRect().right>buttons.getBoundingClientRect().left-4)cut.add('logo under the buttons');
+     if(range.getBoundingClientRect().right>buttons.getBoundingClientRect().left-4)cut.add('logo under the button');
     }
     return {cut:[...cut],overflow:document.documentElement.scrollWidth-innerWidth};
    });
@@ -143,7 +143,7 @@ test('header buttons share one height and keep a margin from the screen edge',as
   await visit(page,'/');
   const boxes=await page.locator('.site-header .nav__item').evaluateAll(items=>items.map(item=>{const box=item.getBoundingClientRect();return {top:box.top,height:box.height,left:box.left};}));
   for(const box of boxes){expect(box.top).toBeCloseTo(boxes[0].top,0);expect(box.height).toBeCloseTo(boxes[0].height,0);}
-  const edges=await page.locator('.site-header__theme').evaluate(node=>innerWidth-node.getBoundingClientRect().right);
+  const edges=await page.locator('.site-header__settings').evaluate(node=>innerWidth-node.getBoundingClientRect().right);
   expect(edges,`${width}px right`).toBeGreaterThanOrEqual(15);
   const footer=await page.locator('.site-footer > span').first().evaluate(node=>node.getBoundingClientRect().left);
   expect(footer,`${width}px footer`).toBeGreaterThanOrEqual(15);

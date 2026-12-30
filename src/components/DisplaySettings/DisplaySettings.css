@@ -1,0 +1,22 @@
+.display-settings { position: relative; }
+.display-settings__toggle, .display-settings__option { border: 1px solid var(--control-border); background: transparent; color: var(--ink); cursor: pointer; }
+.display-settings__toggle { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px dashed var(--muted); }
+.display-settings__toggle:hover, .display-settings__toggle[aria-expanded='true'] { border-style: solid; border-color: var(--ink); }
+.display-settings__icon { width: 20px; height: 20px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.display-settings__toggle .display-settings__icon { width: 24px; height: 24px; }
+.display-settings__panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 20; display: grid; gap: var(--space-2); width: min(calc(320px * var(--text-scale)), calc(100vw - 32px)); padding: 14px; border: 1px solid var(--ink); background: var(--surface); box-shadow: 0 12px 32px rgb(0 0 0 / .3); }
+.display-settings__panel[hidden] { display: none; }
+.display-settings__label { margin: 4px 0 0; color: var(--muted); font: 400 .875rem/1.4 var(--f-mono); }
+.display-settings__options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.display-settings__option { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 6px 2px; font: 400 .875rem/1.2 var(--f-body); text-align: center; }
+.display-settings__option:hover { border-color: var(--ink); }
+.display-settings__option[aria-pressed='true'] { border-color: var(--ink); background: var(--ink); color: var(--bg); }
+/* The size buttons show the steps themselves and stay put, so the reader can always step back. */
+.display-settings__size { --text-scale: 1; line-height: 1; }
+.display-settings__size::before { content: 'А'; }
+.display-settings__size[data-text-size-choice='0'] { font-size: 15px; }
+.display-settings__size[data-text-size-choice='1'] { font-size: 19px; }
+.display-settings__size[data-text-size-choice='2'] { font-size: 24px; }
+@media (max-width: 350px) { .display-settings__option { --text-scale: 1; } }
+/* Without scripts the button would do nothing. */
+@media (scripting: none) { .display-settings { display: none; } }

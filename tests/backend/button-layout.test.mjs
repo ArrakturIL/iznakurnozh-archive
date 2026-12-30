@@ -10,8 +10,7 @@ const sources=files('src').map(path=>path.replaceAll('\\','/')).filter(path=>/\.
 /** Controls that are not text buttons: icons, picture tiles and lines of a menu. A new entry needs a reason. */
 const ownControls={
   'src/components/Button/Button.astro':1,
-  'src/components/ThemeToggle/ThemeToggle.astro':1, // the lamp
-  'src/components/TextSizeToggle/TextSizeToggle.astro':1, // the lamp's neighbour, same look
+  'src/components/DisplaySettings/DisplaySettings.astro':3, // the gear and the options of its panel, as on the owner's other site
   'src/components/TerminalSearchField/TerminalSearchField.astro':1, // the cross inside the search field
   'src/pages/cabinet/audit.astro':4, // lines and crosses of the filter menus
 };
