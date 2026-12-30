@@ -1,0 +1,115 @@
+---
+/* One gear button with a panel, as on the owner's other site (30.12): every theme and text size is visible and chosen directly. */
+import './DisplaySettings.css';
+import { TEXT_SIZES, THEMES } from '../../lib/display-settings';
+/* Lucide «settings» (ISC). */
+const gear = 'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0z';
+const icons = {
+  light: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  dark: 'M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z',
+  system: 'M4 5h16v11H4zM8 20h8M12 16v4',
+};
+const label = 'Вид: тема и размер текста';
+---
+<div class="display-settings" data-display-settings>
+  <button class="display-settings__toggle" type="button" aria-label={label} title={label} aria-expanded="false" aria-controls="display-settings-panel">
+    <svg class="display-settings__icon" aria-hidden="true" viewBox="0 0 24 24"><path d={gear} /></svg>
+  </button>
+  <div class="display-settings__panel" id="display-settings-panel" hidden>
+    <p class="display-settings__label" id="display-settings-theme">Тема</p>
+    <div class="display-settings__options" role="group" aria-labelledby="display-settings-theme">
+      {THEMES.map(({ id, name }) => (
+        <button class="display-settings__option" type="button" data-theme-choice={id} aria-pressed={id === 'system' ? 'true' : 'false'}>
+          <svg class="display-settings__icon" aria-hidden="true" viewBox="0 0 24 24"><path d={icons[id]} /></svg>
+          <span>{name}</span>
+        </button>
+      ))}
+    </div>
+    <p class="display-settings__label" id="display-settings-size">Размер текста</p>
+    <div class="display-settings__options" role="group" aria-labelledby="display-settings-size">
+      {TEXT_SIZES.map(({ id, name }) => (
+        <button class="display-settings__option display-settings__size" type="button" data-text-size-choice={id} aria-label={name} title={name} aria-pressed={id === '0' ? 'true' : 'false'}></button>
+      ))}
+    </div>
+  </div>
+</div>
+<script>
+  import { TEXT_SIZE_KEY, THEME_KEY, toTextSize, toThemeChoice } from '../../lib/display-settings';
+
+  const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
+  let theme = toThemeChoice(null);
+  let size = toTextSize(null);
+  /* With a blocked storage the choice lives in memory until the page is reloaded. */
+  function load() {
+    try {
+      theme = toThemeChoice(localStorage.getItem(THEME_KEY));
+      size = toTextSize(localStorage.getItem(TEXT_SIZE_KEY));
+    } catch { /* kept in memory */ }
+  }
+  /* The usual value is stored as a missing key. */
+  function save(key: string, value: string, usual: string) {
+    try {
+      if (value === usual) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch { /* kept in memory */ }
+  }
+
+  function paint(root: HTMLElement) {
+    root.setAttribute('data-theme', theme === 'system' ? (systemDark.matches ? 'dark' : 'light') : theme);
+    if (size === '0') root.removeAttribute('data-text-size');
+    else root.setAttribute('data-text-size', size);
+  }
+  function sync() {
+    paint(document.documentElement);
+    document.querySelectorAll<HTMLElement>('[data-theme-choice]').forEach((option) => option.setAttribute('aria-pressed', String(option.dataset.themeChoice === theme)));
+    document.querySelectorAll<HTMLElement>('[data-text-size-choice]').forEach((option) => option.setAttribute('aria-pressed', String(option.dataset.textSizeChoice === size)));
+  }
+  function syncSmoothly() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !document.startViewTransition) sync();
+    else document.startViewTransition(sync);
+  }
+  const parts = () => ({
+    toggle: document.querySelector<HTMLElement>('.display-settings__toggle'),
+    panel: document.querySelector<HTMLElement>('.display-settings__panel'),
+  });
+  function open(shown: boolean) {
+    const { toggle, panel } = parts();
+    if (!toggle || !panel) return;
+    panel.hidden = !shown;
+    toggle.setAttribute('aria-expanded', String(shown));
+  }
+
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target?.closest('[data-display-settings]')) return open(false);
+    if (target.closest('.display-settings__toggle')) return open(parts().panel?.hidden ?? false);
+    const themeOption = target.closest<HTMLElement>('[data-theme-choice]');
+    const sizeOption = target.closest<HTMLElement>('[data-text-size-choice]');
+    if (themeOption) {
+      theme = toThemeChoice(themeOption.dataset.themeChoice);
+      save(THEME_KEY, theme, 'system');
+      syncSmoothly();
+    } else if (sizeOption) {
+      size = toTextSize(sizeOption.dataset.textSizeChoice);
+      save(TEXT_SIZE_KEY, size, '0');
+      sync();
+    }
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || parts().panel?.hidden !== false) return;
+    open(false);
+    parts().toggle?.focus();
+  });
+  systemDark.addEventListener('change', () => { if (theme === 'system') sync(); });
+  function reload() { load(); sync(); }
+  /* The choice made in another tab, also while this page waited in the back/forward cache. */
+  window.addEventListener('storage', reload);
+  window.addEventListener('pageshow', (event) => { if (event.persisted) reload(); });
+  /* Astro replaces <html> during client navigation: the incoming document gets the choice before the swap, without a light flash. */
+  document.addEventListener('astro:before-swap', (event) => {
+    load();
+    paint((event as Event & { newDocument: Document }).newDocument.documentElement);
+  });
+  document.addEventListener('astro:after-swap', sync);
+  reload();
+</script>

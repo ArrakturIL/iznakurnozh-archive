@@ -1,4 +1,4 @@
-/* «Шрифт» in the header: fixes for the larger steps only, found by the page sweep in tests/fixtures/readability.e2e.ts.
+/* Text size (the gear in the header): fixes for the larger steps only, found by the page sweep in tests/fixtures/readability.e2e.ts.
    The usual size is untouched: every rule starts with [data-text-size]. */
 
 /* Big headings stop growing where their longest word would leave a phone screen. */

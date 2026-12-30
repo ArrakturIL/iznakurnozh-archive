@@ -66,10 +66,10 @@
   }
 }
 
-/* Reader's text size («Шрифт» in the header); literal font sizes are multiplied in scripts/text-scale.mjs. */
-:root { --text-scale: 1; }
-:root[data-text-size='1'] { --text-scale: 1.2; }
-:root[data-text-size='2'] { --text-scale: 1.4; }
+/* Reader's text size (the gear in the header); literal font sizes are multiplied in scripts/text-scale.mjs. */
+:root { --text-scale-root: 1; --text-scale: var(--text-scale-root); }
+:root[data-text-size='1'] { --text-scale-root: 1.2; }
+:root[data-text-size='2'] { --text-scale-root: 1.4; }
 
 :root {
   --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;

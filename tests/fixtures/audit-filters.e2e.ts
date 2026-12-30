@@ -68,6 +68,7 @@ test('phone: find old history by categories and a name without knowing the login
     await imported.getByRole('link',{name:'Раньше в группе →'}).click();
     await expect(imported.getByRole('link',{name:'← Позднее в группе'})).toBeVisible();
     await imported.getByRole('link',{name:/Свернуть группу/}).click();
+    await expect(imported.locator('[data-audit-detail]')).toHaveCount(0);
     await expect(page.getByRole('button',{name:'Администрация'})).toBeHidden();
     const noOverflow=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(375);
     await noOverflow();

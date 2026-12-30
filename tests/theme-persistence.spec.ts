@@ -4,10 +4,9 @@ test('theme choice survives refresh and client-side navigation in both direction
   await page.goto('/');
   await page.evaluate(()=>localStorage.removeItem('iznakurnozh-theme'));
   await page.reload();
-  const toggle=page.locator('[data-theme-toggle]');
   for(const chosen of ['dark','light'] as const){
-    const current=await page.locator('html').getAttribute('data-theme');
-    if(current!==chosen) await toggle.click();
+    await page.getByRole('button',{name:'Вид: тема и размер текста'}).click();
+    await page.locator('[data-theme-choice="'+chosen+'"]').click();
     await expect(page.locator('html')).toHaveAttribute('data-theme',chosen);
     expect(await page.evaluate(()=>localStorage.getItem('iznakurnozh-theme'))).toBe(chosen);
     for(const path of ['/about','/cabinet','/archive','/']){
@@ -16,7 +15,7 @@ test('theme choice survives refresh and client-side navigation in both direction
         path === '/' ? /\/$/ : new RegExp(path+'$');
       await expect(page).toHaveURL(expected);
       await expect(page.locator('html')).toHaveAttribute('data-theme',chosen);
-      await expect(page.locator('[data-theme-toggle]')).toHaveAttribute('aria-pressed',String(chosen==='dark'));
+      await expect(page.locator('[data-theme-choice][aria-pressed="true"]')).toHaveAttribute('data-theme-choice',chosen);
     }
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme',chosen);

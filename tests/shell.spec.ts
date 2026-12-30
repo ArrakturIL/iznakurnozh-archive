@@ -4,13 +4,14 @@ import AxeBuilder from '@axe-core/playwright';
 test('navigation, theme persistence, and accessibility', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('navigation', { name: 'Разделы' })).toBeVisible();
-  const toggle = page.locator('[data-theme-toggle]');
   const before = await page.locator('html').getAttribute('data-theme');
-  await toggle.click();
   const after = before === 'dark' ? 'light' : 'dark';
+  await page.locator('.display-settings__toggle').click();
+  await page.locator(`[data-theme-choice="${after}"]`).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', after);
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', after);
+  await page.locator('.display-settings__toggle').click();
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')).toEqual([]);
 });
